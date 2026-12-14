@@ -131,6 +131,17 @@ const unfreeze = (page) => page.evaluate(() => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-stats.png', timeout: 20000 });
 
+  // Music system check
+  const music = await page.evaluate(async () => {
+    await AudioSys.loadMusic();
+    AudioSys.playMusic('menu');
+    return {
+      loaded: AudioSys._music.loaded,
+      tracks: Object.keys(AudioSys._music.buffers).sort(),
+    };
+  });
+  console.log('Music tracks decoded:', music.tracks.join(', ') || '(none)', '| loaded:', music.loaded);
+
   // Analytics instrumentation check
   const events = await page.evaluate(() => window.Analytics.dump().map((e) => e.name));
   const expected = ['session_start', 'tutorial_done', 'game_start', 'evolution_pick', 'boss_spawn'];
@@ -155,7 +166,7 @@ const unfreeze = (page) => page.evaluate(() => {
   console.log('Sampled FPS (software raster):', fps);
 
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
-  const fail = errors.length || missing.length;
+  const fail = errors.length || missing.length || !music.loaded;
   await browser.close();
   process.exit(fail ? 1 : 0);
 })();

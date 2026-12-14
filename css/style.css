@@ -160,6 +160,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   padding: .3em .8em; font-weight: 800;
 }
 .toggle.off { background: #35507a; }
+.setting-row input[type="range"] {
+  width: 42%; accent-color: #03baf2; cursor: pointer;
+}
 .bottom-button {
   position: absolute; bottom: 4%; left: 50%;
   transform: translateX(-50%);

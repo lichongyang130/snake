@@ -37,10 +37,13 @@ const UI = {
         skin: 'blue-snake', region: 'meadow',
         bought: ['blue-snake'],
         sfx: true, music: false,
+        musicVol: 0.55, sfxVol: 0.8,
         tutorialSeen: false,
       };
     }
     if (!Array.isArray(this.save.bought)) this.save.bought = ['blue-snake'];
+    if (typeof this.save.musicVol !== 'number') this.save.musicVol = 0.55;
+    if (typeof this.save.sfxVol !== 'number') this.save.sfxVol = 0.8;
     localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
   },
 
@@ -138,6 +141,18 @@ const UI = {
       this.refreshSettings();
       Analytics.settingsChange('music', this.save.music);
     });
+    $('#musicVol').addEventListener('input', (e) => {
+      const v = Number(e.target.value) / 100;
+      AudioSys.setMusicVol(v);
+      this.save.musicVol = v;
+      this.persist();
+    });
+    $('#sfxVol').addEventListener('input', (e) => {
+      const v = Number(e.target.value) / 100;
+      AudioSys.setSfxVol(v);
+      this.save.sfxVol = v;
+      this.persist();
+    });
     $('#btnResetSave').addEventListener('click', () => {
       AudioSys.click();
       if (confirm('Reset all local progress? (coins, scores, skins)')) {
@@ -164,6 +179,7 @@ const UI = {
     game.hooks.onBoss = (active) => {
       $('#bossHud').classList.toggle('show', active);
       if (!active) $('#bossHp').style.width = '100%';
+      AudioSys.playMusic(active ? 'boss' : 'game');
     };
     game.hooks.toast = (msg) => this.toast(msg);
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
@@ -178,6 +194,8 @@ const UI = {
     // Apply saved settings
     AudioSys.sfxOn = this.save.sfx;
     AudioSys.musicOn = this.save.music;
+    AudioSys.setSfxVol(this.save.sfxVol);
+    AudioSys.setMusicVol(this.save.musicVol);
 
     this.refreshAll();
   },
@@ -198,6 +216,7 @@ const UI = {
     if (name === 'regions') this.renderRegions();
     if (name === 'shop') this.renderSkins();
     if (name === 'stats') this.refreshStats();
+    if (name !== 'game') AudioSys.playMusic('menu');
     if (name === 'home') {
       // Keep the match from running invisibly in the background
       if (this.game.running && !$('#modalEnd').classList.contains('show')) {
@@ -211,6 +230,7 @@ const UI = {
     closeModal('modalEnd');
     const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     this.showPage('game');
+    AudioSys.playMusic('game');
     this.game.start(region, this.save.skin);
   },
 
@@ -314,6 +334,7 @@ const UI = {
       ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!`
       : '';
     if (unlocked.length) AudioSys.coin();
+    AudioSys.playMusic('menu');
 
     openModal('modalEnd');
   },
@@ -414,6 +435,8 @@ const UI = {
     snd.classList.toggle('off', !this.save.sfx);
     mus.textContent = this.save.music ? 'ON' : 'OFF';
     mus.classList.toggle('off', !this.save.music);
+    $('#musicVol').value = Math.round(this.save.musicVol * 100);
+    $('#sfxVol').value = Math.round(this.save.sfxVol * 100);
   },
 };
 

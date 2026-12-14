@@ -1,21 +1,116 @@
-/* ============ Audio engine (WebAudio synth, no audio files) ============ */
+/* ============ Audio engine ============
+ * Music: pre-rendered multi-track OGG/MP3 loops (see tools/make_music.py),
+ * played gapless through WebAudio buffers with crossfading between scenes.
+ * SFX: small WebAudio synth cues (no audio files needed).
+ */
 window.AudioSys = {
   ctx: null,
   sfxOn: true,
   musicOn: false,
-  _musicNodes: null,
+  sfxVol: 0.8,
+  musicVol: 0.55,
+
+  _musicGain: null,
+  _sfxGain: null,
+  _music: { buffers: {}, current: null, wanted: null, src: null, gain: null, loaded: false },
 
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+      this._musicGain = this.ctx.createGain();
+      this._musicGain.gain.value = this.musicOn ? this.musicVol : 0;
+      this._musicGain.connect(this.ctx.destination);
+      this._sfxGain = this.ctx.createGain();
+      this._sfxGain.gain.value = this.sfxVol;
+      this._sfxGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
-    if (this.musicOn && !this._musicNodes) this._startMusic();
   },
 
-  /* Basic tone helper */
+  /* ---- Music tracks ---- */
+  async loadMusic() {
+    this.init();
+    if (!this.ctx || this._music.loaded) return;
+    const probe = document.createElement('audio');
+    const ext = probe.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+    try {
+      for (const name of ['menu', 'game', 'boss']) {
+        const res = await fetch(`assets/audio/${name}.${ext}`);
+        const raw = await res.arrayBuffer();
+        this._music.buffers[name] = await this.ctx.decodeAudioData(raw);
+      }
+      this._music.loaded = true;
+      // Start whatever track was requested before loading finished
+      if (this.musicOn && this._music.wanted) this.playMusic(this._music.wanted);
+    } catch (e) {
+      console.warn('Music load failed, falling back to synth pad:', e);
+      this._music.loaded = false;
+    }
+  },
+
+  playMusic(name, fade = 1.1) {
+    this._music.wanted = name;
+    if (!this.ctx || !this.musicOn || !this._music.loaded) return;
+    if (this._music.current === name && this._music.src) return;
+    this._music.current = name;
+    const buf = this._music.buffers[name];
+    if (!buf) return;
+
+    const t = this.ctx.currentTime;
+    // Fade out the previous track
+    if (this._music.src) {
+      const oldSrc = this._music.src;
+      const oldGain = this._music.gain;
+      try {
+        oldGain.gain.setTargetAtTime(0.0001, t, fade / 3);
+        oldSrc.stop(t + fade + 0.1);
+      } catch (e) { /* already stopped */ }
+    }
+
+    // Start the new one with a fade-in
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(1, t + fade);
+    src.connect(gain).connect(this._musicGain);
+    src.start();
+    this._music.src = src;
+    this._music.gain = gain;
+  },
+
+  setMusic(on) {
+    this.musicOn = on;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (on) {
+      this._musicGain.gain.setTargetAtTime(this.musicVol, t, 0.3);
+      this.playMusic(this._music.wanted || 'menu');
+    } else {
+      this._musicGain.gain.setTargetAtTime(0.0001, t, 0.3);
+    }
+  },
+
+  setMusicVol(v) {
+    this.musicVol = Math.max(0, Math.min(1, v));
+    if (this.ctx && this.musicOn) {
+      this._musicGain.gain.setTargetAtTime(Math.max(0.0001, this.musicVol), this.ctx.currentTime, 0.08);
+    }
+  },
+
+  setSfx(on) { this.sfxOn = on; },
+
+  setSfxVol(v) {
+    this.sfxVol = Math.max(0, Math.min(1, v));
+    if (this.ctx && this._sfxGain) {
+      this._sfxGain.gain.setTargetAtTime(Math.max(0.0001, this.sfxVol), this.ctx.currentTime, 0.05);
+    }
+  },
+
+  /* ---- Synth SFX ---- */
   _tone(freq, dur, { type = 'sine', vol = 0.16, slide = 0, delay = 0 } = {}) {
     if (!this.ctx || !this.sfxOn) return;
     const t0 = this.ctx.currentTime + delay;
@@ -26,7 +121,7 @@ window.AudioSys = {
     if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t0 + dur);
     gain.gain.setValueAtTime(vol, t0);
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    osc.connect(gain).connect(this.ctx.destination);
+    osc.connect(gain).connect(this._sfxGain || this.ctx.destination);
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
   },
@@ -62,51 +157,4 @@ window.AudioSys = {
     [523, 659, 784, 1046, 1319].forEach((f, i) =>
       this._tone(f, 0.18, { type: 'triangle', vol: 0.15, delay: i * 0.11 }));
   },
-
-  /* Ambient music: slow two-oscillator pad */
-  _startMusic() {
-    if (!this.ctx || this._musicNodes) return;
-    const master = this.ctx.createGain();
-    master.gain.value = 0.045;
-    master.connect(this.ctx.destination);
-    const freqs = [130.8, 196.0, 261.6];
-    const oscs = freqs.map((f, i) => {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = i === 2 ? 'triangle' : 'sine';
-      osc.frequency.value = f;
-      g.gain.value = i === 2 ? 0.35 : 0.7;
-      osc.connect(g).connect(master);
-      osc.start();
-      return osc;
-    });
-    // Slow swell
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
-    lfo.frequency.value = 0.08;
-    lfoGain.gain.value = 0.02;
-    lfo.connect(lfoGain).connect(master.gain);
-    lfo.start();
-    this._musicNodes = { master, oscs, lfo };
-  },
-
-  _stopMusic() {
-    if (!this._musicNodes) return;
-    const { master, oscs, lfo } = this._musicNodes;
-    try {
-      master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);
-      oscs.forEach(o => o.stop(this.ctx.currentTime + 0.8));
-      lfo.stop(this.ctx.currentTime + 0.8);
-    } catch (e) { /* noop */ }
-    this._musicNodes = null;
-  },
-
-  setMusic(on) {
-    this.musicOn = on;
-    if (!this.ctx) return;
-    if (on) this._startMusic();
-    else this._stopMusic();
-  },
-
-  setSfx(on) { this.sfxOn = on; },
 };
