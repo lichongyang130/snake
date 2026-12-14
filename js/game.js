@@ -37,6 +37,8 @@ class Game {
     // Performance watchdog state
     this.lowQuality = false;
     this.forceLow = false;
+    this.steerMode = 'mouse';     // 'mouse' | 'keys'
+    this._pointerActive = false;  // becomes true on first pointer move
     this._fpsAcc = 0;
     this._fpsN = 0;
     this._fpsTime = 0;
@@ -158,26 +160,35 @@ class Game {
   /* ---------------- Input ---------------- */
   _bindInput() {
     const c = this.canvas;
-    c.addEventListener('pointermove', (e) => {
+    // Pointer aiming is tracked at window level so overlays (HUD buttons,
+    // toasts) can never starve it. Buttons are excluded so tapping BOOST
+    // does not swing the aim toward the screen corner.
+    const trackPointer = (e) => {
+      if (e.target && e.target.closest && e.target.closest('button')) return;
       const r = c.getBoundingClientRect();
       this.pointer.x = e.clientX - r.left;
       this.pointer.y = e.clientY - r.top;
-    });
-    c.addEventListener('pointerdown', (e) => {
-      const r = c.getBoundingClientRect();
-      this.pointer.x = e.clientX - r.left;
-      this.pointer.y = e.clientY - r.top;
-    });
+      this._pointerActive = true;
+      this.steerMode = 'mouse';
+    };
+    window.addEventListener('pointermove', trackPointer);
+    window.addEventListener('pointerdown', trackPointer);
     window.addEventListener('keydown', (e) => {
+      const key = e.key.toLowerCase();
       if (e.code === 'Space') {
         e.preventDefault();
         this.setBoost(true);
       }
-      this.keys[e.key] = true;
+      if (key.startsWith('arrow') || 'wasd'.includes(key)) {
+        e.preventDefault();
+        this.steerMode = 'keys';
+      }
+      this.keys[key] = true;
     });
     window.addEventListener('keyup', (e) => {
+      const key = e.key.toLowerCase();
       if (e.code === 'Space') this.setBoost(false);
-      this.keys[e.key] = false;
+      this.keys[key] = false;
     });
     window.addEventListener('resize', () => this._resize());
     window.addEventListener('blur', () => {
@@ -191,24 +202,43 @@ class Game {
     });
   }
 
-  _steerPlayer() {
+  _steerPlayer(dt = 0.016) {
     const p = this.player;
     if (!p || !p.alive) return;
-    // Mouse / touch: aim from screen center toward the pointer
-    const dx = this.pointer.x - this.canvas.clientWidth / 2;
-    const dy = this.pointer.y - this.canvas.clientHeight / 2;
-    if (Math.hypot(dx, dy) > 14) p.targetAngle = Math.atan2(dy, dx);
-    // Arrow keys fine-tune
     const k = this.keys;
-    const turn = 2.6 * 0.016;
-    if (k['ArrowLeft'] || k['a']) p.targetAngle -= turn;
-    if (k['ArrowRight'] || k['d']) p.targetAngle += turn;
-    if (k['ArrowDown'] || k['s']) p.targetAngle += Math.PI * 0.03;
+
+    // ---- Keyboard mode: arrows / WASD own the aim until the mouse moves ----
+    const left = k['arrowleft'] || k['a'];
+    const right = k['arrowright'] || k['d'];
+    const up = k['arrowup'] || k['w'];
+    const down = k['arrowdown'] || k['s'];
+    if (this.steerMode === 'keys' && (left || right || up || down)) {
+      const turn = 5.2 * dt;
+      if (left) p.targetAngle -= turn;
+      if (right) p.targetAngle += turn;
+      if (!left && !right) {
+        if (up) p.targetAngle = p.angle;            // hold straight
+        if (down) p.targetAngle = p.angle + Math.PI; // U-turn
+      }
+      return;
+    }
+
+    // ---- Mouse / touch mode: aim at the pointer in WORLD space ----
+    // Using the player's true world position (not screen center) keeps the
+    // aim accurate while the camera is still catching up.
+    if (!this._pointerActive) return; // no pointer yet: keep current heading
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    const worldPerCss = (this.view || 1200) / w;
+    const wx = (this.pointer.x - w / 2) * worldPerCss + this.cam.x;
+    const wy = (this.pointer.y - h / 2) * worldPerCss + this.cam.y;
+    const dx = wx - p.x, dy = wy - p.y;
+    if (Math.hypot(dx, dy) * worldPerCss > 14) p.targetAngle = Math.atan2(dy, dx);
   }
 
   /* ---------------- Update ---------------- */
   _update(dt) {
-    this._steerPlayer();
+    this._steerPlayer(dt);
 
     for (const s of this.snakes) {
       if (s.isPlayer) continue;

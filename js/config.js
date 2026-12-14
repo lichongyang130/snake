@@ -15,7 +15,7 @@ window.GameConfig = {
     spacing: 9,
     radius: 13,
     speedBase: 148,
-    turnRate: 3.4,
+    turnRate: 4.2,
     boostSpeedMul: 1.78,     // steady-state speed multiplier while boosting
     boostEase: 7,            // how fast speed eases into/out of boost
     boostCostPerSec: 2.2,    // length burned per second while boosting

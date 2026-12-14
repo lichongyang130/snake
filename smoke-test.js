@@ -203,6 +203,43 @@ const unfreeze = (page) => page.evaluate(() => {
   });
   console.log('Audio duck + Perf mode:', JSON.stringify(ac));
 
+  // ---- Steering: world-space aim, keyboard mode, no-pointer drift ----
+  const steer = await page.evaluate(() => {
+    const g = window.__game;
+    g.start(REGIONS[0], window.__UI.save.skin);
+    g.running = false; g.paused = true;   // drive updates manually
+    const p = g.player;
+    const w = g.canvas.clientWidth || 1024;
+    const out = {};
+    // 1) camera exactly on player: pointer right of center -> aim ~ 0
+    p.x = 2000; p.y = 2000; g.cam.x = 2000; g.cam.y = 2000;
+    g._pointerActive = true; g.steerMode = 'mouse';
+    g.pointer.x = w / 2 + 200;
+    g.pointer.y = g.canvas.clientHeight / 2;
+    g._steerPlayer(0.016);
+    out.aimRight = Math.abs(Math.atan2(Math.sin(p.targetAngle), Math.cos(p.targetAngle))) < 0.25;
+    // 2) camera lags 400 world units behind: the same screen point lies
+    //    behind the player now -> corrected aim should face backward
+    g.cam.x = 2000 - 400;
+    g._steerPlayer(0.016);
+    out.lagAim = Math.cos(p.targetAngle) < -0.5;
+    // 3) keyboard mode must ignore the parked mouse
+    g.cam.x = 2000;
+    const before = p.targetAngle;
+    g.steerMode = 'keys'; g.keys['arrowleft'] = true;
+    g._steerPlayer(0.5);
+    g.keys['arrowleft'] = false;
+    out.keysTurn = (before - p.targetAngle) > 2.4 && (before - p.targetAngle) < 2.8;
+    // 4) before any pointer activity the heading must not drift
+    p.targetAngle = 1.234;
+    g._pointerActive = false;
+    g._steerPlayer(0.016);
+    out.noDrift = p.targetAngle === 1.234;
+    g.stop();
+    return out;
+  });
+  console.log('Steering checks:', JSON.stringify(steer));
+
   // ---- Online multiplayer mode (against the Node server) ----
   await page.evaluate(() => { window.__game.stop(); });
   const onlineJoin = await page.evaluate(async () => {
@@ -247,7 +284,8 @@ const unfreeze = (page) => page.evaluate(() => {
     !dyingActive || !endVisible || endEvents < 1 || !restarted || !acOk ||
     !onlineJoin.ok || !onlineState.connected || onlineState.visibleSnakes < 2 ||
     !onlineState.room || !onlineState.resumeToken ||
-    quests.n !== 3 || quests.reward <= 0 || !quests.allClaimed;
+    quests.n !== 3 || quests.reward <= 0 || !quests.allClaimed ||
+    !steer.aimRight || !steer.lagAim || !steer.keysTurn || !steer.noDrift;
   await browser.close();
   process.exit(fail ? 1 : 0);
 })();

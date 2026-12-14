@@ -120,7 +120,7 @@ class OnlineGame extends Game {
   _update(dt) {
     // Predict our own snake locally for instant response
     if (this.player.alive) {
-      this._steerPlayer();
+      this._steerPlayer(dt);
       this.player.step(dt, this.world);
 
       // Soft-correct toward the authoritative copy
