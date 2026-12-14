@@ -77,6 +77,7 @@ const UI = {
     $('#btnTutorialOk').addEventListener('click', () => {
       AudioSys.select();
       closeModal('modalTutorial');
+      Analytics.tutorialDone();
       this.startGame();
     });
 
@@ -126,6 +127,7 @@ const UI = {
       AudioSys.setSfx(this.save.sfx);
       this.persist();
       this.refreshSettings();
+      Analytics.settingsChange('sfx', this.save.sfx);
       if (this.save.sfx) AudioSys.click();
     });
     $('#musicToggle').addEventListener('click', () => {
@@ -134,6 +136,7 @@ const UI = {
       AudioSys.setMusic(this.save.music);
       this.persist();
       this.refreshSettings();
+      Analytics.settingsChange('music', this.save.music);
     });
     $('#btnResetSave').addEventListener('click', () => {
       AudioSys.click();
@@ -142,6 +145,7 @@ const UI = {
         this.loadSave();
         AudioSys.setMusic(this.save.music);
         AudioSys.setSfx(this.save.sfx);
+        Analytics.resetSave();
         this.refreshAll();
       }
     });
@@ -274,6 +278,7 @@ const UI = {
         if (!u) return;
         AudioSys.select();
         u.apply(this.game.player);
+        Analytics.evolutionPick(u.id);
         closeModal('modalUpgrade');
         if (fromBoss) this.toast(`${u.name} acquired!`);
         this.game.resume();
@@ -287,7 +292,8 @@ const UI = {
   /* ---------------- End of match ---------------- */
   showEnd(summary) {
     const s = this.save;
-    const reward = Math.max(10, Math.floor(summary.score / 10));
+    const E = GameConfig.economy;
+    const reward = Math.max(E.coinMin, Math.floor(summary.score / E.coinDivisor));
 
     // New arena unlocks?
     const oldBest = s.best;
@@ -336,6 +342,7 @@ const UI = {
         AudioSys.click();
         this.save.region = r.id;
         this.persist();
+        Analytics.regionSelect(r.id);
         this.renderRegions();
       });
     });
@@ -371,6 +378,7 @@ const UI = {
           this.save.coins -= sk.price;
           this.save.bought.push(sk.id);
           AudioSys.coin();
+          Analytics.skinBuy(sk.id, sk.price);
         } else {
           AudioSys.click();
         }

@@ -38,15 +38,32 @@ python3 -m http.server 8000
 
 ```
 index.html          Game pages & modals
-css/style.css       Neon menu style + in-game HUD
+css/style.css       Neon menu style + in-game HUD (safe-area aware)
+js/config.js        Data-driven balance & tuning config
 js/audio.js         WebAudio synth engine
 js/sprites.js       Asset loader, food glow & hex pattern helpers
+js/effects.js       Particles / screen shake / haptics
+js/analytics.js     Event instrumentation (pluggable analytics adapter)
 js/entities.js      Snake / Bot AI / Boss classes
 js/game.js          World, collisions, camera, rendering
 js/ui.js            Pages, shop, evolution modal, save data
 js/main.js          Bootstrap
 assets/             Sprites, arena thumbnails, backgrounds
+docs/               Privacy Policy & Terms of Service draft templates
+ROADMAP.md          Commercial roadmap checklist
 ```
+
+## Development
+
+```bash
+npm install          # test tooling (headless browser for smoke tests)
+npm run serve        # static server on :8000
+npm test             # headless smoke test against localhost:8000
+```
+
+CI (`.github/workflows/ci.yml`) runs syntax checks, a CJK-free scan of
+shipped files and the smoke test on every push. Commercial-readiness items
+are tracked in `ROADMAP.md`.
 
 ## Controls
 

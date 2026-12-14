@@ -12,18 +12,20 @@ class Snake {
     this.color = opts.color || '#4fc9ff';
     this.isPlayer = !!opts.isPlayer;
 
+    const C = GameConfig.snake;
     this.trail = [];            // body path points (head first)
-    this.spacing = 9;           // distance between path points
-    this.lengthSegs = opts.lengthSegs || 24;
-    this.radius = opts.radius || 13;
+    this.spacing = C.spacing;   // distance between path points
+    this.lengthSegs = opts.lengthSegs || C.startSegs;
+    this.radius = opts.radius || C.radius;
 
-    this.speedBase = opts.speedBase || 148;
-    this.turnRate = opts.turnRate || 3.4;
+    this.speedBase = opts.speedBase || C.speedBase;
+    this.turnRate = opts.turnRate || C.turnRate;
     this.alive = true;
     this.score = 0;
     this.kills = 0;
 
     this.boosting = false;
+    this.boostSmooth = 0;       // eased boost factor [0..1]
     this.boostDropAcc = 0;
 
     // In-run gene upgrades
@@ -39,12 +41,16 @@ class Snake {
     this.aiTarget = null;
 
     // Spawn protection
-    this.spawnGuard = 1.2;
+    this.spawnGuard = GameConfig.snake.spawnGuard;
   }
 
-  get maxSpeed() { return this.speedBase * (1 + this.up.speed * 0.10); }
+  get maxSpeed() {
+    return this.speedBase * (1 + this.up.speed * GameConfig.evolution.speedPerLevel);
+  }
 
-  pickupRadius() { return (this.radius + 26) * (1 + this.up.magnet * 0.35); }
+  pickupRadius() {
+    return (this.radius + 26) * (1 + this.up.magnet * GameConfig.evolution.magnetPerLevel);
+  }
 
   step(dt, world) {
     if (!this.alive) return;
@@ -55,11 +61,14 @@ class Snake {
     const maxTurn = this.turnRate * dt;
     this.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
 
-    let speed = this.maxSpeed;
+    // Eased boost: speed ramps in/out instead of snapping
+    const S = GameConfig.snake;
+    const target = this.boosting ? 1 : 0;
+    this.boostSmooth += (target - this.boostSmooth) * Math.min(1, dt * S.boostEase);
+    let speed = this.maxSpeed * (1 + (S.boostSpeedMul - 1) * this.boostSmooth);
     if (this.boosting) {
-      speed *= 1.78;
-      const cost = 2.2 * Math.pow(0.8, this.up.efficiency);
-      this.lengthSegs = Math.max(16, this.lengthSegs - cost * dt);
+      const cost = S.boostCostPerSec * Math.pow(S.boostCostEfficiency, this.up.efficiency);
+      this.lengthSegs = Math.max(S.minBoostSegs, this.lengthSegs - cost * dt);
       this.boostDropAcc += cost * dt;
     }
 
@@ -77,7 +86,7 @@ class Snake {
     this.spawnGuard = Math.max(0, this.spawnGuard - dt);
   }
 
-  grow(v) { this.lengthSegs = Math.min(420, this.lengthSegs + v); }
+  grow(v) { this.lengthSegs = Math.min(GameConfig.snake.maxSegs, this.lengthSegs + v); }
 
   /* Body segment position (0 = nearest the head) */
   segment(i) {
@@ -171,13 +180,14 @@ class Boss {
     this.y = y;
     this.angle = 0;
     this.dashAngle = 0;
-    this.hp = 8;
-    this.maxHp = 8;
+    const B = GameConfig.boss;
+    this.hp = B.hp;
+    this.maxHp = B.hp;
     this.invuln = 0;
     this.phase = 'chase';        // chase -> warning -> dash -> recover
     this.phaseTime = 0;
     this.trail = [];
-    this.radius = 30;
+    this.radius = B.radius;
     this.alive = true;
   }
 
@@ -188,23 +198,26 @@ class Boss {
 
     const aim = Math.atan2(player.y - this.y, player.x - this.x);
 
+    const B = GameConfig.boss;
     if (this.phase === 'chase') {
       this.angle = aim;
-      if (this.phaseTime >= 3.4) { this.phase = 'warning'; this.phaseTime = 0; }
+      if (this.phaseTime >= B.chaseTime) { this.phase = 'warning'; this.phaseTime = 0; }
     } else if (this.phase === 'warning') {
       this.angle = aim;
-      if (this.phaseTime >= 1.05) {
+      if (this.phaseTime >= B.warningTime) {
         this.phase = 'dash'; this.phaseTime = 0;
         this.dashAngle = this.angle;
         if (window.AudioSys) AudioSys.boss();
+        if (window.Effects) Effects.haptic([30, 40, 60]);
       }
     } else if (this.phase === 'dash') {
-      if (this.phaseTime >= 0.75) { this.phase = 'recover'; this.phaseTime = 0; }
+      if (this.phaseTime >= B.dashTime) { this.phase = 'recover'; this.phaseTime = 0; }
     } else if (this.phase === 'recover') {
-      if (this.phaseTime >= 1.15) { this.phase = 'chase'; this.phaseTime = 0; }
+      if (this.phaseTime >= B.recoverTime) { this.phase = 'chase'; this.phaseTime = 0; }
     }
 
-    const v = this.phase === 'chase' ? 88 : this.phase === 'dash' ? 330 : 12;
+    const v = this.phase === 'chase' ? B.chaseSpeed
+            : this.phase === 'dash' ? B.dashSpeed : B.recoverSpeed;
     const ang = this.phase === 'dash' ? this.dashAngle : this.angle;
     this.x += Math.cos(ang) * v * dt;
     this.y += Math.sin(ang) * v * dt;
@@ -219,7 +232,7 @@ class Boss {
   takeHit() {
     if (this.invuln > 0) return false;
     this.hp -= 1;
-    this.invuln = 1.4;
+    this.invuln = GameConfig.boss.invuln;
     this.phase = 'recover';
     this.phaseTime = 0;
     return true;

@@ -178,13 +178,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   pointer-events: none;
 }
 .hudtop {
-  position: absolute; left: 3%; top: 4%;
+  position: absolute;
+  left: calc(3% + env(safe-area-inset-left, 0px));
+  top: calc(4% + env(safe-area-inset-top, 0px));
   display: flex; gap: 12px; align-items: center;
   font-size: clamp(11px, 1.5vw, 20px); font-weight: 900;
   text-shadow: 0 2px 5px #000;
 }
 .rank {
-  position: absolute; right: 3%; top: 4%; width: 24%;
+  position: absolute;
+  right: calc(3% + env(safe-area-inset-right, 0px));
+  top: calc(4% + env(safe-area-inset-top, 0px)); width: 24%;
   background: #001333bb; border-radius: 10px;
   padding: 1.2%; font-size: clamp(9px, 1.2vw, 16px);
   font-weight: bold;
@@ -212,7 +216,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 }
 
 .game-actions {
-  position: absolute; right: 3%; bottom: 5%;
+  position: absolute;
+  right: calc(3% + env(safe-area-inset-right, 0px));
+  bottom: calc(5% + env(safe-area-inset-bottom, 0px));
   display: flex; gap: 10px;
 }
 .game-actions button { width: clamp(45px, 6vw, 75px); font-size: clamp(20px, 3vw, 36px); }

@@ -131,7 +131,31 @@ const unfreeze = (page) => page.evaluate(() => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-stats.png', timeout: 20000 });
 
+  // Analytics instrumentation check
+  const events = await page.evaluate(() => window.Analytics.dump().map((e) => e.name));
+  const expected = ['session_start', 'tutorial_done', 'game_start', 'evolution_pick', 'boss_spawn'];
+  const missing = expected.filter((n) => !events.includes(n));
+  console.log('Analytics events:', events.join(', ') || '(none)');
+  console.log('Missing expected events:', missing.length ? missing.join(', ') : 'none');
+
+  // FPS sample over 2 seconds of live play
+  await page.evaluate(() => {
+    window.__game.start(REGIONS[0], window.__UI.save.skin);
+  });
+  const fps = await page.evaluate(() => new Promise((resolve) => {
+    let n = 0;
+    const t0 = performance.now();
+    const tick = () => {
+      n++;
+      if (performance.now() - t0 < 2000) requestAnimationFrame(tick);
+      else resolve(Math.round(n / ((performance.now() - t0) / 1000)));
+    };
+    requestAnimationFrame(tick);
+  }));
+  console.log('Sampled FPS (software raster):', fps);
+
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
+  const fail = errors.length || missing.length;
   await browser.close();
-  process.exit(errors.length ? 1 : 0);
+  process.exit(fail ? 1 : 0);
 })();

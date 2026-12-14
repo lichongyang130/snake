@@ -13,16 +13,18 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 1. Game Production (Polish & Content)
 
-- [BUILDABLE-HERE] Performance pass: stable 60 fps on low-end Android/iOS,
-  memory budgets, battery/thermal profile, offscreen-culling for food/entities
+- [x] Performance pass v1: viewport culling (food/snakes/segments), cached
+  vignette gradient, DPR cap, auto quality watchdog (degrades glow effects
+  below target fps). Battery/thermal profiling on real devices still pending.
 - [BUILDABLE-HERE] Device matrix & compatibility: iOS Safari, Android Chrome,
   tablets, notches/safe-area insets, landscape lock, touch-control tuning
-- [BUILDABLE-HERE] Game feel: turn smoothing, death/spawn VFX, hit feedback,
-  screen shake, haptics on boost/KO (Vibration API)
+- [x] Game feel v1: eased boost ramp, particle VFX (eat pop, death burst,
+  spawn rings, boss sparks), screen shake, haptics via Vibration API.
 - [BUILDABLE-HERE] Content depth: more bosses with unique skills/phases, arena
   modifiers (hazards, moving walls), rare/legendary skins with effects
-- [BUILDABLE-HERE] Economy & balance tuning: coin earn rate vs. skin prices,
-  evolution pacing, boss difficulty curves (data-driven config)
+- [x] Data-driven balance config (`js/config.js`): all economy / gameplay
+  numbers centralized and ready for remote config injection. Ongoing tuning
+  needs playtest data.
 - [BUILDABLE-HERE] i18n framework: string tables so every locale is a drop-in
   (English ships first)
 - [EXTERNAL] Original art pass: the current sprites are AI-generated; for
@@ -81,12 +83,13 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 - [EXTERNAL] Analytics SDK (Firebase / Adjust / AppsFlyer): funnels,
   D1/D7/D30 retention, ARPDAU, LTV, cohort dashboards
-- [BUILDABLE-HERE] Event taxonomy & instrumentation throughout the client
+- [x] Event taxonomy & instrumentation (`js/analytics.js`): session funnel
+  events buffered locally with a pluggable adapter for Firebase/Adjust.
 - [EXTERNAL] Crash reporting & monitoring (Sentry / Crashlytics), alerting
 - [BUILDABLE-HERE] Admin dashboard: player lookup, ban tools, mail/gifts,
   feature flags, A/B test assignment
-- [BUILDABLE-HERE] CI/CD: automated builds, smoke tests (extend smoke-test.js),
-  versioning, staged rollout
+- [x] CI v1 (`.github/workflows/ci.yml`): syntax checks + headless smoke test
+  (`.github` runner installs Chromium). Versioning / staged rollout pending.
 
 ## 7. QA & Release Engineering
 
@@ -98,7 +101,8 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 8. Legal & Compliance
 
-- [EXTERNAL] Privacy Policy, Terms of Service / EULA (required by both stores)
+- [x] Privacy Policy & Terms of Service drafts (`docs/`) — English templates.
+- [EXTERNAL] Legal review & localization of the drafts (required before ship)
 - [EXTERNAL] GDPR compliance for EU (data export/deletion, consent flows) —
   required for Germany/EU release; CCPA if US-California; age gate + COPPA
   rules if minors are a target audience

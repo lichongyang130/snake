@@ -22,7 +22,7 @@ class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.world = { size: 4200, boss: null };
+    this.world = { size: GameConfig.world.size, boss: null };
     this.running = false;
     this.paused = false;
     this.last = 0;
@@ -33,6 +33,12 @@ class Game {
     this.hooks = {};   // updateHud / showUpgrade / showEnd / toast / onLeaderboard / onBoss / autoPause
     this.hexPattern = null;
     this.rankTimer = 0;
+
+    // Performance watchdog state
+    this.lowQuality = false;
+    this._fpsAcc = 0;
+    this._fpsN = 0;
+    this._fpsTime = 0;
 
     this._bindInput();
   }
@@ -46,22 +52,27 @@ class Game {
     this.world.boss = null;
     this.bossSpawned = false;
     this.elapsed = 0;
-    this.upgradeAt = 350;
+    this.upgradeAt = GameConfig.evolution.firstAt;
     this.running = true;
     this.paused = false;
+    Effects.clear();
+    this.lowQuality = false;
+    this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
 
     const cx = this.world.size / 2;
     this.player = new Snake(cx, cx, 0, {
       name: 'You', skin: skinId, isPlayer: true,
-      color: '#4fc9ff', lengthSegs: 26,
+      color: '#4fc9ff', lengthSegs: GameConfig.snake.startSegs,
     });
     this.snakes.push(this.player);
 
     const skins = Sprites.skinDefs.map(s => s.id);
     const colors = Sprites.skinDefs.map(s => s.hue);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < GameConfig.bots.count; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = 500 + Math.random() * 1200;
+      const segs = GameConfig.snake.botSegsMin +
+        Math.random() * (GameConfig.snake.botSegsMax - GameConfig.snake.botSegsMin);
       const s = new Snake(
         cx + Math.cos(a) * r, cx + Math.sin(a) * r,
         Math.random() * Math.PI * 2,
@@ -69,12 +80,14 @@ class Game {
           name: BOT_NAMES[i % BOT_NAMES.length],
           skin: skins[(i + 1) % skins.length],
           color: colors[(i + 1) % colors.length],
-          lengthSegs: 22 + Math.random() * 26,
+          lengthSegs: segs,
         });
       this.snakes.push(s);
     }
 
-    for (let i = 0; i < 620; i++) this._spawnFood();
+    for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
+    Effects.spawnRing(this.player.x, this.player.y, '#4fc9ff');
+    if (window.Analytics) Analytics.gameStart(this.region.id, skinId);
     this.hexPattern = Sprites.buildHexPattern(this.ctx, region.base, region.line);
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
@@ -117,6 +130,7 @@ class Game {
 
   setBoost(on) {
     if (this.player && this.player.alive && !this.paused) {
+      if (on && !this.player.boosting) Effects.haptic(12);
       this.player.boosting = !!on;
     }
   }
@@ -149,6 +163,12 @@ class Game {
     window.addEventListener('blur', () => {
       if (this.running && !this.paused && this.hooks.autoPause) this.hooks.autoPause();
     });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && this.running && !this.paused &&
+          this.hooks.autoPause) {
+        this.hooks.autoPause();
+      }
+    });
   }
 
   _steerPlayer() {
@@ -178,12 +198,14 @@ class Game {
       const wasBoost = s.boosting;
       s.step(dt, this.world);
       // Boost drops orbs at the tail
-      if (s.alive && wasBoost && s.boostDropAcc >= 0.32) {
+      if (s.alive && wasBoost && s.boostDropAcc >= GameConfig.snake.boostDropEvery) {
         s.boostDropAcc = 0;
         const tail = s.segment(s.trail.length - 1);
-        this.foods.push({ x: tail.x, y: tail.y, r: 5, value: 1.2, score: 7, glow: 3 });
+        const d = GameConfig.food.boostDrop;
+        this.foods.push({ x: tail.x, y: tail.y, r: d.r, value: d.value, score: d.score, glow: 3 });
       }
     }
+    Effects.update(dt);
 
     if (this.boss) {
       this.boss.step(dt, this.player);
@@ -204,39 +226,44 @@ class Game {
       if (this.hooks.onBoss) this.hooks.onBoss(true);
       if (this.hooks.toast) this.hooks.toast('BOSS Shadow Serpent has appeared!');
       if (window.AudioSys) AudioSys.boss();
+      if (window.Analytics) Analytics.bossSpawn(this.region.id);
     }
 
     // Gene evolution trigger
     if (this.player.alive && this.player.score >= this.upgradeAt) {
-      this.upgradeAt += 420;
+      this.upgradeAt += GameConfig.evolution.step;
       this.pause();
       if (this.hooks.showUpgrade) this.hooks.showUpgrade();
     }
 
     // Keep the food population full
-    while (this.foods.length < 620) this._spawnFood();
+    while (this.foods.length < GameConfig.world.foodCount) this._spawnFood();
 
     // Bot respawn
     for (let i = 0; i < this.snakes.length; i++) {
       const s = this.snakes[i];
       if (!s.alive && !s.isPlayer) {
-        s.respawnTimer = (s.respawnTimer || 2.5) - dt;
+        s.respawnTimer = (s.respawnTimer || GameConfig.bots.respawnDelay) - dt;
         if (s.respawnTimer <= 0) {
           const a = Math.random() * Math.PI * 2;
           const r = 600 + Math.random() * 1100;
+          const segs = GameConfig.snake.botSegsMin +
+            Math.random() * (GameConfig.snake.botSegsMax - GameConfig.snake.botSegsMin) * 0.6;
           const fresh = new Snake(
             Math.max(150, Math.min(this.world.size - 150, this.player.x + Math.cos(a) * r)),
             Math.max(150, Math.min(this.world.size - 150, this.player.y + Math.sin(a) * r)),
             Math.random() * Math.PI * 2,
-            { name: s.name, skin: s.skin, color: s.color, lengthSegs: 22 + Math.random() * 20 });
+            { name: s.name, skin: s.skin, color: s.color, lengthSegs: segs });
           Object.assign(s, fresh);
         }
       }
     }
 
     // Camera
-    const view = 1180 + Math.min(760, this.player.lengthSegs * 2.1);
-    const lambda = Math.min(1, dt * 5);
+    const CAM = GameConfig.camera;
+    const view = CAM.baseView +
+      Math.min(CAM.viewMaxExtra, this.player.lengthSegs * CAM.viewPerSeg);
+    const lambda = Math.min(1, dt * CAM.followLambda);
     this.cam.x += (this.player.x - this.cam.x) * lambda;
     this.cam.y += (this.player.y - this.cam.y) * lambda;
     this.view = view;
@@ -251,17 +278,29 @@ class Game {
         .map(s => ({ name: s.name, score: Math.floor(s.score), you: s.isPlayer }));
       if (this.hooks.onLeaderboard) this.hooks.onLeaderboard(ranked);
     }
+    // Performance watchdog: auto-reduce effects quality if fps drops
+    this._fpsAcc += dt;
+    this._fpsN += 1;
+    this._fpsTime += dt;
+    if (this._fpsTime >= GameConfig.perf.qualitySampleSec) {
+      const fps = this._fpsN / this._fpsAcc;
+      this.lowQuality = fps < GameConfig.perf.targetFps;
+      this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
+    }
+
     if (this.hooks.updateHud) this.hooks.updateHud(this);
   }
 
   _spawnFood() {
-    const glow = Math.random();
+    const F = GameConfig.food;
+    const big = Math.random() < F.bigChance;
+    const spec = big ? F.big : F.small;
     this.foods.push({
       x: 60 + Math.random() * (this.world.size - 120),
       y: 60 + Math.random() * (this.world.size - 120),
-      r: glow < 0.06 ? 6.5 : 3.6,
-      value: glow < 0.06 ? 1.1 : 0.34,
-      score: glow < 0.06 ? 9 : 3,
+      r: spec.r,
+      value: spec.value,
+      score: spec.score,
       glow: Math.floor(Math.random() * Sprites.foodGlows.length),
     });
   }
@@ -277,7 +316,10 @@ class Game {
           this.foods.splice(i, 1);
           s.grow(f.value);
           s.score += f.score;
-          if (s.isPlayer && window.AudioSys && Math.random() < 0.3) AudioSys.eat();
+          if (s.isPlayer) {
+            Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
+            if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
+          }
         }
       }
     }
@@ -292,8 +334,8 @@ class Game {
         const a = this.snakes[i], b = this.snakes[j];
         if (!a.alive || !b.alive || a.spawnGuard > 0 || b.spawnGuard > 0) continue;
         if (Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius) {
-          this._kill(a, b);
-          if (b.alive) this._kill(b, a);
+          this._kill(a, b, 'head-on');
+          if (b.alive) this._kill(b, a, 'head-on');
         }
       }
     }
@@ -306,7 +348,7 @@ class Game {
         for (let j = 5; j < body.trail.length; j += 3) {
           const p = body.trail[j];
           if (Math.hypot(h.x - p.x, h.y - p.y) < h.radius + body.radius * 0.72) {
-            this._kill(h, body);
+            this._kill(h, body, 'body');
             break;
           }
         }
@@ -318,7 +360,7 @@ class Game {
     for (const s of this.snakes) {
       if (!s.alive) continue;
       if (s.x < 30 || s.y < 30 || s.x > this.world.size - 30 || s.y > this.world.size - 30) {
-        this._kill(s, null);
+        this._kill(s, null, 'wall');
       }
     }
 
@@ -332,6 +374,10 @@ class Game {
           if (B.takeHit()) {
             if (window.AudioSys) AudioSys.hurt();
             if (this.hooks.toast) this.hooks.toast('Direct hit on the BOSS!');
+            Effects.spark(B.x, B.y, '#ff7ad9', 10, 220);
+            Effects.ring(B.x, B.y, '#ff7ad9', 48);
+            Effects.addShake(5);
+            Effects.haptic(25);
             B.x -= Math.cos(B.angle) * 90;
             B.y -= Math.sin(B.angle) * 90;
             if (B.hp <= 0) this._killBoss();
@@ -349,8 +395,10 @@ class Game {
               P.spawnGuard = 1.0;
               if (window.AudioSys) AudioSys.hurt();
               if (this.hooks.toast) this.hooks.toast('Shield absorbed a hit!');
+              Effects.ring(P.x, P.y, '#7df0ff', 44);
+              Effects.haptic([20, 30, 20]);
             } else {
-              this._kill(P, null);
+              this._kill(P, null, 'boss');
             }
             break;
           }
@@ -359,26 +407,39 @@ class Game {
     }
   }
 
-  _kill(victim, killer) {
+  _kill(victim, killer, reason = 'unknown') {
     if (!victim.alive) return;
     victim.alive = false;
     victim.boosting = false;
+
+    // Death VFX
+    Effects.deathBurst(victim.x, victim.y, victim.color, victim.isPlayer);
+    if (victim.isPlayer) {
+      Effects.addShake(10);
+      Effects.haptic([40, 60, 80]);
+    }
+
     // Body becomes orbs
+    const D = GameConfig.food.corpseDrop;
     for (let i = 2; i < victim.trail.length; i += 3) {
       const p = victim.trail[i];
       this.foods.push({
         x: p.x + (Math.random() - 0.5) * 14,
         y: p.y + (Math.random() - 0.5) * 14,
-        r: 5.2, value: 1.15, score: 8,
+        r: D.r, value: D.value, score: D.score,
         glow: Math.floor(Math.random() * Sprites.foodGlows.length),
       });
     }
     if (killer && killer.alive) {
-      killer.score += 55;
+      killer.score += GameConfig.economy.killScore;
       killer.kills++;
       if (killer.isPlayer) {
         if (window.AudioSys) AudioSys.kill();
-        if (this.hooks.toast) this.hooks.toast(`Knocked out ${victim.name}  +55`);
+        if (this.hooks.toast) {
+          this.hooks.toast(`Knocked out ${victim.name}  +${GameConfig.economy.killScore}`);
+        }
+        Effects.spark(victim.x, victim.y, '#ffe148', 6);
+        Effects.haptic(25);
       } else if (victim.isPlayer && window.AudioSys) {
         AudioSys.hurt();
       }
@@ -388,29 +449,40 @@ class Game {
       this.running = false;
       cancelAnimationFrame(this.raf);
       this._draw();
-      if (this.hooks.showEnd) this.hooks.showEnd(this._summary());
+      const summary = Object.assign(this._summary(), { reason, region: this.region.id });
+      if (window.Analytics) Analytics.gameEnd(summary);
+      if (this.hooks.showEnd) this.hooks.showEnd(summary);
     }
   }
 
   _killBoss() {
     const B = this.boss;
     if (!B) return;
+    const CFG = GameConfig.boss;
     B.alive = false;
     this.boss = null;
     this.world.boss = null;
-    this.player.score += 300;
-    this.player.kills++;
-    for (let i = 0; i < 22; i++) {
+    this.player.score += CFG.scoreReward;
+    this.player.kills += CFG.killCredit;
+
+    // Boss death VFX
+    Effects.deathBurst(B.x, B.y, '#c44fff', true);
+    Effects.addShake(12);
+    Effects.haptic([50, 50, 90]);
+
+    const D = GameConfig.food.bossDrop;
+    for (let i = 0; i < GameConfig.food.bossDropCount; i++) {
       this.foods.push({
         x: B.x + (Math.random() - 0.5) * 220,
         y: B.y + (Math.random() - 0.5) * 220,
-        r: 6, value: 1.4, score: 12,
+        r: D.r, value: D.value, score: D.score,
         glow: Math.floor(Math.random() * Sprites.foodGlows.length),
       });
     }
     if (this.hooks.onBoss) this.hooks.onBoss(false);
-    if (this.hooks.toast) this.hooks.toast('BOSS defeated!  +300');
+    if (this.hooks.toast) this.hooks.toast(`BOSS defeated!  +${CFG.scoreReward}`);
     if (window.AudioSys) AudioSys.victory();
+    if (window.Analytics) Analytics.bossKill(this._summary());
     // Bonus evolution on boss kill
     this.pause();
     if (this.hooks.showUpgrade) this.hooks.showUpgrade(true);
@@ -436,18 +508,35 @@ class Game {
     this.cssH = h;
     this.pointer.x = w / 2 + 80;
     this.pointer.y = h / 2;
+    // Cache the screen-space vignette gradient (was rebuilt every frame)
+    const pw = this.canvas.width, ph = this.canvas.height;
+    const vig = this.ctx.createRadialGradient(
+      pw / 2, ph / 2, Math.min(pw, ph) * 0.42,
+      pw / 2, ph / 2, Math.max(pw, ph) * 0.72);
+    vig.addColorStop(0, '#00000000');
+    vig.addColorStop(1, '#00102644');
+    this._vigGrad = vig;
   }
 
   _draw() {
     const ctx = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
     const scale = w / (this.view || 1200);
+    const shake = Effects.shakeOffset();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = this.region.base;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.setTransform(scale, 0, 0, scale, w / 2 - this.cam.x * scale, h / 2 - this.cam.y * scale);
+    ctx.setTransform(scale, 0, 0, scale,
+      w / 2 - this.cam.x * scale + shake.x,
+      h / 2 - this.cam.y * scale + shake.y);
+
+    // Viewport bounds for culling (world units, padded)
+    this._viewHalf = {
+      w: w / scale * 0.62 + 140,
+      h: h / scale * 0.62 + 140,
+    };
 
     // Hex arena floor
     if (this.hexPattern) {
@@ -465,10 +554,11 @@ class Game {
 
     // Food orbs
     const glows = Sprites.foodGlows;
+    const glowMul = this.lowQuality ? 3.4 : 4.6;
     for (const f of this.foods) {
       if (Math.abs(f.x - this.cam.x) > w / scale || Math.abs(f.y - this.cam.y) > h / scale) continue;
       const g = glows[f.glow] || glows[0];
-      const size = f.r * 4.6;
+      const size = f.r * glowMul;
       ctx.drawImage(g.canvas, f.x - size, f.y - size, size * 2, size * 2);
     }
 
@@ -481,16 +571,24 @@ class Game {
       this._drawSnake(ctx, s);
     }
 
-    // Screen-space vignette
+    // Particles (world space)
+    Effects.draw(ctx);
+
+    // Screen-space vignette (cached gradient)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.72);
-    vig.addColorStop(0, '#00000000');
-    vig.addColorStop(1, '#00102644');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, w, h);
+    if (this._vigGrad) {
+      ctx.fillStyle = this._vigGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   _drawSnake(ctx, s) {
+    // Cull snakes fully outside the padded viewport
+    const VH = this._viewHalf;
+    const reach = s.lengthSegs * s.spacing;
+    if (Math.abs(s.x - this.cam.x) > VH.w + reach ||
+        Math.abs(s.y - this.cam.y) > VH.h + reach) return;
+
     const skin = s.skin;
     const bodyImg = Sprites.img(`${skin}-body`);
     const headImg = Sprites.img(`${skin}-head`);
@@ -500,9 +598,10 @@ class Game {
     ctx.save();
     if (s.spawnGuard > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(performance.now() / 90);
 
-    // Body (tail -> head)
+    // Body (tail -> head), skipping off-screen segments
     for (let i = segN - 1; i >= 1; i--) {
       const p = s.trail[i];
+      if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
       const n = s.trail[Math.max(0, i - 1)];
       const ang = Math.atan2(n.y - p.y, n.x - p.x);
       ctx.save();

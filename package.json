@@ -4,7 +4,8 @@
   "description": "A Snake.io-style arena game with gene evolution, boss battles and arena unlocks — bright hexagon battlefields in-game, neon sci-fi menus. Runs fully offline in the browser with AI opponents (no server needed).",
   "main": "smoke-test.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node smoke-test.js",
+    "serve": "python3 -m http.server 8000"
   },
   "repository": {
     "type": "git",
