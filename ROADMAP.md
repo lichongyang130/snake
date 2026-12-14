@@ -25,6 +25,10 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [x] Game feel v2: Catmull-Rom spline body smoothing (smooth .io-style
   curves), per-skin glow halo (brighter while boosting), boost tail sparks,
   orb float/pulse animation, Magnet-Gene orb attraction animation.
+- [x] Game feel v3: slow-motion death cam before the end screen, rolling
+  score counter, floating score popups (KO / boss / shield), staggered
+  entrance animations for menus & grids, confetti celebration on arena
+  unlock, one-key quick restart (Enter / R / Space) from the end screen.
 - [BUILDABLE-HERE] Content depth: more bosses with unique skills/phases, arena
   modifiers (hazards, moving walls), rare/legendary skins with effects
 - [x] Data-driven balance config (`js/config.js`): all economy / gameplay

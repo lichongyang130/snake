@@ -31,6 +31,14 @@ window.Effects = {
     this.dot(x, y, color, 4.5, 0.22);
   },
 
+  /* Floating score text (world space) */
+  text(x, y, str, color = '#ffffff', size = 15) {
+    this._push({
+      type: 'text', x, y, str, color, size,
+      vy: -52, life: 0.95, maxLife: 0.95,
+    });
+  },
+
   deathBurst(x, y, color, big = false) {
     this.ring(x, y, color, big ? 60 : 34, big ? 0.6 : 0.45);
     this.spark(x, y, color, big ? 14 : 9, big ? 240 : 170);
@@ -79,6 +87,9 @@ window.Effects = {
         p.y += p.vy * dt;
         p.vx *= (1 - dt * 3.2);
         p.vy *= (1 - dt * 3.2);
+      } else if (p.type === 'text') {
+        p.y += p.vy * dt;
+        p.vy *= (1 - dt * 1.1);
       }
     }
   },
@@ -99,6 +110,14 @@ window.Effects = {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size * (0.5 + k * 0.7), 0, Math.PI * 2);
         ctx.fill();
+      } else if (p.type === 'text') {
+        ctx.font = `bold ${p.size}px system-ui`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#0a2c3aaa';
+        ctx.strokeText(p.str, p.x, p.y);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.str, p.x, p.y);
       } else { // dot pop
         const r = p.size * (2 - k);
         ctx.fillStyle = p.color;

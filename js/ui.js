@@ -173,6 +173,17 @@ const UI = {
       }
     });
 
+    // Quick restart: Enter / R / Space on the end screen
+    window.addEventListener('keydown', (e) => {
+      if (!$('#modalEnd').classList.contains('show')) return;
+      if (e.key === 'Enter' || e.key === 'r' || e.key === 'R' || e.code === 'Space') {
+        e.preventDefault();
+        AudioSys.click();
+        closeModal('modalEnd');
+        this.startGame();
+      }
+    });
+
     // Game hooks
     game.hooks.updateHud = (g) => this.updateHud(g);
     game.hooks.onLeaderboard = (rows) => this.renderLeaderboard(rows);
@@ -228,6 +239,7 @@ const UI = {
   startGame() {
     closeModal('modalPause');
     closeModal('modalEnd');
+    this._shownScore = 0;
     const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     this.showPage('game');
     AudioSys.playMusic('game');
@@ -236,7 +248,12 @@ const UI = {
 
   /* ---------------- HUD ---------------- */
   updateHud(g) {
-    $('#hudScore').textContent = Math.floor(g.player.score);
+    // Smoothly roll the big score toward its real value
+    const target = Math.floor(g.player.score);
+    if (typeof this._shownScore !== 'number') this._shownScore = target;
+    this._shownScore += (target - this._shownScore) * 0.16;
+    if (Math.abs(target - this._shownScore) < 1) this._shownScore = target;
+    $('#hudScore').textContent = Math.floor(this._shownScore);
     $('#hudLength').textContent = Math.floor(g.player.lengthSegs);
     $('#hudKills').textContent = g.player.kills;
 
@@ -333,7 +350,10 @@ const UI = {
     $('#endUnlock').textContent = unlocked.length
       ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!`
       : '';
-    if (unlocked.length) AudioSys.coin();
+    if (unlocked.length) {
+      AudioSys.coin();
+      this._confetti();
+    }
     AudioSys.playMusic('menu');
 
     openModal('modalEnd');
@@ -408,6 +428,25 @@ const UI = {
         this.renderSkins();
       });
     });
+  },
+
+  /* Celebration confetti inside the end dialog */
+  _confetti() {
+    const dialog = document.querySelector('#modalEnd .dialog');
+    if (!dialog) return;
+    const holder = document.createElement('div');
+    holder.className = 'confetti';
+    const colors = ['#ffe148', '#ff719b', '#6adfff', '#91ff71', '#bf8cff', '#ff9a56'];
+    for (let i = 0; i < 28; i++) {
+      const piece = document.createElement('i');
+      piece.style.left = `${Math.random() * 100}%`;
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDuration = `${1.6 + Math.random() * 1.7}s`;
+      piece.style.animationDelay = `${Math.random() * 0.9}s`;
+      holder.appendChild(piece);
+    }
+    dialog.appendChild(holder);
+    setTimeout(() => holder.remove(), 4500);
   },
 
   /* ---------------- Stats & settings ---------------- */

@@ -291,6 +291,38 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   padding: .15em .7em; font-size: clamp(9px, 1vw, 14px); color: #ffe148;
 }
 
+/* ---------- Entrance animations ---------- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.page.active .home-actions .btn { animation: rise .4s ease backwards; }
+.page.active .home-actions .btn:nth-child(1) { animation-delay: .02s; }
+.page.active .home-actions .btn:nth-child(2) { animation-delay: .08s; }
+.page.active .home-actions .btn:nth-child(3) { animation-delay: .14s; }
+.page.active .home-actions .btn:nth-child(4) { animation-delay: .2s; }
+.page.active .home-actions .btn:nth-child(5) { animation-delay: .26s; }
+.page.active .tile { animation: rise .35s ease backwards; }
+.page.active .tile:nth-child(1) { animation-delay: .02s; }
+.page.active .tile:nth-child(2) { animation-delay: .07s; }
+.page.active .tile:nth-child(3) { animation-delay: .12s; }
+.page.active .tile:nth-child(4) { animation-delay: .17s; }
+.page.active .tile:nth-child(5) { animation-delay: .22s; }
+.page.active .tile:nth-child(6) { animation-delay: .27s; }
+
+/* Celebration confetti */
+.dialog { position: relative; overflow: hidden; }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i {
+  position: absolute; top: -14px;
+  width: 8px; height: 12px; border-radius: 2px;
+  animation: confetti-fall linear forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(480px) rotate(680deg); opacity: .25; }
+}
+
 /* ---------- Small screens ---------- */
 @media (max-aspect-ratio: 1/1) {
   .app { width: 100vw; height: 56.25vw; min-height: 0; }

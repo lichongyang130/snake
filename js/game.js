@@ -40,6 +40,10 @@ class Game {
     this._fpsN = 0;
     this._fpsTime = 0;
 
+    // Slow-motion death cam state
+    this._dying = 0;
+    this._deathSummary = null;
+
     this._bindInput();
   }
 
@@ -58,6 +62,8 @@ class Game {
     Effects.clear();
     this.lowQuality = false;
     this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
+    this._dying = 0;
+    this._deathSummary = null;
 
     const cx = this.world.size / 2;
     this.player = new Snake(cx, cx, 0, {
@@ -100,8 +106,16 @@ class Game {
       const dt = Math.min(0.034, (t - this.last) / 1000 || 0.016);
       this.last = t;
       if (!this.paused) {
-        this.elapsed += dt;
-        this._update(dt);
+        if (this._dying > 0) {
+          // Slow-motion death cam: world crawls while the timer ticks normally
+          this.elapsed += dt * 0.22;
+          this._dying -= dt;
+          this._update(dt * 0.22);
+          if (this._dying <= 0) this._finalizeDeath();
+        } else {
+          this.elapsed += dt;
+          this._update(dt);
+        }
       }
       this._draw();
       this.raf = requestAnimationFrame(loop);
@@ -425,6 +439,7 @@ class Game {
               if (window.AudioSys) AudioSys.hurt();
               if (this.hooks.toast) this.hooks.toast('Shield absorbed a hit!');
               Effects.ring(P.x, P.y, '#7df0ff', 44);
+              Effects.text(P.x, P.y - 26, 'SHIELD!', '#7df0ff', 15);
               Effects.haptic([20, 30, 20]);
             } else {
               this._kill(P, null, 'boss');
@@ -469,6 +484,8 @@ class Game {
           this.hooks.toast(`Knocked out ${victim.name}  +${GameConfig.economy.killScore}`);
         }
         Effects.spark(victim.x, victim.y, '#ffe148', 6);
+        Effects.text(victim.x, victim.y - 22,
+          `+${GameConfig.economy.killScore}`, '#ffe148', 16);
         Effects.haptic(25);
       } else if (victim.isPlayer && window.AudioSys) {
         AudioSys.hurt();
@@ -476,13 +493,21 @@ class Game {
     }
     if (victim.isPlayer) {
       if (window.AudioSys) AudioSys.end();
-      this.running = false;
-      cancelAnimationFrame(this.raf);
-      this._draw();
-      const summary = Object.assign(this._summary(), { reason, region: this.region.id });
-      if (window.Analytics) Analytics.gameEnd(summary);
-      if (this.hooks.showEnd) this.hooks.showEnd(summary);
+      // Enter slow-motion death cam; the end screen shows when it finishes
+      this._deathSummary = Object.assign(this._summary(), { reason, region: this.region.id });
+      this._dying = 0.85;
+      return;
     }
+  }
+
+  _finalizeDeath() {
+    this._dying = 0;
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this._draw();
+    const summary = this._deathSummary || this._summary();
+    if (window.Analytics) Analytics.gameEnd(summary);
+    if (this.hooks.showEnd) this.hooks.showEnd(summary);
   }
 
   _killBoss() {
@@ -497,6 +522,7 @@ class Game {
 
     // Boss death VFX
     Effects.deathBurst(B.x, B.y, '#c44fff', true);
+    Effects.text(B.x, B.y - 46, `+${CFG.scoreReward}`, '#ffdf6b', 22);
     Effects.addShake(12);
     Effects.haptic([50, 50, 90]);
 

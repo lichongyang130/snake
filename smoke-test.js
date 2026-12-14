@@ -165,8 +165,32 @@ const unfreeze = (page) => page.evaluate(() => {
   }));
   console.log('Sampled FPS (software raster):', fps);
 
+  // Death slow-motion & end screen flow
+  await page.evaluate(() => {
+    window.__game.start(REGIONS[0], window.__UI.save.skin);
+    window.__game._kill(window.__game.player, null, 'wall');
+  });
+  const dyingActive = await page.evaluate(() => window.__game._dying > 0);
+  await page.waitForTimeout(1500);
+  const endVisible = await page.isVisible('#modalEnd');
+  const endEvents = await page.evaluate(() =>
+    window.Analytics.dump().filter((e) => e.name === 'game_end').length);
+  console.log('Death slow-mo active:', dyingActive,
+    '| End modal after slow-mo:', endVisible,
+    '| game_end events:', endEvents);
+  await page.screenshot({ path: 'test-end.png', timeout: 20000 });
+
+  // Quick restart via keyboard (R)
+  await page.keyboard.press('r');
+  await page.waitForTimeout(400);
+  const restarted = await page.evaluate(() =>
+    window.__game.running && window.__game.player.alive &&
+    !document.querySelector('#modalEnd').classList.contains('show'));
+  console.log('Quick restart via R key:', restarted);
+
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
-  const fail = errors.length || missing.length || !music.loaded;
+  const fail = errors.length || missing.length || !music.loaded ||
+    !dyingActive || !endVisible || endEvents < 1 || !restarted;
   await browser.close();
   process.exit(fail ? 1 : 0);
 })();
