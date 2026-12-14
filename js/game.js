@@ -202,7 +202,15 @@ class Game {
         s.boostDropAcc = 0;
         const tail = s.segment(s.trail.length - 1);
         const d = GameConfig.food.boostDrop;
-        this.foods.push({ x: tail.x, y: tail.y, r: d.r, value: d.value, score: d.score, glow: 3 });
+        this.foods.push({
+          x: tail.x, y: tail.y, r: d.r, value: d.value, score: d.score, glow: 3,
+          phase: Math.random() * Math.PI * 2,
+        });
+        // Boost afterimage sparks at the tail
+        if (s.boostSmooth > 0.25) {
+          const hue = (Sprites.skinDefs.find((sd) => sd.id === s.skin) || {}).hue || s.color;
+          Effects.dot(tail.x, tail.y, hue, 5, 0.28);
+        }
       }
     }
     Effects.update(dt);
@@ -213,6 +221,7 @@ class Game {
     }
 
     this._collide(dt);
+    this._magnetPull(dt);
     this._eatFood();
 
     // Boss summon
@@ -302,7 +311,27 @@ class Game {
       value: spec.value,
       score: spec.score,
       glow: Math.floor(Math.random() * Sprites.foodGlows.length),
+      phase: Math.random() * Math.PI * 2,
     });
+  }
+
+  /* Magnet Gene: pull nearby orbs toward the player's head */
+  _magnetPull(dt) {
+    const P = this.player;
+    if (!P.alive || P.up.magnet <= 0) return;
+    const pullR = P.pickupRadius() * 2.3;
+    const pullR2 = pullR * pullR;
+    const speed = 175 + P.up.magnet * 65;
+    for (const f of this.foods) {
+      const dx = P.x - f.x, dy = P.y - f.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < pullR2 && d2 > 9) {
+        const d = Math.sqrt(d2);
+        const k = (1 - d / pullR) * speed * dt / d;
+        f.x += dx * k;
+        f.y += dy * k;
+      }
+    }
   }
 
   _eatFood() {
@@ -428,6 +457,7 @@ class Game {
         y: p.y + (Math.random() - 0.5) * 14,
         r: D.r, value: D.value, score: D.score,
         glow: Math.floor(Math.random() * Sprites.foodGlows.length),
+        phase: Math.random() * Math.PI * 2,
       });
     }
     if (killer && killer.alive) {
@@ -477,6 +507,7 @@ class Game {
         y: B.y + (Math.random() - 0.5) * 220,
         r: D.r, value: D.value, score: D.score,
         glow: Math.floor(Math.random() * Sprites.foodGlows.length),
+        phase: Math.random() * Math.PI * 2,
       });
     }
     if (this.hooks.onBoss) this.hooks.onBoss(false);
@@ -555,10 +586,12 @@ class Game {
     // Food orbs
     const glows = Sprites.foodGlows;
     const glowMul = this.lowQuality ? 3.4 : 4.6;
+    const pulseT = this.elapsed * 2.3;
     for (const f of this.foods) {
       if (Math.abs(f.x - this.cam.x) > w / scale || Math.abs(f.y - this.cam.y) > h / scale) continue;
       const g = glows[f.glow] || glows[0];
-      const size = f.r * glowMul;
+      const pulse = 1 + 0.13 * Math.sin(pulseT + (f.phase || 0));
+      const size = f.r * glowMul * pulse;
       ctx.drawImage(g.canvas, f.x - size, f.y - size, size * 2, size * 2);
     }
 
@@ -582,6 +615,45 @@ class Game {
     }
   }
 
+  /* Catmull-Rom smoothing: resample the trail into a dense curved path */
+  _smoothTrail(s, segN) {
+    const step = this.lowQuality ? s.spacing : s.spacing * 0.62;
+    const ctrl = [{ x: s.x, y: s.y }];
+    for (let i = 0; i < segN; i++) {
+      const p = s.trail[i];
+      if (p) ctrl.push(p);
+    }
+    if (ctrl.length < 2) return null;
+
+    const out = [{ x: ctrl[0].x, y: ctrl[0].y }];
+    for (let k = 0; k < ctrl.length - 1; k++) {
+      const p0 = ctrl[Math.max(0, k - 1)];
+      const p1 = ctrl[k];
+      const p2 = ctrl[k + 1];
+      const p3 = ctrl[Math.min(ctrl.length - 1, k + 2)];
+      const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y) || step;
+      const n = Math.max(1, Math.round(segLen / step));
+      for (let j = 1; j <= n; j++) {
+        const t = j / n;
+        const t2 = t * t, t3 = t2 * t;
+        out.push({
+          x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t +
+            (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+            (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+          y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t +
+            (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+            (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+        });
+      }
+    }
+    // Sprite angle faces the head (toward the previous sample)
+    for (let i = 0; i < out.length; i++) {
+      const a = out[Math.max(0, i - 1)];
+      out[i].ang = Math.atan2(a.y - out[i].y, a.x - out[i].x);
+    }
+    return out;
+  }
+
   _drawSnake(ctx, s) {
     // Cull snakes fully outside the padded viewport
     const VH = this._viewHalf;
@@ -594,22 +666,37 @@ class Game {
     const headImg = Sprites.img(`${skin}-head`);
     const tailImg = Sprites.img(`${skin}-tail`);
     const segN = Math.min(s.trail.length, Math.ceil(s.lengthSegs));
+    const path = this._smoothTrail(s, segN);
+    if (!path) return;
 
     ctx.save();
     if (s.spawnGuard > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(performance.now() / 90);
 
-    // Body (tail -> head), skipping off-screen segments
-    for (let i = segN - 1; i >= 1; i--) {
-      const p = s.trail[i];
+    // Soft glow halo along the body (brighter while boosting)
+    const hue = (Sprites.skinDefs.find((d) => d.id === skin) || {}).hue || s.color;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = (0.16 + (s.boostSmooth || 0) * 0.22) *
+      (s.spawnGuard > 0 ? 0.7 : 1);
+    ctx.strokeStyle = hue;
+    ctx.lineWidth = s.radius * (2.15 + (s.boostSmooth || 0) * 0.55);
+    ctx.beginPath();
+    ctx.moveTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+    ctx.stroke();
+    ctx.restore();
+
+    // Body sprites (tail -> head along the smoothed path), off-screen skipped
+    for (let i = path.length - 1; i >= 1; i--) {
+      const p = path[i];
       if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
-      const n = s.trail[Math.max(0, i - 1)];
-      const ang = Math.atan2(n.y - p.y, n.x - p.x);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(ang);
-      const isTail = i >= segN - 2;
+      const isTail = i >= path.length - 3;
       const img = isTail ? tailImg : bodyImg;
       const size = s.radius * (isTail ? 2.5 : 2.35);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.ang);
       if (img) {
         ctx.drawImage(img, -size / 2, -size / 2, size, size);
       } else {

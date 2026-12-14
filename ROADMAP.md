@@ -15,11 +15,16 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 - [x] Performance pass v1: viewport culling (food/snakes/segments), cached
   vignette gradient, DPR cap, auto quality watchdog (degrades glow effects
-  below target fps). Battery/thermal profiling on real devices still pending.
+  and spline density below target fps). Sustains 60 fps under software
+  raster in the headless test. Battery/thermal profiling on real devices
+  still pending.
 - [BUILDABLE-HERE] Device matrix & compatibility: iOS Safari, Android Chrome,
   tablets, notches/safe-area insets, landscape lock, touch-control tuning
 - [x] Game feel v1: eased boost ramp, particle VFX (eat pop, death burst,
   spawn rings, boss sparks), screen shake, haptics via Vibration API.
+- [x] Game feel v2: Catmull-Rom spline body smoothing (smooth .io-style
+  curves), per-skin glow halo (brighter while boosting), boost tail sparks,
+  orb float/pulse animation, Magnet-Gene orb attraction animation.
 - [BUILDABLE-HERE] Content depth: more bosses with unique skills/phases, arena
   modifiers (hazards, moving walls), rare/legendary skins with effects
 - [x] Data-driven balance config (`js/config.js`): all economy / gameplay
