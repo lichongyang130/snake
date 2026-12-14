@@ -66,15 +66,18 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 4. Online Multiplayer (the "io" core)
 
-- [BUILDABLE-HERE] Authoritative game server prototype (WebSocket + shared
-  simulation tick), room lifecycle, bot fill
-- [BUILDABLE-HERE] Client netcode: interpolation, prediction for own snake,
-  snapshot reconciliation
+- [x] Authoritative game server prototype (`server/`): 30 Hz Node.js
+  simulation (movement/eating/collisions/bots), Socket.IO transport with
+  long-polling fallback, single-room lifecycle, bot fill
+- [x] Client netcode (`js/online-game.js`): 15 Hz snapshot interpolation,
+  client-side prediction with soft server reconciliation for own snake
 - [EXTERNAL] Cloud hosting (AWS/GCP/Edge), autoscaling, region deployment,
   CDN for static assets, DDoS protection (Cloudflare)
-- [BUILDABLE-HERE] Anti-cheat: server-side validation of speed/position/growth,
-  replay checks, anomaly flags
-- [BUILDABLE-HERE] Matchmaking, reconnect/resume flow, disconnect grace period
+- [x] Anti-cheat foundation: input-only protocol (clients never report
+  positions/scores), server-side turn-rate clamping, boost gating, flood
+  guard. Replay checks / anomaly flags pending
+- [x] Reconnect: auto-rejoin via Socket.IO reconnection (new snake on
+  reconnect). Matchmaking / resume-with-same-snake / multi-room pending
 - [BUILDABLE-HERE] Social safety: report/moderation pipeline, block list,
   nickname filters (required for store review if UGC exists)
 

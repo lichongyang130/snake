@@ -19,7 +19,7 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in js/*.js smoke-test.js; do
+          for f in js/*.js server/*.js smoke-test.js; do
             node --check "$f"
           done
 
@@ -29,8 +29,8 @@ jobs:
             echo "CJK characters found in shipped files" && exit 1
           fi
 
-      - name: Start static server
-        run: python3 -m http.server 8000 --bind 0.0.0.0 &
+      - name: Start game server
+        run: node server/index.js &
 
       - name: Headless smoke test
         run: node smoke-test.js

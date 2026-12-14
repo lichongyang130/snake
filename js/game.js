@@ -98,6 +98,12 @@ class Game {
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
 
+    this._beginLoop();
+    if (window.AudioSys) AudioSys.init();
+  }
+
+  /* Shared render/update loop (solo + online) */
+  _beginLoop() {
     this._resize();
     cancelAnimationFrame(this.raf);
     this.last = performance.now();
@@ -121,7 +127,6 @@ class Game {
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
-    if (window.AudioSys) AudioSys.init();
   }
 
   stop() {

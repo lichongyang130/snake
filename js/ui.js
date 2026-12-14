@@ -54,8 +54,10 @@ const UI = {
   },
 
   /* ---------------- Boot ---------------- */
-  init(game) {
+  init(game, onlineGame) {
     this.game = game;
+    this.onlineGame = onlineGame || null;
+    this._lastMode = 'solo';
     this.loadSave();
 
     // Page navigation
@@ -81,7 +83,22 @@ const UI = {
       AudioSys.select();
       closeModal('modalTutorial');
       Analytics.tutorialDone();
-      this.startGame();
+      this._lastMode === 'online' ? this.startOnline() : this.startGame();
+    });
+    $('#btnOnline').addEventListener('click', () => {
+      AudioSys.init(); AudioSys.click();
+      if (!NetClient.available()) {
+        this.toast('Online server unavailable - run the Node server');
+        return;
+      }
+      this._lastMode = 'online';
+      if (!this.save.tutorialSeen) {
+        this.save.tutorialSeen = true;
+        this.persist();
+        openModal('modalTutorial');
+        return;
+      }
+      this.startOnline();
     });
 
     // Pause
@@ -98,7 +115,7 @@ const UI = {
     $('#btnQuit').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalPause');
-      this.game.stop();
+      this._leaveMatch();
       this.showPage('home');
     });
 
@@ -106,11 +123,12 @@ const UI = {
     $('#btnRestart').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalEnd');
-      this.startGame();
+      this._lastMode === 'online' ? this.startOnline() : this.startGame();
     });
     $('#btnHome').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalEnd');
+      this._leaveMatch();
       this.showPage('home');
     });
 
@@ -180,7 +198,7 @@ const UI = {
         e.preventDefault();
         AudioSys.click();
         closeModal('modalEnd');
-        this.startGame();
+        this._lastMode === 'online' ? this.startOnline() : this.startGame();
       }
     });
 
@@ -196,11 +214,13 @@ const UI = {
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
     game.hooks.showEnd = (summary) => this.showEnd(summary);
     game.hooks.autoPause = () => {
-      if (this.game.running && !this.game.paused) {
-        this.game.pause();
+      const g = (this.onlineGame && this.onlineGame.running) ? this.onlineGame : this.game;
+      if (g.running && !g.paused) {
+        g.pause();
         openModal('modalPause');
       }
     };
+    if (this.onlineGame) Object.assign(this.onlineGame.hooks, game.hooks);
 
     // Apply saved settings
     AudioSys.sfxOn = this.save.sfx;
@@ -233,13 +253,47 @@ const UI = {
       if (this.game.running && !$('#modalEnd').classList.contains('show')) {
         this.game.stop();
       }
+      if (this.onlineGame && this.onlineGame.running &&
+          !$('#modalEnd').classList.contains('show')) {
+        this.onlineGame.stop();
+        NetClient.disconnect();
+      }
+    }
+  },
+
+  _leaveMatch() {
+    this.game.stop();
+    if (this.onlineGame) this.onlineGame.stop();
+    NetClient.disconnect();
+  },
+
+  _resetBossHud() {
+    $('#bossHud').classList.remove('show');
+    $('#bossHp').style.width = '100%';
+  },
+
+  async startOnline() {
+    closeModal('modalPause');
+    closeModal('modalEnd');
+    this._shownScore = 0;
+    this._resetBossHud();
+    this.showPage('game');
+    AudioSys.playMusic('game');
+    try {
+      await this.onlineGame.startOnline(this.save.skin, 'Player');
+      Analytics.track('online_join', { skin: this.save.skin });
+    } catch (e) {
+      this.toast('Connection failed - play solo instead');
+      this.showPage('home');
     }
   },
 
   startGame() {
+    this._lastMode = 'solo';
     closeModal('modalPause');
     closeModal('modalEnd');
     this._shownScore = 0;
+    this._resetBossHud();
     const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     this.showPage('game');
     AudioSys.playMusic('game');

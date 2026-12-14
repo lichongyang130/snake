@@ -188,9 +188,36 @@ const unfreeze = (page) => page.evaluate(() => {
     !document.querySelector('#modalEnd').classList.contains('show'));
   console.log('Quick restart via R key:', restarted);
 
+  // ---- Online multiplayer mode (against the Node server) ----
+  await page.evaluate(() => { window.__game.stop(); });
+  const onlineJoin = await page.evaluate(async () => {
+    try {
+      await window.__online.startOnline('blue-snake', 'Tester');
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, why: e.message };
+    }
+  });
+  console.log('Online join:', JSON.stringify(onlineJoin));
+  await page.waitForTimeout(3000);
+  const onlineState = await page.evaluate(() => ({
+    connected: NetClient.joined,
+    playerId: NetClient.playerId,
+    visibleSnakes: window.__online.snakes.length,
+    foods: window.__online.foods.length,
+    score: Math.floor(window.__online.player.score),
+  }));
+  console.log('Online state:', JSON.stringify(onlineState));
+  await page.screenshot({ path: 'test-online.png', timeout: 20000 });
+  await page.evaluate(() => {
+    window.__online.stop();
+    NetClient.disconnect();
+  });
+
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
   const fail = errors.length || missing.length || !music.loaded ||
-    !dyingActive || !endVisible || endEvents < 1 || !restarted;
+    !dyingActive || !endVisible || endEvents < 1 || !restarted ||
+    !onlineJoin.ok || !onlineState.connected || onlineState.visibleSnakes < 2;
   await browser.close();
   process.exit(fail ? 1 : 0);
 })();
