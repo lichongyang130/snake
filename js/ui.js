@@ -1,0 +1,419 @@
+/* ============ UI: pages / shop / modals / save data ============ */
+
+const SAVE_KEY = 'snake-evo-save-v1';
+
+const UPGRADE_POOL = [
+  { id: 'speed',      icon: 'icon-speed',      name: 'Speed Gene',
+    desc: '+10% movement speed', max: 5,
+    apply: (s) => { s.up.speed++; } },
+  { id: 'shield',     icon: 'icon-defense',    name: 'Shield Gene',
+    desc: 'Gain one shield charge that absorbs a hit', max: 3,
+    apply: (s) => { s.up.shield++; } },
+  { id: 'magnet',     icon: 'icon-magnet',     name: 'Magnet Gene',
+    desc: '+35% orb pickup range', max: 5,
+    apply: (s) => { s.up.magnet++; } },
+  { id: 'efficiency', icon: 'effect-magnet',   name: 'Efficiency Gene',
+    desc: 'Boosting burns 20% less length', max: 3,
+    apply: (s) => { s.up.efficiency++; } },
+  { id: 'growth',     icon: 'effect-levelup',  name: 'Growth Gene',
+    desc: 'Instantly grow +15 body segments', max: 99,
+    apply: (s) => { s.grow(15); } },
+];
+
+const UI = {
+  game: null,
+  save: null,
+  toastTimer: 0,
+
+  /* ---------------- Save data ---------------- */
+  loadSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      this.save = raw ? JSON.parse(raw) : null;
+    } catch (e) { this.save = null; }
+    if (!this.save || typeof this.save !== 'object') {
+      this.save = {
+        best: 0, coins: 0, kills: 0, games: 0,
+        skin: 'blue-snake', region: 'meadow',
+        bought: ['blue-snake'],
+        sfx: true, music: false,
+        tutorialSeen: false,
+      };
+    }
+    if (!Array.isArray(this.save.bought)) this.save.bought = ['blue-snake'];
+    localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+  },
+
+  persist() {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    this.refreshCoins();
+    this.refreshStats();
+  },
+
+  /* ---------------- Boot ---------------- */
+  init(game) {
+    this.game = game;
+    this.loadSave();
+
+    // Page navigation
+    document.querySelectorAll('[data-page]').forEach((el) => {
+      el.addEventListener('click', () => {
+        AudioSys.init(); AudioSys.click();
+        this.showPage(el.dataset.page);
+      });
+    });
+
+    // Home
+    $('#btnStart').addEventListener('click', () => {
+      AudioSys.init(); AudioSys.click();
+      if (!this.save.tutorialSeen) {
+        this.save.tutorialSeen = true;
+        this.persist();
+        openModal('modalTutorial');
+        return;
+      }
+      this.startGame();
+    });
+    $('#btnTutorialOk').addEventListener('click', () => {
+      AudioSys.select();
+      closeModal('modalTutorial');
+      this.startGame();
+    });
+
+    // Pause
+    $('#btnPause').addEventListener('click', () => {
+      AudioSys.click();
+      this.game.pause();
+      openModal('modalPause');
+    });
+    $('#btnResume').addEventListener('click', () => {
+      AudioSys.click();
+      closeModal('modalPause');
+      this.game.resume();
+    });
+    $('#btnQuit').addEventListener('click', () => {
+      AudioSys.click();
+      closeModal('modalPause');
+      this.game.stop();
+      this.showPage('home');
+    });
+
+    // End
+    $('#btnRestart').addEventListener('click', () => {
+      AudioSys.click();
+      closeModal('modalEnd');
+      this.startGame();
+    });
+    $('#btnHome').addEventListener('click', () => {
+      AudioSys.click();
+      closeModal('modalEnd');
+      this.showPage('home');
+    });
+
+    // Boost button (press & hold)
+    const boost = $('#btnBoost');
+    const boostOn = (e) => { e.preventDefault(); AudioSys.init(); this.game.setBoost(true); };
+    const boostOff = () => this.game.setBoost(false);
+    boost.addEventListener('pointerdown', boostOn);
+    boost.addEventListener('pointerup', boostOff);
+    boost.addEventListener('pointercancel', boostOff);
+    boost.addEventListener('pointerleave', boostOff);
+
+    // Settings
+    $('#soundToggle').addEventListener('click', () => {
+      AudioSys.init();
+      this.save.sfx = !this.save.sfx;
+      AudioSys.setSfx(this.save.sfx);
+      this.persist();
+      this.refreshSettings();
+      if (this.save.sfx) AudioSys.click();
+    });
+    $('#musicToggle').addEventListener('click', () => {
+      AudioSys.init();
+      this.save.music = !this.save.music;
+      AudioSys.setMusic(this.save.music);
+      this.persist();
+      this.refreshSettings();
+    });
+    $('#btnResetSave').addEventListener('click', () => {
+      AudioSys.click();
+      if (confirm('Reset all local progress? (coins, scores, skins)')) {
+        localStorage.removeItem(SAVE_KEY);
+        this.loadSave();
+        AudioSys.setMusic(this.save.music);
+        AudioSys.setSfx(this.save.sfx);
+        this.refreshAll();
+      }
+    });
+
+    // Escape pauses the game
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.game.running && !this.game.paused) {
+        this.game.pause();
+        openModal('modalPause');
+      }
+    });
+
+    // Game hooks
+    game.hooks.updateHud = (g) => this.updateHud(g);
+    game.hooks.onLeaderboard = (rows) => this.renderLeaderboard(rows);
+    game.hooks.onBoss = (active) => {
+      $('#bossHud').classList.toggle('show', active);
+      if (!active) $('#bossHp').style.width = '100%';
+    };
+    game.hooks.toast = (msg) => this.toast(msg);
+    game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
+    game.hooks.showEnd = (summary) => this.showEnd(summary);
+    game.hooks.autoPause = () => {
+      if (this.game.running && !this.game.paused) {
+        this.game.pause();
+        openModal('modalPause');
+      }
+    };
+
+    // Apply saved settings
+    AudioSys.sfxOn = this.save.sfx;
+    AudioSys.musicOn = this.save.music;
+
+    this.refreshAll();
+  },
+
+  refreshAll() {
+    this.refreshCoins();
+    this.refreshSettings();
+    this.refreshStats();
+    this.renderRegions();
+    this.renderSkins();
+  },
+
+  /* ---------------- Pages ---------------- */
+  showPage(name) {
+    document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
+    const page = $(`#page-${name}`);
+    if (page) page.classList.add('active');
+    if (name === 'regions') this.renderRegions();
+    if (name === 'shop') this.renderSkins();
+    if (name === 'stats') this.refreshStats();
+    if (name === 'home') {
+      // Keep the match from running invisibly in the background
+      if (this.game.running && !$('#modalEnd').classList.contains('show')) {
+        this.game.stop();
+      }
+    }
+  },
+
+  startGame() {
+    closeModal('modalPause');
+    closeModal('modalEnd');
+    const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    this.showPage('game');
+    this.game.start(region, this.save.skin);
+  },
+
+  /* ---------------- HUD ---------------- */
+  updateHud(g) {
+    $('#hudScore').textContent = Math.floor(g.player.score);
+    $('#hudLength').textContent = Math.floor(g.player.lengthSegs);
+    $('#hudKills').textContent = g.player.kills;
+
+    const B = g.boss;
+    if (B && B.alive) {
+      $('#bossHp').style.width = `${Math.max(0, (B.hp / B.maxHp) * 100)}%`;
+      const msg = B.phase === 'warning' ? 'DASH WARNING!'
+        : B.phase === 'dash' ? 'BOSS DASH!'
+        : B.phase === 'recover' ? 'Boss is recovering...'
+        : 'Shadow Serpent - make it crash into your body!';
+      $('#bossMessage').textContent = msg;
+    }
+  },
+
+  renderLeaderboard(rows) {
+    $('#rankList').innerHTML = rows.map((r, i) =>
+      `<div class="row${r.you ? ' you' : ''}"><span>${i + 1}. ${escapeHtml(r.name)}</span><span>${r.score}</span></div>`
+    ).join('');
+  },
+
+  toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  },
+
+  /* ---------------- Gene evolution ---------------- */
+  showUpgrade(fromBoss) {
+    const s = this.game.player;
+    // Pick 3 random upgrades, respecting level caps
+    let pool = UPGRADE_POOL.filter((u) => {
+      if (u.id === 'growth') return true;
+      const lvl = u.id === 'shield' ? s.up.shield : s.up[u.id] || 0;
+      return lvl < u.max;
+    });
+    const picks = [];
+    while (picks.length < 3 && pool.length) {
+      const idx = Math.floor(Math.random() * pool.length);
+      picks.push(pool[idx]);
+      pool.splice(idx, 1);
+    }
+
+    $('#upgradeCards').innerHTML = picks.map((u, i) => {
+      const lvl = u.id === 'shield' ? s.up.shield : u.id === 'growth' ? '' : (s.up[u.id] || 0);
+      const lvlText = u.id === 'growth' ? 'Instant' : `Lv ${lvl} / ${u.max}`;
+      return `<div class="upgrade-card" data-idx="${i}">
+        <img src="assets/ui/${u.icon}.png" alt="${u.name}">
+        <h3>${u.name}</h3>
+        <p>${u.desc}</p>
+        <span class="lvl">${lvlText}</span>
+      </div>`;
+    }).join('');
+
+    $('#upgradeCards').querySelectorAll('.upgrade-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const u = picks[Number(card.dataset.idx)];
+        if (!u) return;
+        AudioSys.select();
+        u.apply(this.game.player);
+        closeModal('modalUpgrade');
+        if (fromBoss) this.toast(`${u.name} acquired!`);
+        this.game.resume();
+      }, { once: true });
+    });
+
+    AudioSys.levelup();
+    openModal('modalUpgrade');
+  },
+
+  /* ---------------- End of match ---------------- */
+  showEnd(summary) {
+    const s = this.save;
+    const reward = Math.max(10, Math.floor(summary.score / 10));
+
+    // New arena unlocks?
+    const oldBest = s.best;
+    s.best = Math.max(s.best, summary.score);
+    s.coins += reward;
+    s.kills += summary.kills;
+    s.games += 1;
+
+    const unlocked = REGIONS.filter((r) => r.unlockAt > oldBest && r.unlockAt <= s.best);
+    this.persist();
+
+    $('#endTitle').textContent = summary.score >= oldBest && summary.score > 0 ? 'NEW RECORD!' : 'GAME OVER';
+    $('#endScore').textContent = summary.score;
+    $('#endStats').innerHTML =
+      `KOs: <b>${summary.kills}</b> &middot; Survived: <b>${summary.time}s</b> &middot; ` +
+      `Final length: <b>${summary.length}</b><br>Reward: <b>+${reward} coins</b>`;
+    $('#endUnlock').textContent = unlocked.length
+      ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!`
+      : '';
+    if (unlocked.length) AudioSys.coin();
+
+    openModal('modalEnd');
+  },
+
+  /* ---------------- Regions ---------------- */
+  renderRegions() {
+    const grid = $('#regionGrid');
+    grid.innerHTML = REGIONS.map((r) => {
+      const unlocked = this.save.best >= r.unlockAt;
+      const selected = this.save.region === r.id;
+      return `<div class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}">
+        <img class="thumb" src="${r.thumb}" alt="${r.name}">
+        <h3>${r.name}</h3>
+        <p>${r.desc}</p>
+        <p>${unlocked ? `BOSS at ${r.unlockAt === 0 ? 1400 : r.bossAt} pts` : `Reach ${r.unlockAt} best score`}</p>
+        <button class="btn${selected ? ' gold' : ''}" data-region="${r.id}" ${unlocked ? '' : 'disabled'}>
+          ${selected ? 'SELECTED' : unlocked ? 'SELECT' : 'LOCKED'}
+        </button>
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const r = REGIONS.find((x) => x.id === btn.dataset.region);
+        if (!r || this.save.best < r.unlockAt) return;
+        AudioSys.click();
+        this.save.region = r.id;
+        this.persist();
+        this.renderRegions();
+      });
+    });
+  },
+
+  /* ---------------- Shop ---------------- */
+  renderSkins() {
+    const grid = $('#skinGrid');
+    grid.innerHTML = Sprites.skinDefs.map((sk) => {
+      const owned = this.save.bought.includes(sk.id);
+      const selected = this.save.skin === sk.id;
+      return `<div class="tile${selected ? ' selected' : ''}">
+        ${owned ? '' : `<div class="price-tag">${sk.price} coins</div>`}
+        <img class="skin-img" src="assets/skins/${sk.id}-head.png" alt="${sk.name}">
+        <h3>${sk.name}</h3>
+        <p>${owned ? (selected ? 'In use' : 'Owned') : 'Premium skin'}</p>
+        <button class="btn${selected ? ' gold' : ''}" data-skin="${sk.id}">
+          ${selected ? 'IN USE' : owned ? 'USE' : `BUY ${sk.price}`}
+        </button>
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-skin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sk = Sprites.skinDefs.find((x) => x.id === btn.dataset.skin);
+        if (!sk) return;
+        if (!this.save.bought.includes(sk.id)) {
+          if (this.save.coins < sk.price) {
+            AudioSys.hurt();
+            this.toast('Not enough coins!');
+            return;
+          }
+          this.save.coins -= sk.price;
+          this.save.bought.push(sk.id);
+          AudioSys.coin();
+        } else {
+          AudioSys.click();
+        }
+        this.save.skin = sk.id;
+        this.persist();
+        this.renderSkins();
+      });
+    });
+  },
+
+  /* ---------------- Stats & settings ---------------- */
+  refreshCoins() {
+    document.querySelectorAll('.coins').forEach((el) => {
+      el.textContent = this.save.coins;
+    });
+  },
+
+  refreshStats() {
+    const s = this.save;
+    const skin = Sprites.skinDefs.find((x) => x.id === s.skin);
+    $('#statBest').textContent = s.best;
+    $('#statKills').textContent = s.kills;
+    $('#statGames').textContent = s.games;
+    const unlockedCount = REGIONS.filter((r) => s.best >= r.unlockAt).length;
+    $('#statRegions').textContent = `${unlockedCount} / ${REGIONS.length}`;
+    $('#statSkin').textContent = skin ? skin.name : 'Blue Snake';
+  },
+
+  refreshSettings() {
+    const snd = $('#soundToggle');
+    const mus = $('#musicToggle');
+    snd.textContent = this.save.sfx ? 'ON' : 'OFF';
+    snd.classList.toggle('off', !this.save.sfx);
+    mus.textContent = this.save.music ? 'ON' : 'OFF';
+    mus.classList.toggle('off', !this.save.music);
+  },
+};
+
+/* ---------------- Small helpers ---------------- */
+function $(sel) { return document.querySelector(sel); }
+function openModal(id) { $(`#${id}`).classList.add('show'); }
+function closeModal(id) { $(`#${id}`).classList.remove('show'); }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}

@@ -1,0 +1,137 @@
+/* Headless smoke test: load game, start a match, capture screenshots */
+const chromiumPkg = require('@sparticuz/chromium').default;
+const { chromium } = require('playwright-core');
+
+const freeze = (page) => page.evaluate(() => {
+  // Stop the render loop so screenshots don't race the animation
+  window.__game.running = false;
+  window.__game.paused = true;
+});
+const unfreeze = (page) => page.evaluate(() => {
+  window.__game.running = true;
+  window.__game.resume();
+  window.__game.last = performance.now();
+  requestAnimationFrame(function loop(t) {
+    const g = window.__game;
+    if (!g.running) return;
+    const dt = Math.min(0.034, (t - g.last) / 1000 || 0.016);
+    g.last = t;
+    if (!g.paused) { g.elapsed += dt; g._update(dt); }
+    g._draw();
+    requestAnimationFrame(loop);
+  });
+});
+
+(async () => {
+  const executablePath = await chromiumPkg.executablePath();
+  // Drop GPU flags (they hang CDP screenshots under software raster)
+  const args = chromiumPkg.args.filter((a) =>
+    !['--use-gl=angle', '--use-angle=swiftshader', '--in-process-gpu', '--enable-unsafe-swiftshader'].includes(a));
+  args.push('--disable-gpu');
+  const browser = await chromium.launch({
+    executablePath,
+    args,
+    headless: true,
+  });
+  const page = await browser.newPage({ viewport: { width: 1024, height: 576 } });
+
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push('CONSOLE: ' + m.text());
+  });
+
+  await page.goto('http://localhost:8000/', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-home.png' });
+
+  // Start a match (first click shows tutorial)
+  await page.click('#btnStart');
+  await page.waitForTimeout(400);
+  const tutorialVisible = await page.isVisible('#modalTutorial');
+  console.log('Tutorial shown on first play:', tutorialVisible);
+  await page.screenshot({ path: 'test-tutorial.png' });
+
+  if (tutorialVisible) {
+    await page.click('#btnTutorialOk');
+    await page.waitForTimeout(300);
+  }
+
+  // Let the match run, steering with the mouse
+  await page.mouse.move(800, 250);
+  await page.waitForTimeout(1500);
+  await page.mouse.move(300, 420);
+  await page.waitForTimeout(1500);
+
+  const hud = await page.evaluate(() => ({
+    score: document.querySelector('#hudScore').textContent,
+    length: document.querySelector('#hudLength').textContent,
+    kills: document.querySelector('#hudKills').textContent,
+    rankRows: document.querySelectorAll('#rankList .row').length,
+    playerAlive: window.__game.player.alive,
+    snakeCount: window.__game.snakes.filter((s) => s.alive).length,
+  }));
+  console.log('HUD state:', JSON.stringify(hud));
+
+  await freeze(page);
+  await page.screenshot({ path: 'test-game.png', timeout: 20000 });
+
+  // Gene evolution modal
+  await page.evaluate(() => window.__UI.showUpgrade());
+  await page.waitForTimeout(300);
+  console.log('Upgrade modal visible:', await page.isVisible('#modalUpgrade'));
+  await page.screenshot({ path: 'test-upgrade.png', timeout: 20000 });
+  await page.click('.upgrade-card');
+  await page.waitForTimeout(200);
+
+  // Boss: force summon via score threshold (suppress evolution triggers)
+  await unfreeze(page);
+  await page.evaluate(() => {
+    window.__game.upgradeAt = 10 * window.__game.region.bossAt;
+    window.__game.player.score = window.__game.region.bossAt + 5;
+  });
+  await page.waitForTimeout(1200);
+  const bossState = await page.evaluate(() => ({
+    hud: document.querySelector('#bossHud').classList.contains('show'),
+    spawned: !!window.__game.boss,
+  }));
+  console.log('Boss summoned:', JSON.stringify(bossState));
+  await freeze(page);
+  await page.screenshot({ path: 'test-boss.png', timeout: 20000 });
+
+  // Pause modal
+  await unfreeze(page);
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('Space');
+  await page.click('#btnPause');
+  await page.waitForTimeout(300);
+  console.log('Pause modal works:', await page.isVisible('#modalPause'));
+  await freeze(page);
+  await page.screenshot({ path: 'test-pause.png', timeout: 20000 });
+  await page.click('#btnResume');
+
+  // Quit to home, then browse shop & regions
+  await page.click('#btnPause');
+  await page.click('#btnQuit');
+  await page.waitForTimeout(400);
+  await page.click('#page-home .home-actions [data-page="shop"]');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-shop.png', timeout: 20000 });
+
+  await page.click('#page-shop [data-page="home"]');
+  await page.waitForTimeout(300);
+  await page.click('#page-home .home-actions [data-page="regions"]');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-regions.png', timeout: 20000 });
+
+  await page.click('#page-regions [data-page="home"]');
+  await page.waitForTimeout(300);
+  await page.click('#page-home .home-actions [data-page="stats"]');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-stats.png', timeout: 20000 });
+
+  console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
+  await browser.close();
+  process.exit(errors.length ? 1 : 0);
+})();

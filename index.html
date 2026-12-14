@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SNAKE: Evolution Zone — Snake.io Style Arena</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" class="app">
+
+  <!-- ========== HOME ========== -->
+  <section id="page-home" class="page active">
+    <div class="logo">SNAKE:<em>EVOLUTION ZONE</em></div>
+    <div class="snake-art">
+      <img id="heroSnake" src="assets/skins/blue-snake-head.png" alt="snake">
+      <div class="art-glow"></div>
+    </div>
+    <div class="top-icons">
+      <button class="btn round" data-page="stats" title="Leaderboard">&#9733;</button>
+      <button class="btn round" data-page="settings" title="Settings">&#9881;</button>
+    </div>
+    <div class="home-actions">
+      <button class="btn gold big" id="btnStart">PLAY &#9654;</button>
+      <button class="btn" data-page="regions">ARENAS</button>
+      <button class="btn" data-page="shop">SHOP</button>
+      <button class="btn" data-page="stats">RANKS</button>
+      <button class="btn" data-page="settings">SETTINGS</button>
+    </div>
+    <div class="note">Eat orbs &middot; Cut off rivals &middot; Beat the BOSS &middot; Evolve your genes</div>
+  </section>
+
+  <!-- ========== ARENAS ========== -->
+  <section id="page-regions" class="page">
+    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>ARENA SELECT</div>
+    <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
+    <div class="grid" id="regionGrid"></div>
+  </section>
+
+  <!-- ========== SHOP ========== -->
+  <section id="page-shop" class="page">
+    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>SHOP &middot; SKINS</div>
+    <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
+    <div class="grid" id="skinGrid"></div>
+  </section>
+
+  <!-- ========== STATS ========== -->
+  <section id="page-stats" class="page">
+    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>PLAYER PROFILE</div>
+    <div class="panel">
+      <h2>&#9733; <span id="statName">Snake Player</span></h2>
+      <div class="setting-row">High Score <b id="statBest">0</b></div>
+      <div class="setting-row">Total Coins <b class="coins">0</b></div>
+      <div class="setting-row">Total KOs <b id="statKills">0</b></div>
+      <div class="setting-row">Games Played <b id="statGames">0</b></div>
+      <div class="setting-row">Arenas Unlocked <b id="statRegions">1 / 5</b></div>
+      <div class="setting-row">Current Skin <b id="statSkin">Blue Snake</b></div>
+      <button class="btn bottom-button" data-page="home">BACK TO HOME</button>
+    </div>
+  </section>
+
+  <!-- ========== SETTINGS ========== -->
+  <section id="page-settings" class="page">
+    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>SETTINGS</div>
+    <div class="panel">
+      <h2>GAME SETTINGS</h2>
+      <div class="setting-row">Music <button class="toggle" id="musicToggle">OFF</button></div>
+      <div class="setting-row">Sound FX <button class="toggle" id="soundToggle">ON</button></div>
+      <div class="setting-row">Steering <span>Mouse / Touch / Arrow keys</span></div>
+      <div class="setting-row">Boost <span>Space / Bottom-right button</span></div>
+      <button class="btn bottom-button" id="btnResetSave">RESET LOCAL SAVE</button>
+      <button class="btn bottom-button" data-page="home" style="right:3%;left:auto;transform:none">BACK TO HOME</button>
+    </div>
+  </section>
+
+  <!-- ========== GAME ========== -->
+  <section id="page-game" class="page">
+    <canvas id="canvas"></canvas>
+    <div class="hud">
+      <div class="center-score" id="hudScore">0</div>
+      <div class="hudtop">
+        <button class="btn round" id="btnPause">II</button>
+        <span>Length <b id="hudLength">0</b><br>KOs <b id="hudKills">0</b></span>
+      </div>
+      <div class="rank">
+        <strong>&#9733; LEADERBOARD</strong>
+        <div id="rankList"></div>
+      </div>
+      <div class="boss-hud" id="bossHud">
+        <div class="boss-msg" id="bossMessage">Shadow Serpent</div>
+        <div class="boss-bar"><div class="boss-hp" id="bossHp"></div></div>
+      </div>
+      <div class="game-actions">
+        <button class="btn round boost" id="btnBoost">&#9889;</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </section>
+
+  <!-- ========== MODALS ========== -->
+  <div class="modal" id="modalPause">
+    <div class="dialog">
+      <h2>GAME PAUSED</h2>
+      <p>Take a break. Resume anytime.</p>
+      <div class="choices">
+        <button class="btn" id="btnResume">RESUME</button>
+        <button class="btn" id="btnQuit">QUIT MATCH</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modalUpgrade">
+    <div class="dialog wide">
+      <h2>GENE EVOLUTION</h2>
+      <p>Pick one upgrade to empower your snake</p>
+      <div class="upgrade-cards" id="upgradeCards"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modalEnd">
+    <div class="dialog">
+      <h2 id="endTitle">GAME OVER</h2>
+      <div class="result-score" id="endScore">0</div>
+      <p id="endStats"></p>
+      <p class="unlock-note" id="endUnlock"></p>
+      <div class="choices">
+        <button class="btn gold" id="btnRestart">PLAY AGAIN</button>
+        <button class="btn" id="btnHome">BACK TO HOME</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modalTutorial">
+    <div class="dialog">
+      <h2>ROOKIE GUIDE</h2>
+      <p>
+        <b>STEER</b> &mdash; mouse / touch, or arrow keys<br>
+        <b>BOOST</b> &mdash; hold <b>Space</b> or the bolt button (burns length)<br>
+        <b>GROW</b> &mdash; eat orbs; crash into rivals' bodies to KO them<br>
+        <b>EVOLVE</b> &mdash; high score triggers <b>Gene Evolution</b>; even higher summons the <b>BOSS</b><br>
+        <b>BOSS</b> &mdash; make it crash into your body to damage it!
+      </p>
+      <div class="choices">
+        <button class="btn gold" id="btnTutorialOk">GOT IT — LET'S GO!</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

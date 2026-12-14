@@ -1,0 +1,24 @@
+{
+  "name": "snake",
+  "version": "1.0.0",
+  "description": "A Snake.io-style arena game with gene evolution, boss battles and arena unlocks — bright hexagon battlefields in-game, neon sci-fi menus. Runs fully offline in the browser with AI opponents (no server needed).",
+  "main": "smoke-test.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lichongyang130/snake.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/lichongyang130/snake/issues"
+  },
+  "homepage": "https://github.com/lichongyang130/snake#readme",
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "playwright": "^1.66.0"
+  }
+}
