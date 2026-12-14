@@ -2,7 +2,15 @@
 window.Effects = {
   parts: [],
   maxParts: 160,
+  lite: false,
   _shake: 0,
+
+  /* Low-end mode: fewer, cheaper particles */
+  setLite(on) {
+    this.lite = !!on;
+    this.maxParts = this.lite ? 80 : 160;
+    if (this.parts.length > this.maxParts) this.parts.splice(0, this.parts.length - this.maxParts);
+  },
 
   /* ---- Particle spawners (world space) ---- */
   ring(x, y, color, size = 26, life = 0.45) {
@@ -10,6 +18,7 @@ window.Effects = {
   },
 
   spark(x, y, color, count = 6, speed = 160) {
+    if (this.lite) count = Math.ceil(count / 2);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = speed * (0.4 + Math.random() * 0.8);

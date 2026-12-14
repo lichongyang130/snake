@@ -38,12 +38,14 @@ const UI = {
         bought: ['blue-snake'],
         sfx: true, music: false,
         musicVol: 0.55, sfxVol: 0.8,
+        perf: false,
         tutorialSeen: false,
       };
     }
     if (!Array.isArray(this.save.bought)) this.save.bought = ['blue-snake'];
     if (typeof this.save.musicVol !== 'number') this.save.musicVol = 0.55;
     if (typeof this.save.sfxVol !== 'number') this.save.sfxVol = 0.8;
+    if (typeof this.save.perf !== 'boolean') this.save.perf = false;
     localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
   },
 
@@ -59,6 +61,7 @@ const UI = {
     this.onlineGame = onlineGame || null;
     this._lastMode = 'solo';
     this.loadSave();
+    this._applyPerf();
 
     // Page navigation
     document.querySelectorAll('[data-page]').forEach((el) => {
@@ -171,6 +174,13 @@ const UI = {
       this.save.sfxVol = v;
       this.persist();
     });
+    $('#perfToggle').addEventListener('click', () => {
+      AudioSys.click();
+      this.save.perf = !this.save.perf;
+      this.persist();
+      this._applyPerf();
+      Analytics.settingsChange('perf', this.save.perf);
+    });
     $('#btnResetSave').addEventListener('click', () => {
       AudioSys.click();
       if (confirm('Reset all local progress? (coins, scores, skins)')) {
@@ -265,6 +275,16 @@ const UI = {
     this.game.stop();
     if (this.onlineGame) this.onlineGame.stop();
     NetClient.disconnect();
+  },
+
+  /* Force or release the reduced-effects renderer */
+  _applyPerf() {
+    const on = !!this.save.perf;
+    if (this.game) this.game.forceLow = on;
+    if (this.onlineGame) this.onlineGame.forceLow = on;
+    if (window.Effects) Effects.setLite(on);
+    const t = $('#perfToggle');
+    if (t) t.textContent = on ? 'ON' : 'OFF';
   },
 
   _resetBossHud() {

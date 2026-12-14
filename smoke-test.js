@@ -188,6 +188,21 @@ const unfreeze = (page) => page.evaluate(() => {
     !document.querySelector('#modalEnd').classList.contains('show'));
   console.log('Quick restart via R key:', restarted);
 
+  // ---- A/C: mixer duck + performance mode ----
+  const ac = await page.evaluate(() => {
+    let duck = false;
+    try { AudioSys.duck(0.5, 0.1); duck = true; } catch (e) {}
+    document.querySelector('#perfToggle').click();
+    const on = {
+      forced: window.__game.forceLow,
+      lite: window.Effects.lite,
+      label: document.querySelector('#perfToggle').textContent
+    };
+    document.querySelector('#perfToggle').click();
+    return { duck, on, off: !window.__game.forceLow && !window.Effects.lite };
+  });
+  console.log('Audio duck + Perf mode:', JSON.stringify(ac));
+
   // ---- Online multiplayer mode (against the Node server) ----
   await page.evaluate(() => { window.__game.stop(); });
   const onlineJoin = await page.evaluate(async () => {
@@ -215,8 +230,9 @@ const unfreeze = (page) => page.evaluate(() => {
   });
 
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
+  const acOk = ac.duck && ac.on.forced && ac.on.lite && ac.on.label === 'ON' && ac.off;
   const fail = errors.length || missing.length || !music.loaded ||
-    !dyingActive || !endVisible || endEvents < 1 || !restarted ||
+    !dyingActive || !endVisible || endEvents < 1 || !restarted || !acOk ||
     !onlineJoin.ok || !onlineState.connected || onlineState.visibleSnakes < 2;
   await browser.close();
   process.exit(fail ? 1 : 0);

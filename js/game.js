@@ -36,6 +36,7 @@ class Game {
 
     // Performance watchdog state
     this.lowQuality = false;
+    this.forceLow = false;
     this._fpsAcc = 0;
     this._fpsN = 0;
     this._fpsTime = 0;
@@ -253,7 +254,7 @@ class Game {
       this.world.boss = this.boss;
       if (this.hooks.onBoss) this.hooks.onBoss(true);
       if (this.hooks.toast) this.hooks.toast('BOSS Shadow Serpent has appeared!');
-      if (window.AudioSys) AudioSys.boss();
+      if (window.AudioSys) { AudioSys.boss(); AudioSys.duck(0.35, 1.2); }
       if (window.Analytics) Analytics.bossSpawn(this.region.id);
     }
 
@@ -312,7 +313,8 @@ class Game {
     this._fpsTime += dt;
     if (this._fpsTime >= GameConfig.perf.qualitySampleSec) {
       const fps = this._fpsN / this._fpsAcc;
-      this.lowQuality = fps < GameConfig.perf.targetFps;
+      this.lowQuality = this.forceLow || fps < GameConfig.perf.targetFps;
+      if (window.Effects) Effects.setLite(this.lowQuality);
       this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
     }
 
@@ -497,7 +499,7 @@ class Game {
       }
     }
     if (victim.isPlayer) {
-      if (window.AudioSys) AudioSys.end();
+      if (window.AudioSys) { AudioSys.end(); AudioSys.duck(0.5, 1.7); }
       // Enter slow-motion death cam; the end screen shows when it finishes
       this._deathSummary = Object.assign(this._summary(), { reason, region: this.region.id });
       this._dying = 0.85;
@@ -621,7 +623,7 @@ class Game {
     for (const f of this.foods) {
       if (Math.abs(f.x - this.cam.x) > w / scale || Math.abs(f.y - this.cam.y) > h / scale) continue;
       const g = glows[f.glow] || glows[0];
-      const pulse = 1 + 0.13 * Math.sin(pulseT + (f.phase || 0));
+      const pulse = this.lowQuality ? 1 : 1 + 0.13 * Math.sin(pulseT + (f.phase || 0));
       const size = f.r * glowMul * pulse;
       ctx.drawImage(g.canvas, f.x - size, f.y - size, size * 2, size * 2);
     }
@@ -705,18 +707,20 @@ class Game {
 
     // Soft glow halo along the body (brighter while boosting)
     const hue = (Sprites.skinDefs.find((d) => d.id === skin) || {}).hue || s.color;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.globalAlpha = (0.16 + (s.boostSmooth || 0) * 0.22) *
-      (s.spawnGuard > 0 ? 0.7 : 1);
-    ctx.strokeStyle = hue;
-    ctx.lineWidth = s.radius * (2.15 + (s.boostSmooth || 0) * 0.55);
-    ctx.beginPath();
-    ctx.moveTo(path[0].x, path[0].y);
-    for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
-    ctx.stroke();
-    ctx.restore();
+    if (!this.lowQuality) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = (0.16 + (s.boostSmooth || 0) * 0.22) *
+        (s.spawnGuard > 0 ? 0.7 : 1);
+      ctx.strokeStyle = hue;
+      ctx.lineWidth = s.radius * (2.15 + (s.boostSmooth || 0) * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Body sprites (tail -> head along the smoothed path), off-screen skipped
     for (let i = path.length - 1; i >= 1; i--) {

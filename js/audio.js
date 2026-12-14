@@ -21,10 +21,20 @@ window.AudioSys = {
       this.ctx = new AC();
       this._musicGain = this.ctx.createGain();
       this._musicGain.gain.value = this.musicOn ? this.musicVol : 0;
-      this._musicGain.connect(this.ctx.destination);
       this._sfxGain = this.ctx.createGain();
       this._sfxGain.gain.value = this.sfxVol;
-      this._sfxGain.connect(this.ctx.destination);
+      // Mixer chain: music -> duck -> limiter, sfx -> limiter -> out
+      this._duck = this.ctx.createGain();
+      this._duck.gain.value = 1;
+      this._limiter = this.ctx.createDynamicsCompressor();
+      this._limiter.threshold.value = -14;
+      this._limiter.knee.value = 24;
+      this._limiter.ratio.value = 6;
+      this._limiter.attack.value = 0.003;
+      this._limiter.release.value = 0.18;
+      this._musicGain.connect(this._duck).connect(this._limiter);
+      this._sfxGain.connect(this._limiter);
+      this._limiter.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
@@ -108,6 +118,16 @@ window.AudioSys = {
     if (this.ctx && this._sfxGain) {
       this._sfxGain.gain.setTargetAtTime(Math.max(0.0001, this.sfxVol), this.ctx.currentTime, 0.05);
     }
+  },
+
+  /* Temporarily pull the music down (death cam, boss roar) */
+  duck(amount = 0.45, hold = 1.4) {
+    if (!this.ctx || !this._duck) return;
+    const t = this.ctx.currentTime, g = this._duck.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(1 - amount, t + 0.12);
+    g.linearRampToValueAtTime(1, t + hold);
   },
 
   /* ---- Synth SFX ---- */
