@@ -278,6 +278,14 @@ const unfreeze = (page) => page.evaluate(() => {
   });
   console.log('Quests:', JSON.stringify(quests));
 
+  // ---- Content: skin roster ----
+  const skins = await page.evaluate(() => ({
+    total: Sprites.skinDefs.length,
+    loaded: Sprites.skinDefs.every((sk) =>
+      !!Sprites.img(`${sk.id}-head`) && !!Sprites.img(`${sk.id}-body`) && !!Sprites.img(`${sk.id}-tail`)),
+  }));
+  console.log('Skins:', JSON.stringify(skins));
+
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
   const acOk = ac.duck && ac.on.forced && ac.on.lite && ac.on.label === 'ON' && ac.off;
   const fail = errors.length || missing.length || !music.loaded ||
@@ -285,6 +293,7 @@ const unfreeze = (page) => page.evaluate(() => {
     !onlineJoin.ok || !onlineState.connected || onlineState.visibleSnakes < 2 ||
     !onlineState.room || !onlineState.resumeToken ||
     quests.n !== 3 || quests.reward <= 0 || !quests.allClaimed ||
+    skins.total < 10 || !skins.loaded ||
     !steer.aimRight || !steer.lagAim || !steer.keysTurn || !steer.noDrift;
   await browser.close();
   process.exit(fail ? 1 : 0);

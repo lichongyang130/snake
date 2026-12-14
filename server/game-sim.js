@@ -404,6 +404,8 @@ function sampleTrail(trail, n) {
 const BOT_NAMES = ['Bubbles', 'Flash', 'Mochi', 'Galaxy', 'Meow', 'Lucky',
                    'Gulu', 'Skittles', 'Moon', 'Bean', 'Zephyr', 'Jelly',
                    'SnakeKing', 'Evolution', 'Player007', 'Legend'];
-const SKINS = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox'];
+const SKINS = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox',
+  'emerald-viper', 'golden-king', 'crimson-shark', 'frost-dragon',
+  'galaxy-worm', 'lava-serpent'];
 
 module.exports = { GameSim, Snake, WORLD };

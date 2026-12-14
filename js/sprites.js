@@ -9,7 +9,13 @@ window.Sprites = {
     { id: 'blue-snake', name: 'Blue Snake', price: 0,   hue: '#4fc9ff' },
     { id: 'pink-cat',   name: 'Pink Cat',   price: 300, hue: '#ff66d9' },
     { id: 'tiger',      name: 'Tiger',      price: 600, hue: '#ff9838' },
-    { id: 'snow-fox',   name: 'Snow Fox',   price: 900, hue: '#bfe9ff' },
+    { id: 'snow-fox',   name: 'Snow Fox',   price: 900,  hue: '#bfe9ff' },
+    { id: 'emerald-viper', name: 'Emerald Viper', price: 1200, hue: '#35e08a' },
+    { id: 'golden-king',   name: 'Golden King',   price: 1500, hue: '#ffd23e' },
+    { id: 'crimson-shark', name: 'Crimson Shark', price: 1800, hue: '#ff5a4f' },
+    { id: 'frost-dragon',  name: 'Frost Dragon',  price: 2100, hue: '#9fd8ff' },
+    { id: 'galaxy-worm',   name: 'Galaxy Worm',   price: 2400, hue: '#b06bff' },
+    { id: 'lava-serpent',  name: 'Lava Serpent',  price: 2700, hue: '#ff8c3a' },
   ],
 
   manifest() {

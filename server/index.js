@@ -123,7 +123,9 @@ io.on('connection', (socket) => {
   socket.on('join', (data = {}) => {
     if (socket.data.roomId) return;
     const name = String(data.name || 'Player').slice(0, 14).trim() || 'Player';
-    const skin = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox'].includes(data.skin)
+    const skin = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox',
+      'emerald-viper', 'golden-king', 'crimson-shark', 'frost-dragon',
+      'galaxy-worm', 'lava-serpent'].includes(data.skin)
       ? data.skin : 'blue-snake';
     const token = String(data.resumeToken || '').slice(0, 40);
 
