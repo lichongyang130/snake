@@ -104,6 +104,22 @@ const UI = {
       this.startOnline();
     });
 
+    // Daily missions
+    $('#btnQuests').addEventListener('click', () => {
+      AudioSys.init(); AudioSys.click();
+      this.renderQuests();
+      openModal('modalQuests');
+    });
+    $('#btnQuestsClose').addEventListener('click', () => {
+      AudioSys.click();
+      closeModal('modalQuests');
+    });
+    if (window.Quests) {
+      Quests.onChange(() => {
+        if ($('#modalQuests').classList.contains('show')) this.renderQuests();
+      });
+    }
+
     // Pause
     $('#btnPause').addEventListener('click', () => {
       AudioSys.click();
@@ -389,6 +405,7 @@ const UI = {
         if (!u) return;
         AudioSys.select();
         u.apply(this.game.player);
+        if (window.Quests) Quests.event('evolve', 1);
         Analytics.evolutionPick(u.id);
         closeModal('modalUpgrade');
         if (fromBoss) this.toast(`${u.name} acquired!`);
@@ -398,6 +415,40 @@ const UI = {
 
     AudioSys.levelup();
     openModal('modalUpgrade');
+  },
+
+  /* ---------------- Daily missions ---------------- */
+  renderQuests() {
+    const list = $('#questList');
+    const items = window.Quests ? Quests.list() : [];
+    list.innerHTML = items.map((q) => {
+      const pct = Math.min(100, Math.round(q.progress / q.target * 100));
+      const done = q.progress >= q.target;
+      return `<div class="quest-row">
+        <div class="quest-info">
+          <h3>${q.title}</h3>
+          <p>${q.desc}</p>
+          <div class="quest-bar"><div class="quest-fill" style="width:${pct}%"></div></div>
+          <span class="quest-count">${Math.min(q.progress, q.target)} / ${q.target}</span>
+        </div>
+        <button class="btn quest-claim" data-id="${q.id}" ${q.claimed ? 'disabled' : ''}>
+          ${q.claimed ? 'DONE' : done ? `CLAIM +${q.reward}` : `+${q.reward} coins`}
+        </button>
+      </div>`;
+    }).join('');
+
+    list.querySelectorAll('.quest-claim').forEach((b) => {
+      b.addEventListener('click', () => {
+        const reward = window.Quests ? Quests.claim(b.dataset.id) : 0;
+        if (reward > 0) {
+          this.save.coins += reward;
+          this.persist();
+          AudioSys.coin();
+          this.toast(`Mission reward +${reward} coins`);
+        }
+        this.renderQuests();
+      }, { once: true });
+    });
   },
 
   /* ---------------- End of match ---------------- */
@@ -412,6 +463,13 @@ const UI = {
     s.coins += reward;
     s.kills += summary.kills;
     s.games += 1;
+
+    // Mission progress for finished runs
+    if (window.Quests) {
+      Quests.event('score', Math.floor(summary.score) || 0);
+      Quests.event('grow', Math.floor(summary.length) || 0);
+      Quests.event('play', 1);
+    }
 
     const unlocked = REGIONS.filter((r) => r.unlockAt > oldBest && r.unlockAt <= s.best);
     this.persist();

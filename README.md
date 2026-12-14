@@ -38,7 +38,10 @@ the online button then reports the server as unavailable.
 - **Online multiplayer** — Socket.IO client/server with an authoritative 30 Hz
   server simulation (clients send inputs only: the anti-cheat foundation),
   15 Hz interpolated snapshots, client-side prediction for your own snake,
-  auto-rejoin on reconnect, bot fill. See `server/PROTOCOL.md`.
+  room-based matchmaking with bot fill, and 10 s reconnect-resume (the same
+  snake comes back after a dropped connection). See `server/PROTOCOL.md`.
+- **Daily missions** — three rotating quests per day (eat, KO, grow, score,
+  boss, evolve) with progress bars and coin rewards (`js/quests.js`).
 - **Local save** — best score, coins, KOs, games played, skin, arena and audio
   settings persist in `localStorage`.
 - **Audio** — rendered multi-track soundtrack (menu / game / boss themes,

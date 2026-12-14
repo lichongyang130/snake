@@ -1,9 +1,16 @@
-/* ============ Game server: static files + Socket.IO + authoritative sim ============
+/* ============ Game server: static files + Socket.IO + authoritative sim ============ *
  * Run:  node server/index.js   (default port 8000, or set PORT=…)
  *
  * Protocol (see server/PROTOCOL.md):
- *   client -> server : join {name, skin} | input {a, b, s}
- *   server -> client : welcome {id, world} | snapshot | food | event | died
+ *   client -> server : join {name, skin, resumeToken} | input {a, b, s}
+ *   server -> client : welcome {id, world, tickMs, room, resumed} | snapshot | food | event | died
+ *
+ * Rooms: players are matched into the fullest room that still fits (so people
+ * meet each other), and a new room is opened when every room is full. Each
+ * room runs its own authoritative 30 Hz simulation with bot fill.
+ *
+ * Resume: a disconnected player's snake keeps gliding for RESUME_MS. Rejoining
+ * with the same resumeToken re-attaches to that snake if it is still alive.
  */
 'use strict';
 
@@ -18,6 +25,9 @@ const ROOT = path.resolve(__dirname, '..');
 const TICK_MS = 1000 / 30;        // 30 Hz simulation
 const SNAP_EVERY = 2;             // -> 15 Hz snapshots
 const FOOD_EVERY = 30;            // -> 1 Hz full food state
+const ROOM_CAP = 12;              // snakes per room (humans + bots)
+const RESUME_MS = 10000;          // reconnect grace period
+const EMPTY_ROOM_MS = 60000;      // drop rooms that stayed empty this long
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -65,27 +75,86 @@ const io = new Server(server, {
   pingTimeout: 12000,
 });
 
-const sim = new GameSim();
-const sockets = new Map();   // socket.id -> snake.id
-const inputRate = new Map(); // socket.id -> {count, windowStart}
+/* ---------------- rooms ---------------- */
+class Room {
+  constructor(id) {
+    this.id = id;
+    this.sim = new GameSim();
+    this.sockets = new Map();   // socket.id -> snake.id
+    this.emptySince = Date.now();
+  }
+  get humans() { return this.sockets.size; }
+}
 
+const rooms = new Map();
+let roomSeq = 1;
+const pendingResumes = new Map(); // resumeToken -> {roomId, snakeId, ts}
+const inputRate = new Map();      // socket.id -> {count, windowStart}
+
+function createRoom() {
+  const room = new Room('room-' + roomSeq++);
+  rooms.set(room.id, room);
+  return room;
+}
+
+/* Matchmaking: join the fullest room that still fits, so players meet */
+function findRoom() {
+  let best = null;
+  for (const room of rooms.values()) {
+    if (room.sim.snakes.size >= ROOM_CAP) continue;
+    if (!best || room.humans > best.humans) best = room;
+  }
+  return best || createRoom();
+}
+
+function attach(room, socket, snakeId, token) {
+  room.sockets.set(socket.id, snakeId);
+  socket.join(room.id);
+  socket.data.roomId = room.id;
+  socket.data.snakeId = snakeId;
+  socket.data.token = token;
+  room.emptySince = null;
+}
+
+/* ---------------- socket handlers ---------------- */
 io.on('connection', (socket) => {
   inputRate.set(socket.id, { count: 0, windowStart: Date.now() });
 
   socket.on('join', (data = {}) => {
-    if (sockets.has(socket.id)) return;
+    if (socket.data.roomId) return;
     const name = String(data.name || 'Player').slice(0, 14).trim() || 'Player';
     const skin = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox'].includes(data.skin)
       ? data.skin : 'blue-snake';
-    const snake = sim.join(name, skin);
-    sockets.set(socket.id, snake.id);
+    const token = String(data.resumeToken || '').slice(0, 40);
+
+    // ---- Resume: take back a snake lost less than RESUME_MS ago ----
+    const pend = token ? pendingResumes.get(token) : null;
+    if (pend && Date.now() - pend.ts < RESUME_MS) {
+      pendingResumes.delete(token);
+      const room = rooms.get(pend.roomId);
+      const snake = room && room.sim.snakes.get(pend.snakeId);
+      if (room && snake && snake.alive) {
+        attach(room, socket, snake.id, token);
+        socket.emit('welcome', {
+          id: snake.id, world: WORLD, tickMs: TICK_MS,
+          room: room.id, resumed: true,
+        });
+        socket.emit('food', room.sim.foodSnapshot());
+        return;
+      }
+    } else if (pend) {
+      pendingResumes.delete(token);
+    }
+
+    // ---- Fresh spawn ----
+    const room = findRoom();
+    const snake = room.sim.join(name, skin);
+    attach(room, socket, snake.id, token);
     socket.emit('welcome', {
-      id: snake.id,
-      world: WORLD,
-      tickMs: TICK_MS,
+      id: snake.id, world: WORLD, tickMs: TICK_MS,
+      room: room.id, resumed: false,
     });
-    // Send the food state immediately so the arena is not empty
-    socket.emit('food', sim.foodSnapshot());
+    socket.emit('food', room.sim.foodSnapshot());
   });
 
   socket.on('input', (msg = {}) => {
@@ -99,46 +168,72 @@ io.on('connection', (socket) => {
       }
       if (++rate.count > 60) return;
     }
-    const id = sockets.get(socket.id);
+    const room = rooms.get(socket.data.roomId);
+    if (!room) return;
+    const id = room.sockets.get(socket.id);
     if (!id) return;
-    sim.setInput(id, msg.a, msg.b);
+    room.sim.setInput(id, msg.a, msg.b);
   });
 
   socket.on('disconnect', () => {
-    const id = sockets.get(socket.id);
-    if (id) {
-      sim.leave(id);
-      sockets.delete(id);
-    }
     inputRate.delete(socket.id);
+    const room = rooms.get(socket.data.roomId);
+    if (!room) return;
+    const snakeId = room.sockets.get(socket.id);
+    room.sockets.delete(socket.id);
+    if (!snakeId) return;
+
+    const token = socket.data.token;
+    if (token) {
+      // Grace period: the snake keeps gliding so the owner can resume it
+      pendingResumes.set(token, { roomId: room.id, snakeId, ts: Date.now() });
+      setTimeout(() => {
+        const pend = pendingResumes.get(token);
+        if (pend && Date.now() - pend.ts >= RESUME_MS - 50) {
+          pendingResumes.delete(token);
+          const r = rooms.get(pend.roomId);
+          if (r) {
+            r.sim.leave(pend.snakeId);
+            if (r.humans === 0 && !r.emptySince) r.emptySince = Date.now();
+          }
+        }
+      }, RESUME_MS + 200);
+    } else {
+      room.sim.leave(snakeId);
+      if (room.humans === 0 && !room.emptySince) room.emptySince = Date.now();
+    }
   });
 });
 
 /* ---------------- main loop ---------------- */
 setInterval(() => {
-  sim.tick(TICK_MS / 1000);
+  for (const room of rooms.values()) {
+    room.sim.tick(TICK_MS / 1000);
 
-  if (sim.tickCount % SNAP_EVERY === 0) {
-    const snap = sim.snapshot();
-    io.emit('snapshot', snap);
+    if (room.sim.tickCount % SNAP_EVERY === 0) {
+      io.to(room.id).emit('snapshot', room.sim.snapshot());
 
-    // Per-player death events are addressed inside 'ko'/'died'
-    for (const ev of sim.events) {
-      if (ev.type === 'died') {
-        for (const [sid, snakeId] of sockets) {
-          if (snakeId === ev.to) {
-            io.to(sid).emit('died', ev);
+      // Per-player death events are addressed inside 'ko'/'died'
+      for (const ev of room.sim.events) {
+        if (ev.type === 'died') {
+          for (const [sid, snakeId] of room.sockets) {
+            if (snakeId === ev.to) io.to(sid).emit('died', ev);
           }
+        } else {
+          io.to(room.id).emit('event', ev);
         }
-      } else {
-        io.emit('event', ev);
       }
+      room.sim.events.length = 0;
     }
-    sim.events.length = 0;
-  }
 
-  if (sim.tickCount % FOOD_EVERY === 0) {
-    io.emit('food', sim.foodSnapshot());
+    if (room.sim.tickCount % FOOD_EVERY === 0) {
+      io.to(room.id).emit('food', room.sim.foodSnapshot());
+    }
+
+    // Drop rooms that stayed empty (no humans) for a while
+    if (room.humans === 0 && room.emptySince && Date.now() - room.emptySince > EMPTY_ROOM_MS) {
+      rooms.delete(room.id);
+    }
   }
 }, TICK_MS);
 

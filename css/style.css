@@ -330,3 +330,25 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   .btn { border-radius: 6px; }
   .panel { left: 12%; right: 12%; }
 }
+
+/* ---------- Daily missions ---------- */
+.quest-row {
+  display: flex; align-items: center; gap: 14px;
+  background: rgba(20, 30, 60, 0.55);
+  border: 1px solid rgba(90, 200, 250, 0.22);
+  border-radius: 10px; padding: 10px 14px; margin: 8px 0;
+}
+.quest-info { flex: 1; }
+.quest-info h3 { margin: 0; font-size: 15px; color: #8fe3ff; }
+.quest-info p { margin: 2px 0 6px; font-size: 12px; color: #b8c6e6; }
+.quest-bar {
+  height: 8px; border-radius: 4px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+.quest-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, #35e0ff, #7cff6b);
+}
+.quest-count { font-size: 11px; color: #7f92b8; }
+.quest-claim { min-width: 110px; padding: 8px 12px; font-size: 12px; }
+.quest-claim[disabled] { opacity: 0.55; }

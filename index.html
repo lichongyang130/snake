@@ -23,6 +23,7 @@
     <div class="home-actions">
       <button class="btn gold big" id="btnStart">PLAY &#9654;</button>
       <button class="btn" id="btnOnline">PLAY ONLINE</button>
+      <button class="btn" id="btnQuests">MISSIONS</button>
       <button class="btn" data-page="regions">ARENAS</button>
       <button class="btn" data-page="shop">SHOP</button>
       <button class="btn" data-page="stats">RANKS</button>
@@ -134,6 +135,17 @@
     </div>
   </div>
 
+  <div class="modal" id="modalQuests">
+    <div class="dialog wide">
+      <h2>DAILY MISSIONS</h2>
+      <p>Complete missions to earn bonus coins &mdash; new set every day</p>
+      <div id="questList"></div>
+      <div class="choices">
+        <button class="btn gold" id="btnQuestsClose">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="modalTutorial">
     <div class="dialog">
       <h2>ROOKIE GUIDE</h2>
@@ -162,6 +174,7 @@
 <script src="js/game.js"></script>
 <script src="js/online-game.js"></script>
 <script src="js/net.js"></script>
+<script src="js/quests.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

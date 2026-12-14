@@ -56,7 +56,8 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 3. Live Ops & Retention
 
-- [BUILDABLE-HERE] Mission/quest system, achievements, daily login rewards
+- [x] Mission/quest system: 3 daily missions with progress + coin rewards
+  (`js/quests.js`). Achievements / daily login rewards pending
 - [BUILDABLE-HERE] Battle pass / season pass framework (free + premium track)
 - [BUILDABLE-HERE] Events system: limited-time modes, double-reward windows
 - [BUILDABLE-HERE] Remote config: game parameters tunable without app update
@@ -76,8 +77,10 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [x] Anti-cheat foundation: input-only protocol (clients never report
   positions/scores), server-side turn-rate clamping, boost gating, flood
   guard. Replay checks / anomaly flags pending
-- [x] Reconnect: auto-rejoin via Socket.IO reconnection (new snake on
-  reconnect). Matchmaking / resume-with-same-snake / multi-room pending
+- [x] Reconnect: auto-rejoin via Socket.IO reconnection; `resumeToken`
+  hands back the same snake within a 10 s grace period
+- [x] Matchmaking + multi-room: players land in the fullest room that
+  still fits (cap 12), new rooms open automatically, empty rooms GC'd
 - [BUILDABLE-HERE] Social safety: report/moderation pipeline, block list,
   nickname filters (required for store review if UGC exists)
 

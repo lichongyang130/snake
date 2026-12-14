@@ -2,6 +2,8 @@
 window.NetClient = {
   socket: null,
   playerId: null,
+  roomId: null,
+  resumeToken: null,
   joined: false,
   _joinInfo: null,
 
@@ -16,7 +18,18 @@ window.NetClient = {
         reject(new Error('socket.io client not loaded'));
         return;
       }
-      this._joinInfo = { name, skin };
+      // Stable per-browser token: lets the server hand our snake back
+      // after a dropped connection (resume within the grace period).
+      if (!this.resumeToken) {
+        try {
+          this.resumeToken = sessionStorage.getItem('snake-resume') ||
+            ('r' + Math.random().toString(36).slice(2, 10));
+          sessionStorage.setItem('snake-resume', this.resumeToken);
+        } catch (e) {
+          this.resumeToken = 'r' + Math.random().toString(36).slice(2, 10);
+        }
+      }
+      this._joinInfo = { name, skin, resumeToken: this.resumeToken };
 
       if (!this.socket) {
         this.socket = io({ autoConnect: true, reconnection: true });
@@ -28,6 +41,8 @@ window.NetClient = {
         if (settled) return;
         settled = true;
         this.playerId = data.id;
+        this.roomId = data.room || null;
+        this.resumed = !!data.resumed;
         this.joined = true;
         clearTimeout(timer);
         resolve(data);

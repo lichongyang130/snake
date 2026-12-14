@@ -221,6 +221,8 @@ const unfreeze = (page) => page.evaluate(() => {
     visibleSnakes: window.__online.snakes.length,
     foods: window.__online.foods.length,
     score: Math.floor(window.__online.player.score),
+    room: NetClient.roomId,
+    resumeToken: !!NetClient.resumeToken,
   }));
   console.log('Online state:', JSON.stringify(onlineState));
   await page.screenshot({ path: 'test-online.png', timeout: 20000 });
@@ -229,11 +231,23 @@ const unfreeze = (page) => page.evaluate(() => {
     NetClient.disconnect();
   });
 
+  // ---- E: daily missions ----
+  const quests = await page.evaluate(() => {
+    const n = Quests.list().length;
+    for (const q of Quests.list()) Quests.event(q.type, q.target + 5);
+    let reward = 0;
+    for (const q of Quests.list()) reward += Quests.claim(q.id);
+    return { n, reward, allClaimed: Quests.list().every((q) => q.claimed) };
+  });
+  console.log('Quests:', JSON.stringify(quests));
+
   console.log('JS errors:', errors.length ? errors.join('\n') : 'none');
   const acOk = ac.duck && ac.on.forced && ac.on.lite && ac.on.label === 'ON' && ac.off;
   const fail = errors.length || missing.length || !music.loaded ||
     !dyingActive || !endVisible || endEvents < 1 || !restarted || !acOk ||
-    !onlineJoin.ok || !onlineState.connected || onlineState.visibleSnakes < 2;
+    !onlineJoin.ok || !onlineState.connected || onlineState.visibleSnakes < 2 ||
+    !onlineState.room || !onlineState.resumeToken ||
+    quests.n !== 3 || quests.reward <= 0 || !quests.allClaimed;
   await browser.close();
   process.exit(fail ? 1 : 0);
 })();

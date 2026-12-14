@@ -256,6 +256,7 @@ class Game {
       if (this.hooks.toast) this.hooks.toast('BOSS Shadow Serpent has appeared!');
       if (window.AudioSys) { AudioSys.boss(); AudioSys.duck(0.35, 1.2); }
       if (window.Analytics) Analytics.bossSpawn(this.region.id);
+      if (window.Quests) Quests.event('boss', 1);
     }
 
     // Gene evolution trigger
@@ -369,6 +370,7 @@ class Game {
           if (s.isPlayer) {
             Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
             if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
+            if (window.Quests) Quests.event('eat', 1);
           }
         }
       }
@@ -487,6 +489,7 @@ class Game {
       killer.kills++;
       if (killer.isPlayer) {
         if (window.AudioSys) AudioSys.kill();
+        if (window.Quests) Quests.event('ko', 1);
         if (this.hooks.toast) {
           this.hooks.toast(`Knocked out ${victim.name}  +${GameConfig.economy.killScore}`);
         }
