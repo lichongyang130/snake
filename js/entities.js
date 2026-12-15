@@ -18,6 +18,13 @@ class Snake {
     this.lengthSegs = opts.lengthSegs || C.startSegs;
     this.peakLength = this.lengthSegs;
     this.radius = opts.radius || C.radius;
+    this.baseRadius = this.radius;
+    this.adventureSpeed = 1;
+    this.adventureTurn = 1;
+    this.adventureBoostCost = 1;
+    this.slowTime = 0;
+    this.freezeTime = 0;
+    this.growthPulse = 0;
 
     this.speedBase = opts.speedBase || C.speedBase;
     this.turnRate = opts.turnRate || C.turnRate;
@@ -56,19 +63,27 @@ class Snake {
   step(dt, world) {
     if (!this.alive) return;
 
-    // Steer toward target angle with limited turn rate
+    // Temporary effects use simulation time and therefore pause with the game.
+    const frozen = this.freezeTime > 0;
+    const slowed = this.slowTime > 0;
+    this.freezeTime = Math.max(0, this.freezeTime - dt);
+    this.slowTime = Math.max(0, this.slowTime - dt);
+    this.growthPulse = Math.max(0, this.growthPulse - dt);
+
+    // Steer toward target angle with limited turn rate.
     let diff = Math.atan2(Math.sin(this.targetAngle - this.angle),
                           Math.cos(this.targetAngle - this.angle));
-    const maxTurn = this.turnRate * dt;
+    const maxTurn = this.turnRate * this.adventureTurn * (frozen ? 0 : 1) * dt;
     this.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
 
-    // Eased boost: speed ramps in/out instead of snapping
+    // Eased boost: speed ramps in/out instead of snapping.
     const S = GameConfig.snake;
     const target = this.boosting ? 1 : 0;
     this.boostSmooth += (target - this.boostSmooth) * Math.min(1, dt * S.boostEase);
-    let speed = this.maxSpeed * (1 + (S.boostSpeedMul - 1) * this.boostSmooth);
-    if (this.boosting) {
-      const cost = S.boostCostPerSec * Math.pow(S.boostCostEfficiency, this.up.efficiency);
+    let speed = this.maxSpeed * (1 + (S.boostSpeedMul - 1) * this.boostSmooth) * this.adventureSpeed;
+    speed *= frozen ? 0 : slowed ? 0.55 : 1;
+    if (this.boosting && !frozen) {
+      const cost = S.boostCostPerSec * Math.pow(S.boostCostEfficiency, this.up.efficiency) * this.adventureBoostCost;
       this.lengthSegs = Math.max(S.minBoostSegs, this.lengthSegs - cost * dt);
       this.boostDropAcc += cost * dt;
     }
@@ -121,6 +136,10 @@ function updateBotAI(snake, world, dt, foods, snakes) {
     let target = best
       ? Math.atan2(best.y - snake.y, best.x - snake.x)
       : snake.angle + (Math.random() - 0.5) * 1.2;
+    // Nearby treasure is a real contest: bots can approach and claim it too.
+    const chest = world.adventure && world.adventure.items.find((item) =>
+      item.id === 'chest' && Math.hypot(item.x - snake.x, item.y - snake.y) < 480);
+    if (chest) target = Math.atan2(chest.y - snake.y, chest.x - snake.x);
 
     // 2) Wall avoidance
     const margin = 260;
@@ -131,7 +150,7 @@ function updateBotAI(snake, world, dt, foods, snakes) {
 
     // 3) Three-probe obstacle avoidance (bodies / boss)
     const probe = 105;
-    const dirs = [target - 0.7, target, target + 0.7];
+    const dirs = [target, target - 0.7, target + 0.7];
     let chosen = target, chosenScore = -Infinity;
     for (const d of dirs) {
       const px = snake.x + Math.cos(d) * probe;
@@ -193,10 +212,14 @@ class Boss {
     this.trail = [];
     this.radius = B.radius;
     this.alive = true;
+    this.slowTime = 0;
   }
 
   step(dt, player) {
     if (!this.alive) return;
+    const slowed = this.slowTime > 0;
+    this.slowTime = Math.max(0, this.slowTime - dt);
+    if (slowed) dt *= 0.45;
     this.phaseTime += dt;
     this.invuln = Math.max(0, this.invuln - dt);
 

@@ -34,6 +34,11 @@ window.Sprites = {
     m['effect-levelup'] = 'assets/ui/effect-levelup.png';
     m['effect-magnet'] = 'assets/ui/effect-magnet.png';
     m['loot-gene-fragment'] = 'assets/ui/loot-gene-fragment.png';
+    for (const name of ['meadow', 'candy', 'island', 'forest', 'sky']) {
+      m[`arena-${name}`] = `assets/arenas/adventure-${name}.jpg`;
+    }
+    for (const item of window.AdventureCatalog || []) m[`power-${item.id}`] = `assets/powerups/${item.id}.svg`;
+    m['power-chest'] = 'assets/powerups/chest.svg';
     return m;
   },
 

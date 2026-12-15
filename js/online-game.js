@@ -21,6 +21,10 @@ class OnlineGame extends Game {
     if (NetClient.socket) NetClient.disconnect();
     this._resetInput();
     this.region = REGIONS[0];
+    // Adventure power-ups and local daily rules are solo-only until implemented by the server.
+    this.adventure = null;
+    this.challenge = null;
+    this.world.adventure = null;
     this.foods = [];
     this.snakes = [];
     this.boss = null;

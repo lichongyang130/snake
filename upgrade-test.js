@@ -137,6 +137,9 @@ async function testProgressAndShop(browser) {
       const length = Math.floor(g.player.lengthSegs);
       const reward = Math.max(GameConfig.economy.coinMin, Math.floor(score / GameConfig.economy.coinDivisor)) +
         2 * GameConfig.economy.evolutionCoins + GameConfig.economy.bossCoins;
+      // This fixture tests settlement, not randomly offered protection genes.
+      g.player.up.shield = 0;
+      g.adventure.effects = {};
       g._kill(g.player, null, 'wall');
       return { score, peak, length, reward, death: g._deathSummary };
     });
@@ -154,7 +157,7 @@ async function testProgressAndShop(browser) {
     assert(stats.includes('#2 / 3') && stats.includes(String(expected.peak)) && stats.includes(`+${expected.reward} COINS`));
     assert(stats.includes('Boss score bonus: +300'));
     assert(stats.includes(`Local practice pass: +${10 + Math.floor(expected.score / 25)} XP`));
-    assert((await page.textContent('#endUnlock')).includes('Neon City'));
+    assert((await page.textContent('#endUnlock')).includes('Candy Garden'));
     assert.equal(saved.coins, 100 + expected.reward);
     assert.equal(saved.bosses, 1);
     assert.equal(saved.evolutionsTotal, 2);
@@ -209,10 +212,13 @@ async function testProgressAndShop(browser) {
     await page.click('#btnCheckin');
     assert.equal(await page.evaluate(() => window.__UI.save.daily.streak), 7);
     await page.evaluate(() => {
-      window.__UI.save.daily = { lastClaim: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10), streak: 7 };
+      window.__UI.save.daily = { lastClaim: new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10), streak: 2 };
       window.__UI.renderQuests();
     });
-    assert.equal(await page.textContent('#btnCheckin'), 'CLAIM +15', 'a missed day resets the streak');
+    assert.equal(await page.textContent('#btnCheckin'), 'CLAIM +125', 'a missed day preserves day 3 and owned-skin compensation');
+    await page.click('#btnCheckin');
+    assert.equal(await page.evaluate(() => window.__UI.save.daily.cycleDay), 3);
+    assert.equal(await page.evaluate(() => window.__UI.save.daily.streak), 1, 'only the consecutive streak resets');
     await page.evaluate(() => {
       window.__UI.save.daily = { lastClaim: new Date(Date.now() + 86400000).toISOString().slice(0, 10), streak: 1 };
       window.__UI.renderQuests();

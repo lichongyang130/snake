@@ -1,22 +1,23 @@
 /* ============ Game core: world / collisions / rendering ============ */
 
 const POINTER_TAKEOVER_PX = 24;
+// Preserve the original IDs and unlock thresholds so existing saves still work.
 const REGIONS = [
-  { id: 'meadow',     name: 'Starlit Meadow', desc: 'Fresh, bright starter grounds',
-    unlockAt: 0,    bossAt: 1400, thumb: 'assets/bg/aqua-arena.jpg',
-    base: '#7fd4de', line: '#abe7ee', vignette: '#3aa0b8' },
-  { id: 'neon-city',  name: 'Neon City',      desc: 'Hunting ground of neon lights',
-    unlockAt: 1500, bossAt: 1900, thumb: 'assets/arenas/arena-neon-city.jpg',
-    base: '#8fb6e8', line: '#b7d3f5', vignette: '#4a6fc0' },
-  { id: 'desert',     name: 'Desert Ruins',   desc: 'Ancient arena buried in sand',
-    unlockAt: 3000, bossAt: 2400, thumb: 'assets/arenas/arena-desert.jpg',
-    base: '#e6cd97', line: '#f2e2bb', vignette: '#c09a5a' },
-  { id: 'factory',    name: 'Iron Factory',   desc: 'Rumbling workshop of the zone',
-    unlockAt: 5000, bossAt: 2900, thumb: 'assets/arenas/arena-factory.jpg',
-    base: '#a4b8bf', line: '#c5d7db', vignette: '#68838c' },
-  { id: 'abyss',      name: 'The Abyss',      desc: 'Where the Shadow Serpent lurks',
-    unlockAt: 8000, bossAt: 3400, thumb: 'assets/arenas/arena-abyss.jpg',
-    base: '#7d94c7', line: '#a0b4e0', vignette: '#3c4d86' },
+  { id: 'meadow', name: 'Sunny Meadow', desc: 'A fresh field full of surprises',
+    unlockAt: 0, bossAt: 1400, thumb: 'assets/arenas/adventure-meadow.jpg', floor: 'arena-meadow',
+    base: '#b8e9b8', line: '#d6f4c7', vignette: '#73b997' },
+  { id: 'neon-city', name: 'Candy Garden', desc: 'A sweet and colorful playground',
+    unlockAt: 1500, bossAt: 1900, thumb: 'assets/arenas/adventure-candy.jpg', floor: 'arena-candy',
+    base: '#f8c8bc', line: '#ffe2ce', vignette: '#db9689' },
+  { id: 'desert', name: 'Coral Island', desc: 'Warm sand and sparkling shallows',
+    unlockAt: 3000, bossAt: 2400, thumb: 'assets/arenas/adventure-island.jpg', floor: 'arena-island',
+    base: '#f6e7bd', line: '#fff4d1', vignette: '#79c8c0' },
+  { id: 'factory', name: 'Enchanted Forest', desc: 'A bright woodland of tiny wonders',
+    unlockAt: 5000, bossAt: 2900, thumb: 'assets/arenas/adventure-forest.jpg', floor: 'arena-forest',
+    base: '#bee7b8', line: '#d9f4d4', vignette: '#8ab69d' },
+  { id: 'abyss', name: 'Rainbow Skies', desc: 'A dreamy garden above the clouds',
+    unlockAt: 8000, bossAt: 3400, thumb: 'assets/arenas/adventure-sky.jpg', floor: 'arena-sky',
+    base: '#cfe7f7', line: '#f1e8fd', vignette: '#a49ad1' },
 ];
 
 class Game {
@@ -57,9 +58,11 @@ class Game {
   }
 
   /* ---------------- Match lifecycle ---------------- */
-  start(region, skinId) {
+  start(region, skinId, supplies = [], challenge = null) {
     this._resetInput();
     this.region = region;
+    // The challenge is pinned to its start date and never affects online play.
+    this.challenge = challenge ? { ...challenge } : null;
     this.foods = [];
     this.snakes = [];
     this.boss = null;
@@ -68,6 +71,7 @@ class Game {
     this.elapsed = 0;
     this.evolutions = 0;
     this.bossKills = 0;
+    this.rivalKills = 0;
     this.bossScore = 0;
     this._koStreak = 0;
     this._lastKoAt = -Infinity;
@@ -106,6 +110,8 @@ class Game {
       this.snakes.push(s);
     }
 
+    this.adventure = new AdventurePowerups(this, supplies);
+    this.world.adventure = this.adventure;
     for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
     Effects.spawnRing(this.player.x, this.player.y, '#4fc9ff');
     if (window.Analytics) Analytics.gameStart(this.region.id, skinId);
@@ -359,6 +365,9 @@ class Game {
 
   /* ---------------- Update ---------------- */
   _update(dt) {
+    if (this.adventure) this.adventure.update(dt);
+    // A projectile can defeat the boss and open an evolution modal mid-tick.
+    if (this.paused) return;
     this._steerPlayer(dt);
 
     for (const s of this.snakes) {
@@ -393,11 +402,13 @@ class Game {
     }
 
     this._collide(dt);
+    if (this.paused) return;
     this._magnetPull(dt);
     this._eatFood();
 
-    // Boss summon
-    if (!this.bossSpawned && this.player.score >= this.region.bossAt) {
+    // A daily solo rule can summon the same boss earlier, without changing the world.
+    const bossAt = this.challenge && this.challenge.id === 'shadow' ? 650 : this.region.bossAt;
+    if (!this.bossSpawned && this.player.score >= bossAt) {
       this.bossSpawned = true;
       const a = Math.random() * Math.PI * 2;
       const bx = Math.max(120, Math.min(this.world.size - 120, this.player.x + Math.cos(a) * 560));
@@ -491,10 +502,11 @@ class Game {
   /* Magnet Gene: pull nearby orbs toward the player's head */
   _magnetPull(dt) {
     const P = this.player;
-    if (!P.alive || P.up.magnet <= 0) return;
-    const pullR = P.pickupRadius() * 2.3;
+    const fruit = this.adventure && this.adventure.has('magnet');
+    if (!P.alive || (P.up.magnet <= 0 && !fruit)) return;
+    const pullR = fruit ? Math.max(240, P.pickupRadius() * 2.3) : P.pickupRadius() * 2.3;
     const pullR2 = pullR * pullR;
-    const speed = 175 + P.up.magnet * 65;
+    const speed = (fruit ? 300 : 175) + P.up.magnet * 65;
     for (const f of this.foods) {
       const dx = P.x - f.x, dy = P.y - f.y;
       const d2 = dx * dx + dy * dy;
@@ -516,8 +528,12 @@ class Game {
         const dx = f.x - s.x, dy = f.y - s.y;
         if (dx * dx + dy * dy < pr * pr) {
           this.foods.splice(i, 1);
-          s.grow(f.value);
-          s.score += f.score;
+          const growth = (s.isPlayer && this.adventure && this.adventure.has('lucky') ? 2 : 1) *
+            (s.isPlayer && this.challenge && this.challenge.id === 'sprout' ? 1.5 : 1);
+          const score = (s.isPlayer && this.adventure && this.adventure.has('prism') ? 2 : 1) *
+            (s.isPlayer && this.challenge && this.challenge.id === 'rainbow' ? 2 : 1);
+          s.grow(f.value * growth);
+          s.score += f.score * score;
           if (s.isPlayer) {
             Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
             if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
@@ -537,8 +553,18 @@ class Game {
         const a = this.snakes[i], b = this.snakes[j];
         if (!a.alive || !b.alive || a.spawnGuard > 0 || b.spawnGuard > 0) continue;
         if (Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius) {
-          this._kill(a, b, 'head-on');
-          if (b.alive) this._kill(b, a, 'head-on');
+          const player = a.isPlayer ? a : b.isPlayer ? b : null;
+          const rival = player === a ? b : a;
+          if (player && this.adventure && this.adventure.has('ghost')) continue;
+          if (player && this.adventure && this.adventure.has('giant')) {
+            this.adventure.shove(rival);
+            continue;
+          }
+          // Resolve the player's protection first: a shield is defensive,
+          // not a way to ram and eliminate an opponent for free.
+          const first = player || a, second = first === a ? b : a;
+          const killed = this._kill(first, second, 'head-on');
+          if (killed && second.alive) this._kill(second, first, 'head-on');
         }
       }
     }
@@ -548,14 +574,20 @@ class Game {
       if (!h.alive || h.spawnGuard > 0) continue;
       for (const body of this.snakes) {
         if (body === h || !body.alive) continue;
+        if (this.adventure && ((h.isPlayer && this.adventure.has('ghost')) ||
+            (body.isPlayer && (body.spawnGuard > 0 || this.adventure.has('ghost') || this.adventure.has('evolution'))))) continue;
         for (let j = 5; j < body.trail.length; j += 3) {
           const p = body.trail[j];
           if (Math.hypot(h.x - p.x, h.y - p.y) < h.radius + body.radius * 0.72) {
-            this._kill(h, body, 'body');
+            if (this.adventure && this.adventure.has('giant') && (h.isPlayer || body.isPlayer)) {
+              this.adventure.shove(h.isPlayer ? body : h);
+              // Brief separation prevents repeated impacts on the same body.
+              if (h.isPlayer) h.spawnGuard = Math.max(h.spawnGuard, 0.6);
+            } else this._kill(h, body, 'body');
             break;
           }
         }
-        if (!h.alive) break;
+        if (!h.alive || h.spawnGuard > 0) break;
       }
     }
 
@@ -570,8 +602,11 @@ class Game {
     // Boss interactions
     const B = this.boss;
     if (B && B.alive && P.alive) {
-      // Boss head crashes into the player's body -> boss takes damage
-      for (let j = 7; j < P.trail.length; j += 3) {
+      // Ghost and golden protection are defensive, not an offensive KO.
+      const canDamageBoss = P.spawnGuard <= 0 &&
+        (!this.adventure || (!this.adventure.has('ghost') && !this.adventure.has('evolution')));
+      // Boss head crashes into the player's body -> boss takes damage.
+      for (let j = 7; canDamageBoss && j < P.trail.length; j += 3) {
         const p = P.trail[j];
         if (Math.hypot(B.x - p.x, B.y - p.y) < B.radius + P.radius * 0.6) {
           if (B.takeHit()) {
@@ -588,22 +623,12 @@ class Game {
           break;
         }
       }
-      // Boss body hits the player's head -> player dies (shield can absorb)
-      if (P.alive && P.spawnGuard <= 0) {
+      // Boss body hits the player's head; shields can absorb the collision.
+      if (B.alive && P.alive && P.spawnGuard <= 0 && !(this.adventure && this.adventure.has('ghost'))) {
         for (let j = 3; j < B.trail.length; j += 4) {
           const p = B.trail[j];
           if (Math.hypot(P.x - p.x, P.y - p.y) < P.radius + B.radius * 0.8) {
-            if (P.up.shield > 0) {
-              P.up.shield--;
-              P.spawnGuard = 1.0;
-              if (window.AudioSys) AudioSys.hurt();
-              if (this.hooks.toast) this.hooks.toast('Shield absorbed a hit!');
-              Effects.ring(P.x, P.y, '#7df0ff', 44);
-              Effects.text(P.x, P.y - 26, 'SHIELD!', '#7df0ff', 15);
-              Effects.haptic([20, 30, 20]);
-            } else {
-              this._kill(P, null, 'boss');
-            }
+            this._kill(P, null, 'boss');
             break;
           }
         }
@@ -612,7 +637,8 @@ class Game {
   }
 
   _kill(victim, killer, reason = 'unknown') {
-    if (!victim.alive) return;
+    if (!victim.alive) return false;
+    if (victim.isPlayer && this.adventure && this.adventure.blockCollision(reason)) return false;
     // This is the live arena placement at the instant of elimination.
     const ranked = victim.isPlayer ? this.snakes.filter((s) => s.alive)
       .sort((a, b) => b.score - a.score || b.lengthSegs - a.lengthSegs) : null;
@@ -644,6 +670,7 @@ class Game {
       killer.score += GameConfig.economy.killScore;
       killer.kills++;
       if (killer.isPlayer) {
+        this.rivalKills++;
         if (window.AudioSys) AudioSys.kill();
         if (window.Quests) Quests.event('ko', 1);
         this._koStreak = this.elapsed - this._lastKoAt <= 6 ? this._koStreak + 1 : 1;
@@ -665,8 +692,8 @@ class Game {
       // Enter slow-motion death cam; the end screen shows when it finishes
       this._deathSummary = Object.assign(this._summary(), { reason, region: this.region.id, placement, population });
       this._dying = 0.85;
-      return;
     }
+    return true;
   }
 
   _finalizeDeath() {
@@ -711,6 +738,7 @@ class Game {
     if (this.hooks.toast) this.hooks.toast(`BOSS defeated!  +${CFG.scoreReward}`);
     if (window.AudioSys) AudioSys.victory();
     if (window.Analytics) Analytics.bossKill(this._summary());
+    if (window.Quests) Quests.event('bossDefeat', 1);
     // Bonus evolution on boss kill
     this.pause();
     if (this.hooks.showUpgrade) this.hooks.showUpgrade(true);
@@ -720,12 +748,18 @@ class Game {
     return {
       score: Math.floor(this.player.score),
       kills: this.player.kills,
+      rivalKills: this.rivalKills,
       time: Math.floor(this.elapsed),
       length: Math.floor(this.player.lengthSegs),
       peakLength: Math.floor(Math.max(this.player.peakLength || 0, this.player.lengthSegs)),
       evolutions: this.evolutions,
       bossKills: this.bossKills,
       bossScore: this.bossScore,
+      lootCoins: this.adventure ? this.adventure.coins : 0,
+      bonusXp: this.adventure ? this.adventure.bonusXp : 0,
+      itemsCollected: this.adventure ? this.adventure.itemsCollected : 0,
+      itemsUsed: this.adventure ? this.adventure.itemsUsed : 0,
+      challenge: this.challenge ? { id: this.challenge.id, date: this.challenge.date } : null,
       mode: 'solo',
     };
   }
@@ -760,6 +794,52 @@ class Game {
     this._vigGrad = vig;
   }
 
+  /* Small, deterministic motifs enrich each world without obscuring pickups. */
+  _drawFloorDetails(ctx) {
+    const step = 200, size = this.world.size;
+    const theme = Math.max(0, REGIONS.findIndex((region) => region.id === this.region.id));
+    const minX = Math.max(0, Math.floor((this.cam.x - this._viewHalf.w) / step));
+    const maxX = Math.min(Math.ceil(size / step), Math.ceil((this.cam.x + this._viewHalf.w) / step));
+    const minY = Math.max(0, Math.floor((this.cam.y - this._viewHalf.h) / step));
+    const maxY = Math.min(Math.ceil(size / step), Math.ceil((this.cam.y + this._viewHalf.h) / step));
+    ctx.save();
+    ctx.globalAlpha = 0.52;
+    for (let ix = minX; ix <= maxX; ix++) for (let iy = minY; iy <= maxY; iy++) {
+      const hash = (Math.imul(ix + 31, 73856093) ^ Math.imul(iy + 47, 19349663) ^ Math.imul(theme + 1, 83492791)) >>> 0;
+      if (hash % 5 === 0) continue;
+      const x = ix * step + 25 + hash % 145;
+      const y = iy * step + 25 + (hash >>> 8) % 145;
+      if (x >= size || y >= size) continue;
+      ctx.save(); ctx.translate(x, y); ctx.rotate((hash % 8) * Math.PI / 4);
+      if (theme === 0 || theme === 3) {
+        // Meadow daisies and woodland clovers.
+        ctx.fillStyle = theme === 0 ? '#fffdf0' : '#87bd8b';
+        for (const [dx, dy] of [[0, -6], [6, 0], [0, 6], [-6, 0]]) {
+          ctx.beginPath(); ctx.ellipse(dx, dy, 4.5, 6, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = theme === 0 ? '#f7c868' : '#dff3b5';
+        ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+      } else if (theme === 1) {
+        // Candy-colored confetti sprinkles.
+        ctx.lineWidth = 5; ctx.lineCap = 'round';
+        for (const [dx, dy, color] of [[-7, -5, '#f299a9'], [7, 3, '#94cdd8'], [-4, 9, '#fff5bc']]) {
+          ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(dx - 4, dy); ctx.lineTo(dx + 4, dy); ctx.stroke();
+        }
+      } else if (theme === 2) {
+        // Shell-shaped arcs in the sand.
+        ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 3;
+        for (let r = 4; r <= 12; r += 4) { ctx.beginPath(); ctx.arc(0, 3, r, Math.PI, 0); ctx.stroke(); }
+      } else {
+        // Soft clouds and tiny sunlit stars.
+        ctx.fillStyle = '#fffdf7';
+        ctx.beginPath(); ctx.arc(-7, 3, 6, 0, Math.PI * 2); ctx.arc(1, 0, 9, 0, Math.PI * 2);
+        ctx.arc(10, 3, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   _draw() {
     const ctx = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
@@ -780,11 +860,15 @@ class Game {
       h: h / scale * 0.62 + 140,
     };
 
-    // Hex arena floor
-    if (this.hexPattern) {
+    // One illustrated floor covers the whole world: no repeating hard seams.
+    const floor = Sprites.img(this.region.floor);
+    if (floor) ctx.drawImage(floor, 0, 0, this.world.size, this.world.size);
+    else if (this.hexPattern) {
       ctx.fillStyle = this.hexPattern;
       ctx.fillRect(0, 0, this.world.size, this.world.size);
     }
+    this._drawFloorDetails(ctx);
+    if (this.adventure) this.adventure.drawFloor(ctx);
 
     // Arena border
     ctx.strokeStyle = this.region.vignette;
@@ -805,6 +889,9 @@ class Game {
       const size = f.r * glowMul * pulse;
       ctx.drawImage(g.canvas, f.x - size, f.y - size, size * 2, size * 2);
     }
+
+    // Pickups and projectiles sit above the floor but below the snakes.
+    if (this.adventure) this.adventure.drawItems(ctx, this.elapsed);
 
     // Boss
     if (this.boss && this.boss.alive) this._drawBoss(ctx);
@@ -882,9 +969,12 @@ class Game {
 
     ctx.save();
     if (s.spawnGuard > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(performance.now() / 90);
+    const powers = s.isPlayer ? this.adventure : null;
+    if (powers && powers.has('ghost')) ctx.globalAlpha *= 0.48;
 
-    // Soft glow halo along the body (brighter while boosting)
-    const hue = (Sprites.skinDefs.find((d) => d.id === skin) || {}).hue || s.color;
+    // Soft glow halo along the body (brighter while boosting or evolved).
+    const hue = powers && powers.has('evolution') ? '#ffd74e' :
+      (Sprites.skinDefs.find((d) => d.id === skin) || {}).hue || s.color;
     if (!this.lowQuality) {
       ctx.save();
       ctx.lineCap = 'round';
@@ -921,19 +1011,29 @@ class Game {
       ctx.restore();
     }
 
-    // Short speed streaks make boost visible without altering collision geometry.
-    if (s.boostSmooth > 0.1) {
+    if (powers && powers.has('evolution')) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.strokeStyle = '#ffd85b99'; ctx.lineWidth = s.radius * 1.8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke(); ctx.restore();
+    }
+
+    // Short speed streaks make boost and wind boots visible.
+    if (s.boostSmooth > 0.1 || (powers && powers.has('boots'))) {
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
-      ctx.globalAlpha = Math.min(0.8, s.boostSmooth * 0.7);
+      const streak = Math.max(s.boostSmooth || 0, powers && powers.has('boots') ? 0.6 : 0);
+      ctx.globalAlpha = Math.min(0.8, streak * 0.7);
       ctx.strokeStyle = hue;
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       for (const y of [-1.5, -0.9, 0.9, 1.5]) {
         ctx.beginPath();
         ctx.moveTo(-s.radius * 1.7, y * s.radius);
-        ctx.lineTo(-s.radius * (3.2 + s.boostSmooth), y * s.radius);
+        ctx.lineTo(-s.radius * (3.2 + streak), y * s.radius);
         ctx.stroke();
       }
       ctx.restore();
@@ -954,11 +1054,44 @@ class Game {
     }
     ctx.restore();
 
-    // Shield ring
-    if (s.up.shield > 0) {
+    // Distinct silhouettes and colors make active powers readable in motion.
+    if (powers && powers.has('fire')) {
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+      ctx.fillStyle = '#ff8055cc'; ctx.beginPath();
+      ctx.moveTo(s.radius * 1.1, -s.radius * 0.9);
+      ctx.quadraticCurveTo(s.radius * 3, 0, s.radius * 1.1, s.radius * 0.9);
+      ctx.quadraticCurveTo(s.radius * 1.6, 0, s.radius * 1.1, -s.radius * 0.9);
+      ctx.fill(); ctx.restore();
+    }
+    if (powers && powers.has('wings')) {
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+      ctx.fillStyle = '#fff9e4ee'; ctx.strokeStyle = '#a9d9df'; ctx.lineWidth = 2;
+      for (const sign of [-1, 1]) {
+        ctx.beginPath(); ctx.ellipse(-s.radius * 0.2, sign * s.radius * 1.75,
+          s.radius * 1.1, s.radius * 0.55, sign * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (s.freezeTime > 0 || (powers && powers.has('ice'))) {
+      ctx.save(); ctx.strokeStyle = '#d5fbffdd'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.radius * 1.7, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    if (powers && (powers.has('lucky') || powers.has('magnet'))) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      ctx.strokeStyle = powers.has('lucky') ? '#ffe979cc' : '#ff9fb4bb';
+      ctx.lineWidth = 3; ctx.setLineDash([5, 8]);
+      ctx.lineDashOffset = -this.elapsed * 12;
+      ctx.beginPath(); ctx.arc(0, 0, s.radius * 2.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    if (s.growthPulse > 0) {
+      ctx.save(); ctx.globalAlpha = s.growthPulse; ctx.strokeStyle = '#fff8b9'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.radius * (2.3 + (0.7 - s.growthPulse)), 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    // Shield and star protection are visualized as a protective bubble.
+    if (s.up.shield > 0 || (powers && (powers.has('shield') || powers.has('evolution')))) {
       ctx.save();
       ctx.translate(s.x, s.y);
-      ctx.strokeStyle = '#7df0ffcc';
+      ctx.strokeStyle = powers && powers.has('evolution') ? '#ffe37ddd' : '#7df0ffcc';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.arc(0, 0, s.radius * 2.4, 0, Math.PI * 2);

@@ -8,7 +8,7 @@
   // Preload sprites, then wire up the UI
   Sprites.load().then(() => {
     UI.init(game, onlineGame);
-    console.log('SNAKE: Evolution Zone ready.');
+    console.log('SNAKE: Evolution Adventure ready.');
   });
 
   // Preload music tracks in the background

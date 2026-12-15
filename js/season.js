@@ -35,10 +35,11 @@ window.LocalSeason = {
     return { state, period, blocked: false, changed };
   },
 
-  addXp(save, score, now = Date.now()) {
+  addXp(save, score, now = Date.now(), bonusXp = 0) {
     const status = this.sync(save, now);
     if (status.blocked) return { gain: 0, blocked: true };
-    const gain = 10 + Math.floor(Math.max(0, Number.isFinite(score) ? score : 0) / 25);
+    const bonus = Number.isFinite(bonusXp) ? Math.max(0, Math.floor(bonusXp)) : 0;
+    const gain = 10 + Math.floor(Math.max(0, Number.isFinite(score) ? score : 0) / 25) + bonus;
     status.state.xp += gain;
     return { gain, blocked: false };
   },

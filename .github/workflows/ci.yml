@@ -19,11 +19,11 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in js/*.js server/*.js smoke-test.js steering-test.js upgrade-test.js; do
+          for f in js/*.js server/*.js smoke-test.js steering-test.js upgrade-test.js adventure-test.js v2-test.js cute-ui-test.js storybook-menus-test.js; do
             node --check "$f"
           done
 
-      - name: Verify no CJK characters in project text
+      - name: Verify English project text (except localized design catalog)
         run: python3 tools/check_english.py
 
       - name: Start game server

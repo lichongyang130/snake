@@ -1,8 +1,9 @@
-# Commercial Roadmap — SNAKE: Evolution Zone
+# Commercial Roadmap — SNAKE: Evolution Adventure
 
-Current state: polished single-player browser prototype (Snake.io-style core,
-gene evolution, boss battles, 5 arenas, 10 skins, local save, synthesized audio).
-This document lists everything required to reach a commercial release, grouped
+Current state: browser prototype with solo adventure items, AI rivals, gene
+evolution, boss battles, five worlds, ten skins, local progress and a separate
+classic authoritative multiplayer prototype. This document lists everything
+required to reach a commercial release, grouped
 by workstream, with a note on what can be built in this repo vs. what requires
 external accounts, credentials or services.
 
@@ -29,8 +30,22 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   score counter, floating score popups (KO / boss / shield), staggered
   entrance animations for menus & grids, confetti celebration on arena
   unlock, one-key quick restart (Enter / R / Space) from the end screen.
+- [x] Storybook visual pass for the interactive home, match HUD, pause and
+  results on desktop and touch layouts. The home follows the approved
+  illustration, with working navigation and a separate equipped-skin preview;
+  the large mascot is decorative, not the equipped game skin. Its blinking and
+  breathing, swaying flowers and butterfly respect reduced motion and the
+  performance setting, and pause when the home page or tab is inactive.
+- [x] Storybook pass for world selection, skins and supplies, missions,
+  settings, profile, item guide, local pass and private-room invitations.
+  Selection and rewards use real local data; world illustrations are decorative.
+- [BUILDABLE-HERE] Continue polish for remaining game dialogs and validate
+  layouts, performance and accessibility on physical devices.
+- [x] Solo adventure foundation: 20 usable items including two rare
+  transformations, contested slow-zone treasure, two skill slots and
+  device-local starter supplies. Daily challenge rules are solo-only.
 - [BUILDABLE-HERE] Content depth: more bosses with unique skills/phases, arena
-  modifiers (hazards, moving walls), rare/legendary skins with effects
+  modifiers (moving walls), rare/legendary skins with effects and playtest tuning
 - [x] Data-driven balance config (`js/config.js`): all economy / gameplay
   numbers centralized and ready for remote config injection. Ongoing tuning
   needs playtest data.
@@ -56,11 +71,18 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 3. Live Ops & Retention
 
-- [x] Local progression: 3 daily missions, a seven-day repeating check-in,
-  six achievements and the most recent 20 runs. These use device-local data
-  and UTC dates; old saves are migrated without inventing past run details.
+- [x] V2 local foundation: three daily missions, three weekly challenges, a
+  seven-claim check-in cycle that survives missed days, and one deterministic
+  solo challenge per UTC date. Local player XP unlocks cosmetic titles; item,
+  boss and skin collection data provide a basis for future progression. Old
+  saves and current-day legacy missions are migrated without inventing history.
+  Claim flags and coins are committed together locally; these are prototypes,
+  not trusted rewards or shared rankings.
 - [x] Local practice pass: a 28-day UTC cycle with five coin tiers and a
   weekend solo bonus. It uses the device clock and is not a live service.
+- [BUILDABLE-HERE] Authenticated, server-validated rewards and claim ledger
+  with durable transactions, anti-replay and cross-device reconciliation.
+  Do not promote local challenge or mission rewards to trusted online rewards.
 - [BUILDABLE-HERE] Trusted, server-operated season pass (free + premium track)
 - [BUILDABLE-HERE] Server-scheduled events: limited-time modes and reward windows
 - [BUILDABLE-HERE] Remote config: game parameters tunable without app update
@@ -70,6 +92,8 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 4. Online Multiplayer (the "io" core)
 
+- [BUILDABLE-HERE] Port adventure pickups, hazards, genes and bosses to the
+  authoritative server and protocol before presenting them as online features.
 - [x] Authoritative game server prototype (`server/`): 30 Hz Node.js
   simulation (movement/eating/collisions/bots), Socket.IO transport with
   long-polling fallback, single-room lifecycle, bot fill
@@ -100,10 +124,14 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 6. Analytics & Backend Ops
 
+- [EXTERNAL] Consent-aware production analytics and cohort identity: establish
+  baselines for D1/D7/D30, runs per player, mission completion, item use, boss
+  participation and returning-player rate; then run controlled experiments.
 - [EXTERNAL] Analytics SDK (Firebase / Adjust / AppsFlyer): funnels,
   D1/D7/D30 retention, ARPDAU, LTV, cohort dashboards
-- [x] Event taxonomy & instrumentation (`js/analytics.js`): session funnel
-  events buffered locally with a pluggable adapter for Firebase/Adjust.
+- [x] Event taxonomy & instrumentation (`js/analytics.js`): session funnel,
+  item, mission, challenge and boss events buffered locally with a pluggable
+  adapter. The buffer is debug data, not real retention or live metrics.
 - [EXTERNAL] Crash reporting & monitoring (Sentry / Crashlytics), alerting
 - [BUILDABLE-HERE] Admin dashboard: player lookup, ban tools, mail/gifts,
   feature flags, A/B test assignment
@@ -145,7 +173,22 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ---
 
-## Suggested phasing
+## Snake 2.0 feature rollout
+
+1. **V2 foundation (local prototype)**: 20 items, daily shared-by-date solo
+   rules, check-in, daily/weekly goals, player XP and collection data. Trusted
+   cross-device rewards still require the backend work above.
+2. **Growth and exploration**: deepen snake/item/boss collections and
+   proficiency, add meaningful cosmetic or gameplay unlocks, then expand
+   world stages and boss encounters while preserving old progress.
+3. **Competition and social**: authenticated accounts, validated match and
+   reward ledger, weekly leagues and appropriate safety tools. Keep paid
+   cosmetics and future companions from creating competitive advantages.
+4. **Events and personalization**: server-scheduled events, measured retention
+   experiments and cosmetic personalization after the baseline is reliable.
+   Pets, home systems and complex social features remain later-stage work.
+
+## Suggested commercial phasing
 
 1. **Soft-launch single player** — items in sections 1, 7, 8 (policies +
    store compliance) + basic analytics (6). Ship, measure retention.

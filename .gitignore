@@ -4,6 +4,7 @@ google_drive/
 
 # Dev tooling
 node_modules/
+.cache/
 __pycache__/
 *.py[cod]
 
