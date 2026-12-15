@@ -1,0 +1,12 @@
+# Downloaded source materials (large, from Google Drive)
+_backup/
+google_drive/
+
+# Dev tooling
+node_modules/
+.cache/
+__pycache__/
+*.py[cod]
+
+# Test artifacts
+test-*.png

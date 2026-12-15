@@ -1,0 +1,27 @@
+{
+  "name": "snake",
+  "version": "3.1.0",
+  "description": "A bright snake adventure with collectible abilities, gene evolution, boss battles and five worlds; includes a classic multiplayer prototype.",
+  "main": "smoke-test.js",
+  "scripts": {
+    "test": "node smoke-test.js && node steering-test.js && node upgrade-test.js && node adventure-test.js && node v2-test.js && node cute-ui-test.js && node storybook-menus-test.js",
+    "serve": "node server/index.js",
+    "music": "python3 tools/make_music.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lichongyang130/snake.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/lichongyang130/snake/issues"
+  },
+  "homepage": "https://github.com/lichongyang130/snake#readme",
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "playwright": "^1.66.0",
+    "socket.io": "^4.8.4"
+  }
+}
