@@ -1,6 +1,7 @@
 /* ============ UI: pages / shop / modals / save data ============ */
 
 const SAVE_KEY = 'snake-evo-save-v1';
+const STEER_DIRECTIONS = { up: -Math.PI / 2, left: Math.PI, right: 0, down: Math.PI / 2 };
 
 const UPGRADE_POOL = [
   { id: 'speed',      icon: 'icon-speed',      name: 'Speed Gene',
@@ -159,6 +160,24 @@ const UI = {
     boost.addEventListener('pointercancel', boostOff);
     boost.addEventListener('pointerleave', boostOff);
 
+    // On-screen arrows also provide an explicit mouse/touch fallback in a
+    // preview iframe where keyboard focus may belong to the parent page.
+    const pad = $('#steerPad');
+    this._steerButtons = Array.from(pad.querySelectorAll('[data-steer]'));
+    const steerWithPad = (e) => {
+      const button = e.target.closest('[data-steer]');
+      const game = this._activeGame();
+      if (!button || !pad.contains(button) || !game || !game.running || game.paused) return;
+      e.preventDefault();
+      const origin = e.pointerType && e.pointerType !== 'touch' ? { x: e.clientX, y: e.clientY } : null;
+      game.setDirection(STEER_DIRECTIONS[button.dataset.steer], origin);
+      game.focusInput();
+    };
+    pad.addEventListener('pointerdown', steerWithPad);
+    pad.addEventListener('click', (e) => {
+      if (e.detail === 0) steerWithPad(e); // keyboard or assistive technology
+    });
+
     // Settings
     $('#soundToggle').addEventListener('click', () => {
       AudioSys.init();
@@ -256,8 +275,8 @@ const UI = {
     if (!game || !game.running || game.paused) return;
     game.pause();
     $('#pauseMessage').textContent = game.online
-      ? 'The online match continues while this menu is open.'
-      : 'Take a break. Resume anytime.';
+      ? 'The online match continues while this menu is open. Click RESUME to regain control.'
+      : 'Click RESUME, then use the arrow keys, WASD, mouse, or on-screen arrows.';
     openModal('modalPause');
   },
 
@@ -351,6 +370,22 @@ const UI = {
     $('#hudScore').textContent = Math.floor(this._shownScore);
     $('#hudLength').textContent = Math.floor(g.player.lengthSegs);
     $('#hudKills').textContent = g.player.kills;
+
+    const mode = g.steerMode;
+    const status = mode === 'keys' ? 'Keyboard' : mode === 'pad' ? 'Screen arrows'
+      : mode === 'hold' ? 'Touch direction' : g._pointerActive
+        ? (g._lastPointerType === 'touch' ? 'Touch' : 'Mouse') : 'Ready';
+    const indicator = $('#steerStatus');
+    if (indicator.textContent !== status) indicator.textContent = status;
+    for (const button of this._steerButtons || []) {
+      const diff = g.player.targetAngle - STEER_DIRECTIONS[button.dataset.steer];
+      const selected = (mode === 'keys' || mode === 'pad') &&
+        Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) <= Math.PI / 4 + 0.001;
+      if (button.classList.contains('is-selected') !== selected) {
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      }
+    }
 
     const B = g.boss;
     if (B && B.alive) {

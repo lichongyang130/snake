@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>SNAKE: Evolution Zone — Snake.io Style Arena</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=steering-3">
 </head>
 <body>
 <div id="app" class="app">
@@ -80,7 +80,9 @@
 
   <!-- ========== GAME ========== -->
   <section id="page-game" class="page">
-    <canvas id="canvas"></canvas>
+    <canvas id="canvas" tabindex="0" aria-label="Game area. Use arrow keys or WASD to steer.">
+      Your browser does not support the game canvas.
+    </canvas>
     <div class="hud">
       <div class="center-score" id="hudScore">0</div>
       <div class="hudtop">
@@ -95,9 +97,16 @@
         <div class="boss-msg" id="bossMessage">Shadow Serpent</div>
         <div class="boss-bar"><div class="boss-hp" id="bossHp"></div></div>
       </div>
+      <div class="steer-pad" id="steerPad" role="group" aria-label="On-screen steering controls">
+        <button type="button" class="steer-up" data-steer="up" aria-label="Steer up" aria-pressed="false">&#9650;</button>
+        <button type="button" class="steer-left" data-steer="left" aria-label="Steer left" aria-pressed="false">&#9664;</button>
+        <button type="button" class="steer-right" data-steer="right" aria-label="Steer right" aria-pressed="false">&#9654;</button>
+        <button type="button" class="steer-down" data-steer="down" aria-label="Steer down" aria-pressed="false">&#9660;</button>
+      </div>
       <div class="control-hint">
-        <span class="fine-hint">Move mouse or use arrow keys / WASD</span>
-        <span class="touch-hint">Touch and drag to steer</span>
+        <span class="fine-hint">Arrow keys / WASD or mouse</span>
+        <span class="touch-hint">Drag or tap arrows to steer</span>
+        <span id="steerStatus" class="control-status" role="status">Ready</span>
       </div>
       <div class="game-actions">
         <button class="btn round boost" id="btnBoost">&#9889;</button>
@@ -154,7 +163,7 @@
     <div class="dialog">
       <h2>ROOKIE GUIDE</h2>
       <p>
-        <b>STEER</b> &mdash; move the mouse, drag on the screen, or use arrow keys / WASD<br>
+        <b>STEER</b> &mdash; use arrow keys / WASD, move the mouse, or click the on-screen arrows<br>
         <b>BOOST</b> &mdash; hold <b>Space</b> or the bolt button (burns length)<br>
         <b>GROW</b> &mdash; eat orbs; crash into rivals' bodies to KO them<br>
         <b>EVOLVE</b> &mdash; high score triggers <b>Gene Evolution</b>; even higher summons the <b>BOSS</b><br>
@@ -175,11 +184,11 @@
 <script src="js/effects.js"></script>
 <script src="js/analytics.js"></script>
 <script src="js/entities.js"></script>
-<script src="js/game.js"></script>
-<script src="js/online-game.js"></script>
+<script src="js/game.js?v=steering-3"></script>
+<script src="js/online-game.js?v=steering-3"></script>
 <script src="js/net.js"></script>
 <script src="js/quests.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/ui.js?v=steering-3"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

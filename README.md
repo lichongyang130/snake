@@ -87,19 +87,22 @@ npm test             # smoke and steering tests against localhost:8000
 ```
 
 CI (`.github/workflows/ci.yml`) runs syntax checks, an English-only text scan,
-and the browser tests on every push. Commercial-readiness items
-are tracked in `ROADMAP.md`.
+and the browser tests on every push. The online steering test starts a separate
+server with extended spawn protection to avoid random bot collisions.
+Commercial-readiness items are tracked in `ROADMAP.md`.
 
 ## Controls
 
-| Action | Input                                                        |
-|--------|--------------------------------------------------------------|
-| Steer  | Move the mouse, drag on the screen, or use arrow keys / WASD |
-| Boost  | Space (hold) or bottom-right bolt                            |
+| Action | Input                                                       |
+|--------|-------------------------------------------------------------|
+| Steer  | Arrow keys / WASD, mouse, touch, or on-screen arrow buttons |
+| Boost  | Space (hold) or bottom-right bolt                           |
 | Pause  | `Esc` or top-left button                                    |
 
-Arrow keys and WASD point in the matching screen direction and can be
-combined for diagonals. Releasing the keys keeps that heading until another
-key is pressed or the mouse moves. On touch screens, drag in the desired
-direction; lifting your finger keeps the last heading. Online matches continue
-on the server while the pause menu is open.
+Click inside the game if an embedded preview has keyboard focus elsewhere.
+Arrow keys and WASD point in the matching screen direction and can be combined
+for diagonals. Held keys take priority over mouse movement; after release, move
+the mouse deliberately to switch back. The arrow buttons provide a clickable
+alternative and the control indicator shows the active input. On touch screens,
+drag in the desired direction; lifting your finger keeps the last heading.
+Online matches continue on the server while the pause menu is open.

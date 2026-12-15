@@ -64,6 +64,7 @@ class OnlineGame extends Game {
     };
 
     this._beginLoop();
+    this.focusInput();
 
     const welcome = await NetClient.connect({ name, skin: skinId });
     if (this.hooks.toast) this.hooks.toast('Online: connected - good luck!');
@@ -103,8 +104,7 @@ class OnlineGame extends Game {
           const p = this.player;
           const heldTarget = p.targetAngle;
           p.x = me.x; p.y = me.y; p.angle = me.a;
-          p.targetAngle = this.steerMode === 'keys' || this.steerMode === 'hold'
-            ? heldTarget : me.a;
+          p.targetAngle = ['keys', 'hold', 'pad'].includes(this.steerMode) ? heldTarget : me.a;
           p.lengthSegs = me.len; p.score = me.score; p.kills = me.kills;
           p.trail = [];
           this.cam.x = me.x; this.cam.y = me.y;

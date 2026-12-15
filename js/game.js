@@ -1,5 +1,6 @@
 /* ============ Game core: world / collisions / rendering ============ */
 
+const POINTER_TAKEOVER_PX = 24;
 const REGIONS = [
   { id: 'meadow',     name: 'Starlit Meadow', desc: 'Fresh, bright starter grounds',
     unlockAt: 0,    bossAt: 1400, thumb: 'assets/bg/aqua-arena.jpg',
@@ -37,9 +38,11 @@ class Game {
     // Performance watchdog state
     this.lowQuality = false;
     this.forceLow = false;
-    this.steerMode = 'mouse';     // 'mouse' | 'keys' | 'hold'
+    this.steerMode = 'mouse';     // 'mouse' | 'keys' | 'pad' | 'hold'
     this._pointerActive = false;
     this._pointerClient = null;
+    this._mouseClient = null;
+    this._mouseTakeoverOrigin = null;
     this._steerTouchId = null;
     this._lastPointerType = null;
     this._fpsAcc = 0;
@@ -108,6 +111,7 @@ class Game {
       Math.min(GameConfig.camera.viewMaxExtra, this.player.lengthSegs * GameConfig.camera.viewPerSeg);
 
     this._beginLoop();
+    this.focusInput();
     if (window.AudioSys) AudioSys.init();
   }
 
@@ -157,6 +161,19 @@ class Game {
     if (!this.running) return;
     this.paused = false;
     this.last = performance.now();
+    this.focusInput();
+  }
+
+  focusInput() {
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  setDirection(angle, pointer) {
+    if (!this.running || this.paused || !this.player || !this.player.alive || !Number.isFinite(angle)) return;
+    this.player.targetAngle = angle;
+    this.steerMode = 'pad';
+    this._pointerActive = false;
+    this._mouseTakeoverOrigin = pointer || (this._mouseClient && { ...this._mouseClient });
   }
 
   setBoost(on) {
@@ -172,8 +189,26 @@ class Game {
     this.steerMode = 'mouse';
     this._pointerActive = false;
     this._pointerClient = null;
+    this._mouseTakeoverOrigin = null;
     this._steerTouchId = null;
     this._lastPointerType = null;
+  }
+
+  _steeringKeysHeld() {
+    return ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd']
+      .some((key) => this.keys[key]);
+  }
+
+  _steeringKey(e) {
+    const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(key)) {
+      return key;
+    }
+    // An active input method may report "Process" instead of the character.
+    return {
+      ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ArrowUp: 'arrowup', ArrowDown: 'arrowdown',
+      KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd',
+    }[e.code] || '';
   }
 
   _setPointer(clientX, clientY) {
@@ -191,11 +226,32 @@ class Game {
     // Track pointer aiming outside the canvas too, but never treat UI buttons
     // as steering input. A separate steering finger can coexist with BOOST.
     const trackPointer = (e) => {
+      const mouse = e.pointerType !== 'touch';
+      if (mouse) this._mouseClient = { x: e.clientX, y: e.clientY };
       if (!this.running || this.paused || !this.player || !this.player.alive) return;
-      if (e.target && e.target.closest && e.target.closest('button')) return;
-      if (e.type === 'pointermove' && e.pointerType !== 'touch' &&
+
+      // Keyboard steering takes priority while a direction is held. Even a
+      // one-pixel trackpad movement must not take control away from the key.
+      if (mouse && this.steerMode === 'keys' && this._steeringKeysHeld()) {
+        this._mouseTakeoverOrigin = { x: e.clientX, y: e.clientY };
+        if (e.type === 'pointerdown' && e.target === c) this.focusInput();
+        return;
+      }
+      if (e.target && e.target.closest && e.target.closest('button, #steerPad')) return;
+      if (mouse && e.type === 'pointermove' && (this.steerMode === 'keys' || this.steerMode === 'pad')) {
+        if (!this._mouseTakeoverOrigin) {
+          this._mouseTakeoverOrigin = { x: e.clientX, y: e.clientY };
+          return;
+        }
+        // After releasing a key, only a deliberate mouse move takes over.
+        const dx = e.clientX - this._mouseTakeoverOrigin.x;
+        const dy = e.clientY - this._mouseTakeoverOrigin.y;
+        if (Math.hypot(dx, dy) < POINTER_TAKEOVER_PX) return;
+      }
+      if (e.type === 'pointermove' && mouse && this.steerMode === 'mouse' &&
           this._lastPointerType === e.pointerType && this._pointerClient &&
           e.clientX === this._pointerClient.x && e.clientY === this._pointerClient.y) return;
+      if (e.type === 'pointerdown' && e.target === c) this.focusInput();
       if (e.pointerType === 'touch') {
         if (e.type === 'pointerdown') {
           if (this._steerTouchId !== null) return;
@@ -210,6 +266,7 @@ class Game {
       if (!this._setPointer(e.clientX, e.clientY)) return;
       this._pointerActive = true;
       this._lastPointerType = e.pointerType;
+      this._mouseTakeoverOrigin = null;
       this.steerMode = 'mouse';
       // Also handle taps and quick input that can occur between two frames.
       this._steerPlayer();
@@ -230,23 +287,26 @@ class Game {
       if (!this.running || this.paused || !this.player || !this.player.alive) return;
       const target = e.target;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-      const key = e.key.toLowerCase();
-      if (e.code === 'Space') {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = this._steeringKey(e);
+      if (e.code === 'Space' && (!target || target.tagName !== 'BUTTON')) {
         e.preventDefault();
         this.setBoost(true);
       }
-      if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(key)) {
+      if (key) {
         e.preventDefault();
-        // Repeated keydown events must not steal control from a moved mouse.
-        if (!this.keys[key]) this.steerMode = 'keys';
+        if (!this.keys[key]) {
+          this.steerMode = 'keys';
+          this._mouseTakeoverOrigin = this._mouseClient && { ...this._mouseClient };
+        }
         this.keys[key] = true;
         if (this.steerMode === 'keys') this._steerPlayer();
       }
     });
     window.addEventListener('keyup', (e) => {
-      const key = e.key.toLowerCase();
+      const key = this._steeringKey(e);
       if (e.code === 'Space') this.setBoost(false);
-      this.keys[key] = false;
+      if (key) this.keys[key] = false;
     });
     window.addEventListener('resize', () => this._resize());
     const loseFocus = () => {
@@ -267,16 +327,15 @@ class Game {
 
     // ---- Keyboard mode: ABSOLUTE directions (classic snake feel) ----
     // Up points the snake north, Left west, etc.; combos give diagonals.
-    // Releasing every key holds the current heading. Only an actual pointer
-    // move hands control back to mouse steering - a parked cursor must
-    // never steal the aim again.
+    // Releasing every key holds the heading. The mouse can take over after a
+    // deliberate move, but never while a direction key is still held.
     if (this.steerMode === 'keys') {
       const ax = (k['arrowright'] || k['d'] ? 1 : 0) - (k['arrowleft'] || k['a'] ? 1 : 0);
       const ay = (k['arrowdown'] || k['s'] ? 1 : 0) - (k['arrowup'] || k['w'] ? 1 : 0);
       if (ax || ay) p.targetAngle = Math.atan2(ay, ax);
       return;
     }
-    if (this.steerMode === 'hold') return;
+    if (this.steerMode === 'hold' || this.steerMode === 'pad') return;
 
     // ---- Mouse / touch mode: slither-style directional aim ----
     // The aim is the pointer direction from the snake's true screen

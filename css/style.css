@@ -171,6 +171,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 /* ---------- In-game HUD ---------- */
 #page-game { background: #86cfd8; }
 #canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#canvas:focus-visible { outline: 3px solid #ffdd55; outline-offset: -3px; }
 .hud { position: absolute; inset: 0; pointer-events: none; }
 .hud button { pointer-events: auto; }
 .center-score {
@@ -218,6 +219,27 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   transition: width .25s ease;
 }
 
+.steer-pad {
+  position: absolute;
+  left: calc(3% + env(safe-area-inset-left, 0px));
+  bottom: calc(5% + 40px + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template: repeat(3, clamp(30px, 3.8vw, 46px)) /
+    repeat(3, clamp(30px, 3.8vw, 46px));
+  gap: 3px; pointer-events: auto; touch-action: none;
+}
+.steer-pad button {
+  padding: 0; border: 1px solid #69d2ff; border-radius: 9px;
+  background: #032b57d9; color: #fff; font-size: clamp(14px, 1.8vw, 22px);
+  box-shadow: inset 0 1px #ffffff55, 0 2px 5px #00133377;
+  touch-action: none;
+}
+.steer-pad button:hover, .steer-pad button:focus-visible { background: #0064ad; }
+.steer-pad button.is-selected { background: #ffd234; border-color: #fff4a1; color: #142340; }
+.steer-up { grid-area: 1 / 2; }
+.steer-left { grid-area: 2 / 1; }
+.steer-right { grid-area: 2 / 3; }
+.steer-down { grid-area: 3 / 2; }
+
 .control-hint {
   position: absolute;
   left: calc(3% + env(safe-area-inset-left, 0px));
@@ -227,6 +249,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
   font-size: clamp(10px, 1.1vw, 15px); font-weight: 700;
   color: #e7f7ff; text-shadow: 0 1px 3px #000;
 }
+.control-status { display: block; color: #ffdf72; }
 .touch-hint { display: none; }
 @media (pointer: coarse) {
   .fine-hint { display: none; }

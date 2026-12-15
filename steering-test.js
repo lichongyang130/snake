@@ -2,13 +2,15 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const net = require('node:net');
 const { chromium } = require('playwright-core');
 const chromiumPkg = require('@sparticuz/chromium').default;
 
 const angleError = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-async function openGame(page, mode, touch = false) {
-  await page.goto('http://localhost:8000/', { waitUntil: 'networkidle' });
+async function openGame(page, mode, touch = false, url = 'http://localhost:8000/') {
+  await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
   if (mode === 'solo') {
     // Keep the local movement checks independent of random AI collisions.
@@ -108,21 +110,45 @@ async function testDesktop(browser) {
     await page.keyboard.up('Shift');
     state = await soloState(page);
     assert(angleError(state.target, -Math.PI / 2) < 0.05, 'shifted WASD should still steer');
-
-    // A real mouse move takes over, and an OS key repeat must not take it back.
-    await resetSoloPose(page);
-    await page.keyboard.down('ArrowUp');
-    await page.mouse.move(box.x + box.width * 0.18, box.y + box.height * 0.5);
-    await page.keyboard.down('ArrowUp');
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', code: 'KeyD' }));
+    });
     state = await soloState(page);
-    assert.equal(state.mode, 'mouse', 'key repeat should not cancel mouse steering');
+    assert(angleError(state.target, 0) < 0.05, 'physical WASD code should work with an active input method');
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Process', code: 'KeyD' }));
+    });
+    assert(await page.evaluate(() => !window.__game.keys.d), 'input-method keyup should clear the key');
+
+    // Reproduce the reported bug: even a one-pixel trackpad move used to
+    // steal control while a direction key was physically held.
+    await resetSoloPose(page);
+    const mouseX = Math.round(box.x + box.width * 0.18);
+    const mouseY = Math.round(box.y + box.height * 0.5);
+    await page.keyboard.down('ArrowUp');
+    await page.mouse.move(mouseX, mouseY);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.keyboard.down('ArrowUp'); // operating-system key repeat
+    state = await soloState(page);
+    assert.equal(state.mode, 'keys', 'a held arrow key must beat mouse movement, clicks and key repeat');
+    assert(angleError(state.target, -Math.PI / 2) < 0.05, 'held key must keep steering north');
     await page.keyboard.up('ArrowUp');
+    await page.mouse.move(mouseX + 1, mouseY);
+    assert.equal((await soloState(page)).mode, 'keys', 'one-pixel jitter must not take over');
+    await page.mouse.move(mouseX + 20, mouseY);
+    assert.equal((await soloState(page)).mode, 'keys', 'small trackpad drift must not take over');
+    await page.mouse.move(mouseX - 35, mouseY);
+    assert.equal((await soloState(page)).mode, 'mouse', 'deliberate mouse movement should take over');
     await page.waitForFunction(() => Math.cos(window.__game.player.angle) < -0.95, null, { timeout: 5000 });
     const mouseBefore = await soloState(page);
     await page.waitForTimeout(450);
     state = await soloState(page);
     assert(state.x < mouseBefore.x - 15, 'mouse movement should steer the actual snake left');
     assert(Math.cos(state.target) < -0.8, 'mouse aim should remain to the left');
+    await page.keyboard.press('ArrowUp');
+    await page.mouse.click(mouseX - 35, mouseY);
+    assert.equal((await soloState(page)).mode, 'mouse', 'a deliberate canvas click should take over immediately');
 
     // Resizing must reproject the actual cursor, not replace it with a default.
     await page.setViewportSize({ width: 1200, height: 760 });
@@ -153,7 +179,95 @@ async function testDesktop(browser) {
     state = await soloState(page);
     assert(angleError(state.target, 0) < 0.05, 'keyboard should work after resume');
     assert.deepEqual(errors, [], 'desktop should not report JavaScript errors');
-    console.log('Desktop: real four-direction movement, diagonals, WASD, mouse, resize and focus passed');
+    console.log('Desktop: four-direction movement, input-method keys, mouse jitter and focus passed');
+  } finally {
+    await context.close();
+  }
+}
+
+async function testEmbeddedPreview(browser) {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  try {
+    // An about:blank parent and a 127.0.0.1 iframe are cross-origin, like the
+    // live preview. The iframe is both smaller than the window and scaled.
+    await page.setContent(`
+      <button id="outside">Outside preview</button>
+      <iframe id="preview" src="http://127.0.0.1:8000/"
+        style="width:550px;height:400px;transform:scale(.85);transform-origin:top left"></iframe>
+    `);
+    const preview = page.frameLocator('#preview');
+    await preview.locator('#btnStart').waitFor();
+    const frame = page.frames().find((f) => f.url().startsWith('http://127.0.0.1:8000/'));
+    assert(frame, 'preview iframe should load');
+    await frame.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+    await frame.evaluate(() => { GameConfig.bots.count = 0; GameConfig.world.foodCount = 0; });
+    await preview.locator('#btnStart').click();
+    if (await preview.locator('#modalTutorial').isVisible()) await preview.locator('#btnTutorialOk').click();
+    await frame.waitForFunction(() => window.__game.running && window.__game.player.alive);
+    assert(await frame.evaluate(() => document.hasFocus() && document.activeElement.id === 'canvas'),
+      'starting in an iframe should focus the game canvas');
+
+    await page.keyboard.press('ArrowUp');
+    await frame.waitForFunction(() => Math.abs(window.__game.player.angle + Math.PI / 2) < 0.15,
+      null, { timeout: 5000 });
+    const northStart = await frame.evaluate(() => window.__game.player.y);
+    await page.waitForTimeout(400);
+    const northEnd = await frame.evaluate(() => window.__game.player.y);
+    assert(northEnd < northStart - 12, 'keyboard should move the real snake up in the iframe');
+    await frame.waitForFunction(() => document.querySelector('#steerStatus').textContent === 'Keyboard');
+    assert.equal(await preview.locator('[data-steer="up"]').getAttribute('aria-pressed'), 'true');
+
+    // Real mouse clicks on the visible fallback controls must steer in every
+    // direction and show which input the game accepted.
+    for (const [direction, angle] of [
+      ['left', Math.PI], ['up', -Math.PI / 2], ['right', 0], ['down', Math.PI / 2],
+    ]) {
+      const button = preview.locator(`[data-steer="${direction}"]`);
+      await button.click();
+      await frame.waitForFunction((expected) => {
+        const g = window.__game;
+        const delta = g.player.targetAngle - expected;
+        return g.steerMode === 'pad' && Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < 0.01;
+      }, angle);
+      await frame.waitForFunction((dir) => document.querySelector(`[data-steer="${dir}"]`)
+        .getAttribute('aria-pressed') === 'true', direction);
+      assert.equal(await preview.locator('#steerStatus').textContent(), 'Screen arrows');
+    }
+    await preview.locator('[data-steer="left"]').click();
+    await frame.waitForFunction(() => Math.cos(window.__game.player.angle) < -0.98, null, { timeout: 5000 });
+    const westStart = await frame.evaluate(() => window.__game.player.x);
+    await page.waitForTimeout(400);
+    const westEnd = await frame.evaluate(() => window.__game.player.x);
+    assert(westEnd < westStart - 12, 'on-screen left arrow should move the actual snake left');
+    assert(await frame.evaluate(() => document.activeElement.id === 'canvas'),
+      'clicking a direction button should return keyboard focus to the game');
+
+    // Native keyboard activation must also operate the visible arrow buttons.
+    await preview.locator('[data-steer="right"]').focus();
+    await page.keyboard.press('Enter');
+    assert(await frame.evaluate(() => window.__game.steerMode === 'pad' && window.__game.player.targetAngle === 0),
+      'Enter should activate a focused on-screen arrow');
+    await preview.locator('[data-steer="up"]').focus();
+    await page.keyboard.press('Space');
+    assert(await frame.evaluate(() => window.__game.steerMode === 'pad' &&
+      Math.abs(window.__game.player.targetAngle + Math.PI / 2) < 0.01),
+    'Space should activate a focused on-screen arrow rather than boost');
+
+    await page.click('#outside');
+    await preview.locator('#modalPause').waitFor({ state: 'visible' });
+    await preview.locator('#btnResume').click();
+    assert(await frame.evaluate(() => document.hasFocus() && document.activeElement.id === 'canvas'),
+      'resuming after preview focus loss should restore game focus');
+    await page.keyboard.press('ArrowDown');
+    await frame.waitForFunction(() => {
+      const diff = window.__game.player.angle - Math.PI / 2;
+      return Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff))) < 0.15;
+    }, null, { timeout: 5000 });
+    assert.deepEqual(errors, [], 'embedded preview should not report JavaScript errors');
+    console.log('Embedded preview: focus, real keyboard movement, clickable arrows and resume passed');
   } finally {
     await context.close();
   }
@@ -173,10 +287,10 @@ async function testTouch(browser) {
     const box = await page.locator('#canvas').boundingBox();
     const boost = await page.locator('#btnBoost').boundingBox();
     assert(box && boost, 'touch controls must be visible');
-    await page.touchscreen.tap(box.x + box.width * 0.15, box.y + box.height * 0.5);
+    await page.touchscreen.tap(box.x + box.width * 0.08, box.y + box.height * 0.23);
     const tapped = await soloState(page);
     assert(tapped.mode === 'hold' && Math.cos(tapped.target) < -0.9,
-      'a quick touch should set and retain the requested direction');
+      `a quick touch should set and retain the requested direction: ${JSON.stringify({ box, tapped })}`);
     await resetSoloPose(page);
     const cdp = await context.newCDPSession(page);
     const finger = { x: box.x + box.width * 0.5, y: box.y + box.height * 0.2, id: 11 };
@@ -218,6 +332,15 @@ async function testTouch(browser) {
     await page.waitForTimeout(400);
     state = await soloState(page);
     assert(angleError(state.target, released.target) < 0.01, 'released touch must not pull the snake back');
+
+    for (const [direction, angle] of [
+      ['up', -Math.PI / 2], ['left', Math.PI], ['down', Math.PI / 2], ['right', 0],
+    ]) {
+      await page.tap(`[data-steer="${direction}"]`);
+      const tappedArrow = await soloState(page);
+      assert(tappedArrow.mode === 'pad' && angleError(tappedArrow.target, angle) < 0.01,
+        `touching the ${direction} arrow should steer in that direction`);
+    }
 
     // Deadzone is measured in CSS pixels, including on high-DPI phones.
     const deadzone = await page.evaluate(() => {
@@ -299,13 +422,67 @@ async function waitForOnlineMotion(page, before, axis, sign) {
   }
 }
 
-async function testOnline(browser) {
+async function startOnlineFixture() {
+  // Use an isolated instance of the real server. Longer spawn protection
+  // prevents random bot collisions from interrupting the steering assertions;
+  // movement, networking and wall rules remain unchanged.
+  const reservation = net.createServer();
+  await new Promise((resolve, reject) => {
+    reservation.once('error', reject);
+    reservation.listen(0, '127.0.0.1', resolve);
+  });
+  const port = reservation.address().port;
+  await new Promise((resolve) => reservation.close(resolve));
+  const setup = `
+    global.window = global;
+    require('./js/config.js');
+    global.GameConfig.snake.spawnGuard = 120;
+    require('./server/index.js');
+  `;
+  const child = spawn(process.execPath, ['-e', setup], {
+    cwd: __dirname, env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let logs = '';
+  await new Promise((resolve, reject) => {
+    let done = false;
+    const timeout = setTimeout(() => fail(new Error('online fixture startup timed out')), 10000);
+    const fail = (error) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timeout);
+      child.kill();
+      reject(new Error(`${error.message}\n${logs}`));
+    };
+    child.once('error', fail);
+    child.once('exit', (code) => fail(new Error(`online fixture exited (${code})`)));
+    child.stderr.on('data', (chunk) => { logs += chunk.toString(); });
+    child.stdout.on('data', (chunk) => {
+      logs += chunk.toString();
+      if (!done && logs.includes('server listening')) {
+        done = true;
+        clearTimeout(timeout);
+        resolve();
+      }
+    });
+  });
+  return { child, url: `http://127.0.0.1:${port}/` };
+}
+
+async function stopOnlineFixture(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  child.kill();
+  await exited;
+}
+
+async function testOnline(browser, url) {
   const context = await browser.newContext({ viewport: { width: 1024, height: 576 } });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   try {
-    await openGame(page, 'online');
+    await openGame(page, 'online', false, url);
     // Reconnect while the newly spawned snake is still protected and heading
     // toward the middle of the arena, away from random wall and bot deaths.
     const oldId = await page.evaluate(() => NetClient.playerId);
@@ -340,6 +517,16 @@ async function testOnline(browser) {
     await waitForServerHeading(page, horizontalAngle);
     before = await onlinePositions(page);
     await waitForOnlineMotion(page, before, 'x', horizontalSign);
+
+    const padDirection = verticalSign < 0 ? 'up' : 'down';
+    await page.locator(`[data-steer="${padDirection}"]`).click();
+    await waitForServerHeading(page, verticalAngle);
+    assert(await page.evaluate(() => window.__online.steerMode === 'pad'),
+      'on-screen arrows should control the online game');
+    before = await onlinePositions(page);
+    await waitForOnlineMotion(page, before, 'y', verticalSign);
+    await page.keyboard.press(horizontalKey);
+    await waitForServerHeading(page, horizontalAngle);
 
     const boost = await page.locator('#btnBoost').boundingBox();
     await page.mouse.move(boost.x + boost.width / 2, boost.y + boost.height / 2);
@@ -395,8 +582,14 @@ async function testOnline(browser) {
   const browser = await chromium.launch({ executablePath: await chromiumPkg.executablePath(), args, headless: true });
   try {
     await testDesktop(browser);
+    await testEmbeddedPreview(browser);
     await testTouch(browser);
-    await testOnline(browser);
+    const fixture = await startOnlineFixture();
+    try {
+      await testOnline(browser, fixture.url);
+    } finally {
+      await stopOnlineFixture(fixture.child);
+    }
   } finally {
     await browser.close();
   }
