@@ -2,193 +2,162 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>SNAKE: Evolution Zone — Snake.io Style Arena</title>
-<link rel="stylesheet" href="css/style.css?v=steering-3">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06152e">
+<title>SNAKE: Evolution Zone</title>
+<link rel="stylesheet" href="css/style.css?v=2.0">
 </head>
 <body>
 <div id="app" class="app">
 
   <!-- ========== HOME ========== -->
   <section id="page-home" class="page active">
-    <div class="logo">SNAKE:<em>EVOLUTION ZONE</em></div>
-    <div class="snake-art">
-      <img id="heroSnake" src="assets/skins/blue-snake-head.png" alt="snake">
-      <div class="art-glow"></div>
-    </div>
-    <div class="top-icons">
-      <button class="btn round" data-page="stats" title="Leaderboard">&#9733;</button>
-      <button class="btn round" data-page="settings" title="Settings">&#9881;</button>
+    <header class="home-header">
+      <div class="brand"><span>SNAKE<span class="brand-accent">:</span></span><small>EVOLUTION ZONE</small></div>
+      <div class="home-header-actions">
+        <div class="home-wallet"><span class="coin-icon"></span> <span class="coins">0</span></div>
+        <button class="home-icon" data-page="stats" title="Local profile" aria-label="Local profile">&#9733;</button>
+        <button class="home-icon" data-page="settings" title="Settings" aria-label="Settings">&#9881;</button>
+      </div>
+    </header>
+    <div class="home-stage">
+      <div class="home-copy">
+        <div class="eyebrow"><span class="live-dot"></span> ENTER THE EVOLUTION ZONE</div>
+        <h1>GROW WILD.<br><span>EVOLVE FURTHER.</span></h1>
+        <p>Eat, evolve, and take on the Shadow Serpent.</p>
+      </div>
+      <div class="hero-art">
+        <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
+        <canvas id="heroCanvas" width="560" height="300" aria-label="Your selected snake skin"></canvas>
+        <span class="hero-spark spark-one"></span><span class="hero-spark spark-two"></span><span class="hero-spark spark-three"></span>
+      </div>
+      <div class="home-region"><span class="region-dot"></span><span>PLAYER <b id="homePlayer">Player</b></span><span class="region-divider"></span><span>ACTIVE ARENA <b id="homeRegion">Starlit Meadow</b></span><span class="region-divider"></span><span>BEST <b id="homeBest">0</b></span></div>
     </div>
     <div class="home-actions">
-      <button class="btn gold big" id="btnStart">PLAY &#9654;</button>
-      <button class="btn" id="btnOnline">PLAY ONLINE</button>
-      <button class="btn" id="btnQuests">MISSIONS</button>
-      <button class="btn" data-page="regions">ARENAS</button>
-      <button class="btn" data-page="shop">SHOP</button>
-      <button class="btn" data-page="stats">RANKS</button>
-      <button class="btn" data-page="settings">SETTINGS</button>
+      <div class="launch-heading"><div><span class="eyebrow">READY WHEN YOU ARE</span><h2>YOUR NEXT RUN</h2></div><span class="launch-mark">&#10022;</span></div>
+      <button class="btn gold big play-button" id="btnStart"><span>PLAY SOLO</span><span>&#9654;</span></button>
+      <button class="btn online-button" id="btnOnline"><span id="onlineLabel">PLAY ONLINE</span><small>PROTOTYPE</small></button>
+      <button class="private-button" id="btnPrivate"><span>CREATE PRIVATE ROOM</span><small>INVITE FRIENDS &rarr;</small></button>
+      <div class="home-nav">
+        <button class="home-nav-button" id="btnQuests"><span class="nav-symbol">&#10022;</span><span>MISSIONS<small>Daily rewards</small></span></button>
+        <button class="home-nav-button" data-page="regions"><span class="nav-symbol">&#9670;</span><span>ARENAS<small>Explore the zone</small></span></button>
+        <button class="home-nav-button" data-page="shop"><span class="nav-symbol">&#9673;</span><span>SKINS<small>Build your look</small></span></button>
+        <button class="home-nav-button" id="btnSeason"><span class="nav-symbol">&#10070;</span><span>PASS<small>Local practice</small></span></button>
+        <button class="home-nav-button" data-page="stats"><span class="nav-symbol">&#9733;</span><span>PROFILE<small>Local records</small></span></button>
+        <button class="home-nav-button" data-page="settings"><span class="nav-symbol">&#9881;</span><span>SETTINGS<small>Controls &amp; audio</small></span></button>
+      </div>
+      <div class="launch-foot"><span class="live-dot"></span> SOLO WITH AI <span>&bull;</span> NO ACCOUNT NEEDED</div>
     </div>
-    <div class="note">Eat orbs &middot; Cut off rivals &middot; Beat the BOSS &middot; Evolve your genes</div>
   </section>
 
   <!-- ========== ARENAS ========== -->
   <section id="page-regions" class="page">
-    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>ARENA SELECT</div>
+    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>ARENA SELECT<small>FIVE WORLDS. ONE SHADOW SERPENT.</small></span></div>
     <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
     <div class="grid" id="regionGrid"></div>
   </section>
 
   <!-- ========== SHOP ========== -->
   <section id="page-shop" class="page">
-    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>SHOP &middot; SKINS</div>
+    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>SKIN COLLECTION<small>YOUR LOOK. YOUR LEGEND.</small></span></div>
     <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
-    <div class="grid" id="skinGrid"></div>
+    <div class="shop-layout">
+      <div class="skin-showcase">
+        <div class="showcase-top"><span class="eyebrow">SKIN SPOTLIGHT</span><span id="skinRarity" class="rarity">COMMON</span></div>
+        <canvas id="skinPreview" width="560" height="300" aria-label="Selected skin preview"></canvas>
+        <div class="showcase-details"><h2 id="skinName">Blue Snake</h2><p id="skinDescription"></p><span id="skinEffect" class="effect-label"></span></div>
+        <div class="skin-actions"><button class="btn gold" id="skinAction">IN USE</button><button class="btn secondary" id="skinTry">TRY IN SOLO</button></div>
+        <p class="skin-trial-note">Trial runs use this skin temporarily. Cosmetics do not change stats.</p>
+      </div>
+      <div class="collection-panel"><div class="collection-heading"><div><span class="eyebrow">THE COLLECTION</span><h2>CHOOSE YOUR LOOK</h2></div><span id="skinCount">1 / 10 OWNED</span></div><div class="grid" id="skinGrid"></div></div>
+    </div>
   </section>
 
   <!-- ========== STATS ========== -->
   <section id="page-stats" class="page">
-    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>PLAYER PROFILE</div>
-    <div class="panel">
+    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>PLAYER PROFILE<small>STORED ON THIS DEVICE</small></span></div>
+    <div class="panel profile-panel">
       <h2>&#9733; <span id="statName">Snake Player</span></h2>
       <div class="setting-row">High Score <b id="statBest">0</b></div>
-      <div class="setting-row">Total Coins <b class="coins">0</b></div>
+      <div class="setting-row">Available Coins <b class="coins">0</b></div>
       <div class="setting-row">Total KOs <b id="statKills">0</b></div>
       <div class="setting-row">Games Played <b id="statGames">0</b></div>
       <div class="setting-row">Arenas Unlocked <b id="statRegions">1 / 5</b></div>
       <div class="setting-row">Current Skin <b id="statSkin">Blue Snake</b></div>
-      <button class="btn bottom-button" data-page="home">BACK TO HOME</button>
+      <h3 class="profile-section-title">LOCAL ACHIEVEMENTS</h3>
+      <div id="achievementList" class="achievement-list"></div>
+      <h3 class="profile-section-title">RECENT RUNS <small>Recorded from this update onward</small></h3>
+      <div id="historyList" class="history-list"></div>
+      <button class="btn profile-back" data-page="home">BACK TO HOME</button>
     </div>
   </section>
 
   <!-- ========== SETTINGS ========== -->
   <section id="page-settings" class="page">
-    <div class="heading"><button class="btn round" data-page="home">&#8249;</button>SETTINGS</div>
-    <div class="panel">
+    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>SETTINGS<small>MAKE THE ZONE YOURS</small></span></div>
+    <div class="panel settings-panel">
       <h2>GAME SETTINGS</h2>
+      <div class="setting-row">Player Name <input class="name-input" id="nameInput" type="text" maxlength="14" autocomplete="nickname" aria-label="Player name"></div>
+      <div class="setting-row">On-screen Steering <button class="toggle" id="controlToggle">ARROWS</button></div>
+      <div class="setting-row">Steering Side <button class="toggle" id="handToggle">LEFT</button></div>
       <div class="setting-row">Music <button class="toggle" id="musicToggle">OFF</button></div>
-      <div class="setting-row">Music Volume <input type="range" id="musicVol" min="0" max="100" value="55"></div>
+      <div class="setting-row">Music Volume <input type="range" id="musicVol" min="0" max="100" value="55" aria-label="Music volume"></div>
       <div class="setting-row">Sound FX <button class="toggle" id="soundToggle">ON</button></div>
-      <div class="setting-row">SFX Volume <input type="range" id="sfxVol" min="0" max="100" value="80"></div>
+      <div class="setting-row">SFX Volume <input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"></div>
       <div class="setting-row">Performance Mode <button class="toggle" id="perfToggle">OFF</button></div>
       <div class="setting-row">Steering <span>Mouse / Touch / Arrow keys / WASD</span></div>
-      <div class="setting-row">Boost <span>Space / Bottom-right button</span></div>
-      <button class="btn bottom-button" id="btnResetSave">RESET LOCAL SAVE</button>
-      <button class="btn bottom-button" data-page="home" style="right:3%;left:auto;transform:none">BACK TO HOME</button>
+      <div class="setting-row">Boost <span>Space / Bolt button</span></div>
+      <div class="settings-actions"><button class="btn" id="btnResetSave">RESET LOCAL SAVE</button><button class="btn" data-page="home">BACK TO HOME</button></div>
     </div>
   </section>
 
   <!-- ========== GAME ========== -->
   <section id="page-game" class="page">
-    <canvas id="canvas" tabindex="0" aria-label="Game area. Use arrow keys or WASD to steer.">
-      Your browser does not support the game canvas.
-    </canvas>
-    <div class="hud">
-      <div class="center-score" id="hudScore">0</div>
-      <div class="hudtop">
-        <button class="btn round" id="btnPause">II</button>
-        <span>Length <b id="hudLength">0</b><br>KOs <b id="hudKills">0</b></span>
-      </div>
-      <div class="rank">
-        <strong>&#9733; LEADERBOARD</strong>
-        <div id="rankList"></div>
-      </div>
-      <div class="boss-hud" id="bossHud">
-        <div class="boss-msg" id="bossMessage">Shadow Serpent</div>
-        <div class="boss-bar"><div class="boss-hp" id="bossHp"></div></div>
-      </div>
+    <canvas id="canvas" tabindex="0" aria-label="Game area. Use arrow keys or WASD to steer.">Your browser does not support the game canvas.</canvas>
+    <div class="hud" id="gameHud">
+      <div class="center-score"><small>SCORE</small><span id="hudScore">0</span></div>
+      <div class="hudtop"><button class="btn round" id="btnPause" aria-label="Pause game">II</button><span>Length <b id="hudLength">0</b><br>KOs <b id="hudKills">0</b></span></div>
+      <div class="rank"><strong id="rankTitle">&#9733; ARENA RANKING</strong><div id="rankList"></div><button id="btnInvite" class="invite-button" hidden>INVITE FRIEND</button></div>
+      <div class="boss-hud" id="bossHud"><div class="boss-msg" id="bossMessage">Shadow Serpent</div><div class="boss-bar"><div class="boss-hp" id="bossHp"></div></div></div>
       <div class="steer-pad" id="steerPad" role="group" aria-label="On-screen steering controls">
         <button type="button" class="steer-up" data-steer="up" aria-label="Steer up" aria-pressed="false">&#9650;</button>
         <button type="button" class="steer-left" data-steer="left" aria-label="Steer left" aria-pressed="false">&#9664;</button>
         <button type="button" class="steer-right" data-steer="right" aria-label="Steer right" aria-pressed="false">&#9654;</button>
         <button type="button" class="steer-down" data-steer="down" aria-label="Steer down" aria-pressed="false">&#9660;</button>
       </div>
-      <div class="control-hint">
-        <span class="fine-hint">Arrow keys / WASD or mouse</span>
-        <span class="touch-hint">Drag or tap arrows to steer</span>
-        <span id="steerStatus" class="control-status" role="status">Ready</span>
-      </div>
-      <div class="game-actions">
-        <button class="btn round boost" id="btnBoost">&#9889;</button>
-      </div>
-      <div class="toast" id="toast"></div>
+      <div class="joystick" id="joystick" role="application" aria-label="Virtual joystick. Drag to steer."><div class="joystick-ring"></div><div class="joystick-knob" id="joystickKnob"></div></div>
+      <div class="control-hint"><span class="fine-hint">Arrow keys / WASD or mouse</span><span class="touch-hint">Drag, use arrows, or enable joystick in settings</span><span id="steerStatus" class="control-status" role="status">Ready</span></div>
+      <div class="game-actions"><div class="boost-control"><button class="btn round boost" id="btnBoost" aria-label="Hold to boost">&#9889;</button><span id="boostHint">HOLD TO BOOST</span></div></div>
     </div>
   </section>
 
+  <div class="toast" id="toast" role="status"></div>
+
   <!-- ========== MODALS ========== -->
-  <div class="modal" id="modalPause">
-    <div class="dialog">
-      <h2>GAME PAUSED</h2>
-      <p id="pauseMessage">Take a break. Resume anytime.</p>
-      <div class="choices">
-        <button class="btn" id="btnResume">RESUME</button>
-        <button class="btn" id="btnQuit">QUIT MATCH</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal" id="modalUpgrade">
-    <div class="dialog wide">
-      <h2>GENE EVOLUTION</h2>
-      <p>Pick one upgrade to empower your snake</p>
-      <div class="upgrade-cards" id="upgradeCards"></div>
-    </div>
-  </div>
-
+  <div class="modal" id="modalInvite"><div class="dialog invite-dialog"><h2>INVITE A FRIEND</h2><p>Anyone with this link can join this private prototype room. The match continues while this is open.</p><input id="inviteUrl" readonly aria-label="Private room invite link"><p id="inviteStatus" class="share-result"></p><div class="choices"><button class="btn gold" id="btnCopyInvite">COPY LINK</button><button class="btn" id="btnInviteClose">CLOSE</button></div></div></div>
+  <div class="modal" id="modalPause"><div class="dialog"><h2>GAME PAUSED</h2><p id="pauseMessage">Take a break. Resume anytime.</p><div class="choices"><button class="btn" id="btnResume">RESUME</button><button class="btn" id="btnQuit">QUIT MATCH</button></div></div></div>
+  <div class="modal" id="modalUpgrade"><div class="dialog wide"><h2>GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div>
   <div class="modal" id="modalEnd">
-    <div class="dialog">
-      <h2 id="endTitle">GAME OVER</h2>
-      <div class="result-score" id="endScore">0</div>
-      <p id="endStats"></p>
-      <p class="unlock-note" id="endUnlock"></p>
-      <div class="choices">
-        <button class="btn gold" id="btnRestart">PLAY AGAIN</button>
-        <button class="btn" id="btnHome">BACK TO HOME</button>
-      </div>
-    </div>
+    <div class="dialog result-dialog"><div class="result-kicker">RUN COMPLETE <span id="endMode">SOLO ARENA</span></div><h2 id="endTitle">GAME OVER</h2><div class="result-score" id="endScore">0</div><div class="result-score-label">TOTAL SCORE</div><div id="endStats" class="result-stats"></div><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult"></p><div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnHome">HOME</button></div></div>
   </div>
-
-  <div class="modal" id="modalQuests">
-    <div class="dialog wide">
-      <h2>DAILY MISSIONS</h2>
-      <p>Complete missions to earn bonus coins &mdash; new set every day</p>
-      <div id="questList"></div>
-      <div class="choices">
-        <button class="btn gold" id="btnQuestsClose">CLOSE</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal" id="modalTutorial">
-    <div class="dialog">
-      <h2>ROOKIE GUIDE</h2>
-      <p>
-        <b>STEER</b> &mdash; use arrow keys / WASD, move the mouse, or click the on-screen arrows<br>
-        <b>BOOST</b> &mdash; hold <b>Space</b> or the bolt button (burns length)<br>
-        <b>GROW</b> &mdash; eat orbs; crash into rivals' bodies to KO them<br>
-        <b>EVOLVE</b> &mdash; high score triggers <b>Gene Evolution</b>; even higher summons the <b>BOSS</b><br>
-        <b>BOSS</b> &mdash; make it crash into your body to damage it!
-      </p>
-      <div class="choices">
-        <button class="btn gold" id="btnTutorialOk">GOT IT — LET'S GO!</button>
-      </div>
-    </div>
-  </div>
-
+  <div class="modal" id="modalSeason"><div class="dialog wide season-dialog"><h2>LOCAL PRACTICE PASS</h2><p>Earn XP from finished runs. Device-local, not a live service; unclaimed rewards expire each cycle.</p><div class="season-summary"><div><span class="eyebrow">28-DAY UTC CYCLE</span><strong id="seasonDates"></strong></div><div class="season-xp"><span>YOUR XP</span><b id="seasonXp">0</b></div></div><div class="season-event" id="seasonEvent"></div><div id="seasonList"></div><div class="choices"><button class="btn" id="btnSeasonClose">CLOSE</button></div></div></div>
+  <div class="modal" id="modalQuests"><div class="dialog wide quest-dialog"><h2>DAILY MISSIONS</h2><p>Local rewards &mdash; resets at 00:00 UTC</p><div class="checkin-card"><div><span class="eyebrow">DAILY CHECK-IN</span><strong id="checkinStreak">Day 1 reward</strong><small id="checkinNote">Claim once per day on this device.</small></div><button class="btn gold" id="btnCheckin">CLAIM</button></div><div id="questList"></div><div class="choices"><button class="btn" id="btnQuestsClose">CLOSE</button></div></div></div>
+  <div class="modal" id="modalTutorial"><div class="dialog"><h2>ROOKIE GUIDE</h2><p><b>STEER</b> &mdash; use arrow keys / WASD, mouse, touch, or on-screen controls<br><b>BOOST</b> &mdash; hold <b>Space</b> or the bolt button (burns length)<br><b>GROW</b> &mdash; eat orbs, avoid rival bodies, and cut rivals off<br><b>EVOLVE</b> &mdash; high score triggers <b>Gene Evolution</b>; even higher summons the <b>BOSS</b><br><b>BOSS</b> &mdash; make it crash into your body to damage it!</p><div class="choices"><button class="btn gold" id="btnTutorialOk">GOT IT &mdash; LET'S GO!</button></div></div></div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="js/config.js"></script>
+<script src="js/config.js?v=2.0"></script>
 <script src="js/audio.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/effects.js"></script>
+<script src="js/sprites.js?v=2.0"></script>
+<script src="js/effects.js?v=2.0"></script>
 <script src="js/analytics.js"></script>
-<script src="js/entities.js"></script>
-<script src="js/game.js?v=steering-3"></script>
-<script src="js/online-game.js?v=steering-3"></script>
+<script src="js/entities.js?v=2.0"></script>
+<script src="js/game.js?v=2.0"></script>
+<script src="js/online-game.js?v=2.0"></script>
 <script src="js/net.js"></script>
 <script src="js/quests.js"></script>
-<script src="js/ui.js?v=steering-3"></script>
+<script src="js/season.js?v=2.0"></script>
+<script src="js/ui.js?v=2.0"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

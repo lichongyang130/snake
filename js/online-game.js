@@ -15,7 +15,7 @@ class OnlineGame extends Game {
     this.online = true;
   }
 
-  async startOnline(skinId, name = 'Player') {
+  async startOnline(skinId, name = 'Player', options = {}) {
     // Starting a new match must not reuse a socket already attached to the
     // previous match. Automatic reconnection is handled separately.
     if (NetClient.socket) NetClient.disconnect();
@@ -39,6 +39,8 @@ class OnlineGame extends Game {
     this._netId = null;
     this._waitingForSelf = true;
     this._inputAcc = 0;
+    this._koStreak = 0;
+    this._lastKoMs = -Infinity;
 
     this.player = new Snake(this.world.size / 2, this.world.size / 2, 0, {
       name: 'You', skin: skinId, isPlayer: true,
@@ -46,8 +48,7 @@ class OnlineGame extends Game {
     });
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
-    this.view = GameConfig.camera.baseView +
-      Math.min(GameConfig.camera.viewMaxExtra, this.player.lengthSegs * GameConfig.camera.viewPerSeg);
+    this.view = this._cameraView(this.player.lengthSegs);
     this.hexPattern = Sprites.buildHexPattern(this.ctx, this.region.base, this.region.line);
 
     // Network callbacks
@@ -56,6 +57,13 @@ class OnlineGame extends Game {
     NetClient.onFood = (d) => this._onFood(d);
     NetClient.onEvent = (ev) => this._onEvent(ev);
     NetClient.onDied = (ev) => this._onDied(ev);
+    NetClient.onJoinError = (data) => {
+      // Initial failures reject connect(); a later reconnect failure exits safely.
+      if (this._netId === null) return;
+      this.stop();
+      NetClient.disconnect();
+      if (this.hooks.onNetworkError) this.hooks.onNetworkError(data && data.message);
+    };
     NetClient.onDisconnect = () => {
       this._waitingForSelf = true;
       this._serverSelf = null;
@@ -66,7 +74,7 @@ class OnlineGame extends Game {
     this._beginLoop();
     this.focusInput();
 
-    const welcome = await NetClient.connect({ name, skin: skinId });
+    const welcome = await NetClient.connect({ name, skin: skinId, ...options });
     if (this.hooks.toast) this.hooks.toast('Online: connected - good luck!');
     if (window.AudioSys) AudioSys.init();
     return welcome;
@@ -82,11 +90,14 @@ class OnlineGame extends Game {
   _onWelcome(d) {
     const reconnecting = this._netId !== null;
     this._netId = d.id;
+    if (Number.isFinite(d.world) && d.world > 0) this.world.size = d.world;
     this._waitingForSelf = true;
     this._serverSelf = null;
     this._snaps = [];
+    if (this.hooks.onRoom) this.hooks.onRoom(d);
     if (reconnecting && this.hooks.toast) {
-      this.hooks.toast(d.resumed ? 'Reconnected - control restored' : 'Reconnected - new snake spawned');
+      this.hooks.toast(d.ended ? 'Reconnected - your run ended' :
+        d.resumed ? 'Reconnected - control restored' : 'Reconnected - new snake spawned');
     }
   }
 
@@ -104,7 +115,7 @@ class OnlineGame extends Game {
           const p = this.player;
           const heldTarget = p.targetAngle;
           p.x = me.x; p.y = me.y; p.angle = me.a;
-          p.targetAngle = ['keys', 'hold', 'pad'].includes(this.steerMode) ? heldTarget : me.a;
+          p.targetAngle = ['keys', 'hold', 'pad', 'joystick'].includes(this.steerMode) ? heldTarget : me.a;
           p.lengthSegs = me.len; p.score = me.score; p.kills = me.kills;
           p.trail = [];
           this.cam.x = me.x; this.cam.y = me.y;
@@ -134,16 +145,30 @@ class OnlineGame extends Game {
     if (ev.by === this._netId) {
       Effects.text(ev.x, ev.y - 22, `+${ev.score}`, '#ffe148', 16);
       if (window.AudioSys) AudioSys.kill();
-      if (this.hooks.toast) this.hooks.toast(`Knocked out ${ev.name}  +${ev.score}`);
+      const now = performance.now();
+      this._koStreak = now - this._lastKoMs <= 6000 ? this._koStreak + 1 : 1;
+      this._lastKoMs = now;
+      const streak = this._koStreak === 2 ? 'DOUBLE KO! ' : this._koStreak >= 3 ? `${this._koStreak}x KO STREAK! ` : '';
+      if (this.hooks.toast) this.hooks.toast(`${streak}${ev.name}  +${ev.score}`);
     }
   }
 
   _onDied(ev) {
+    // A death may arrive both from the live event queue and from reconnect
+    // recovery. Settle it once rather than restarting the death animation.
+    if (this._deathSummary) return;
     this._deathSummary = {
       score: ev.score,
       kills: ev.kills,
-      time: Math.floor(this.elapsed),
+      time: Number.isFinite(ev.time) ? ev.time : null,
       length: ev.length,
+      peakLength: Number.isFinite(ev.peakLength) ? ev.peakLength : null,
+      placement: Number.isFinite(ev.placement) ? ev.placement : null,
+      population: Number.isFinite(ev.population) ? ev.population : null,
+      evolutions: null,
+      bossKills: null,
+      bossScore: null,
+      mode: 'online',
       reason: ev.reason,
       region: this.region.id,
     };
@@ -158,6 +183,7 @@ class OnlineGame extends Game {
 
   /* ---------------- per-frame update (prediction + interpolation) ---- */
   _update(dt) {
+    Effects.update(dt);
     // Do not predict or send input against an unknown or stale server state.
     if (this.player.alive && !this._waitingForSelf && NetClient.joined) {
       this._steerPlayer(dt);
@@ -199,8 +225,7 @@ class OnlineGame extends Game {
 
     // Camera
     const CAM = GameConfig.camera;
-    const view = CAM.baseView +
-      Math.min(CAM.viewMaxExtra, this.player.lengthSegs * CAM.viewPerSeg);
+    const view = this._cameraView(this.player.lengthSegs);
     const lambda = Math.min(1, dt * CAM.followLambda);
     this.cam.x += (this.player.x - this.cam.x) * lambda;
     this.cam.y += (this.player.y - this.cam.y) * lambda;

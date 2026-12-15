@@ -2,21 +2,22 @@
  * Run:  node server/index.js   (default port 8000, or set PORT=…)
  *
  * Protocol (see server/PROTOCOL.md):
- *   client -> server : join {name, skin, resumeToken} | input {a, b, s}
- *   server -> client : welcome {id, world, tickMs, room, resumed} | snapshot | food | event | died
+ *   client -> server : join {name, skin, resumeToken, roomCode?, createPrivate?} | input {a, b, s}
+ *   server -> client : welcome | join_error | snapshot | food | event | died
  *
  * Rooms: players are matched into the fullest room that still fits (so people
  * meet each other), and a new room is opened when every room is full. Each
  * room runs its own authoritative 30 Hz simulation with bot fill.
  *
  * Resume: a disconnected player's snake keeps gliding for RESUME_MS. Rejoining
- * with the same resumeToken re-attaches to that snake if it is still alive.
+ * with the same resumeToken recovers either the snake or its death result.
  */
 'use strict';
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { GameSim, WORLD } = require('./game-sim');
 
@@ -47,25 +48,37 @@ const MIME = {
   '.md': 'text/plain; charset=utf-8',
 };
 
+function isPublicFile(filePath) {
+  const relative = path.relative(ROOT, filePath);
+  const parts = relative.split(path.sep);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || parts.some((part) => part.startsWith('.'))) return false;
+  return relative === 'index.html' || ['assets', 'css', 'js'].includes(parts[0]) && parts.length > 1;
+}
+
 const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-  let filePath = path.normalize(path.join(ROOT, urlPath === '/' ? 'index.html' : urlPath));
-  if (!filePath.startsWith(ROOT)) {
-    res.writeHead(403);
-    res.end('Forbidden');
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405);
+    res.end('Method not allowed');
     return;
   }
-  fs.stat(filePath, (err, stat) => {
-    if (err || !stat.isFile()) {
-      res.writeHead(404);
-      res.end('Not found');
-      return;
-    }
-    res.writeHead(200, {
-      'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
+  let urlPath;
+  try { urlPath = decodeURIComponent((req.url || '/').split('?')[0]); }
+  catch (error) { res.writeHead(400); res.end('Bad request'); return; }
+  if (urlPath.includes('\0')) { res.writeHead(400); res.end('Bad request'); return; }
+  const filePath = path.resolve(ROOT, '.' + (urlPath === '/' ? '/index.html' : urlPath));
+  // Never serve source backups, local saves, repository metadata or symlink escapes.
+  if (!isPublicFile(filePath)) { res.writeHead(404); res.end('Not found'); return; }
+  fs.realpath(filePath, (realError, realPath) => {
+    if (realError || !isPublicFile(realPath)) { res.writeHead(404); res.end('Not found'); return; }
+    fs.stat(realPath, (err, stat) => {
+      if (err || !stat.isFile()) { res.writeHead(404); res.end('Not found'); return; }
+      res.writeHead(200, {
+        'Content-Type': MIME[path.extname(realPath).toLowerCase()] || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+      });
+      if (req.method === 'HEAD') res.end();
+      else fs.createReadStream(realPath).pipe(res);
     });
-    fs.createReadStream(filePath).pipe(res);
   });
 });
 
@@ -77,8 +90,9 @@ const io = new Server(server, {
 
 /* ---------------- rooms ---------------- */
 class Room {
-  constructor(id) {
+  constructor(id, privateCode = null) {
     this.id = id;
+    this.privateCode = privateCode;
     this.sim = new GameSim();
     this.sockets = new Map();   // socket.id -> snake.id
     this.emptySince = Date.now();
@@ -91,17 +105,25 @@ let roomSeq = 1;
 const pendingResumes = new Map(); // resumeToken -> {roomId, snakeId, ts}
 const inputRate = new Map();      // socket.id -> {count, windowStart}
 
-function createRoom() {
-  const room = new Room('room-' + roomSeq++);
+function createRoom(isPrivate = false) {
+  // A private room link is a bearer capability, not an authenticated account.
+  const code = isPrivate ? crypto.randomBytes(16).toString('hex') : null;
+  const room = new Room('room-' + roomSeq++, code);
   rooms.set(room.id, room);
   return room;
+}
+
+/* Reserve the four bot slots the simulation always maintains. */
+function roomHasSpace(room) {
+  const humans = [...room.sim.snakes.values()].filter((snake) => !snake.isBot).length;
+  return humans < ROOM_CAP - 4;
 }
 
 /* Matchmaking: join the fullest room that still fits, so players meet */
 function findRoom() {
   let best = null;
   for (const room of rooms.values()) {
-    if (room.sim.snakes.size >= ROOM_CAP) continue;
+    if (room.privateCode || !roomHasSpace(room)) continue;
     if (!best || room.humans > best.humans) best = room;
   }
   return best || createRoom();
@@ -116,45 +138,77 @@ function attach(room, socket, snakeId, token) {
   room.emptySince = null;
 }
 
+function discardPending(token, pending) {
+  pendingResumes.delete(token);
+  const room = rooms.get(pending.roomId);
+  if (!room) return;
+  room.sim.leave(pending.snakeId);
+  if (room.humans === 0 && !room.emptySince) room.emptySince = Date.now();
+}
+
 /* ---------------- socket handlers ---------------- */
 io.on('connection', (socket) => {
   inputRate.set(socket.id, { count: 0, windowStart: Date.now() });
 
   socket.on('join', (data = {}) => {
     if (socket.data.roomId) return;
-    const name = String(data.name || 'Player').slice(0, 14).trim() || 'Player';
+    if (!data || typeof data !== 'object' || Array.isArray(data) ||
+        ['name', 'skin', 'resumeToken', 'roomCode'].some((key) => data[key] !== undefined && typeof data[key] !== 'string') ||
+        (data.createPrivate !== undefined && typeof data.createPrivate !== 'boolean')) {
+      socket.emit('join_error', { message: 'Invalid join request.' });
+      return;
+    }
+    const name = (data.name || 'Player').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 14).trim() || 'Player';
     const skin = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox',
       'emerald-viper', 'golden-king', 'crimson-shark', 'frost-dragon',
       'galaxy-worm', 'lava-serpent'].includes(data.skin)
       ? data.skin : 'blue-snake';
-    const token = String(data.resumeToken || '').slice(0, 40);
+    const token = (data.resumeToken || '').slice(0, 40);
+    const roomCode = data.roomCode || '';
+    const createPrivate = data.createPrivate === true;
+    if (roomCode && !/^[a-f0-9]{32}$/.test(roomCode)) {
+      socket.emit('join_error', { message: 'Invalid private room link.' });
+      return;
+    }
 
-    // ---- Resume: take back a snake lost less than RESUME_MS ago ----
+    // ---- Resume: recover the snake or its result within RESUME_MS ----
     const pend = token ? pendingResumes.get(token) : null;
     if (pend && Date.now() - pend.ts < RESUME_MS) {
-      pendingResumes.delete(token);
       const room = rooms.get(pend.roomId);
       const snake = room && room.sim.snakes.get(pend.snakeId);
-      if (room && snake && snake.alive) {
+      if (room && snake && (snake.alive || snake.deathEvent) && !createPrivate &&
+          (!roomCode || room.privateCode === roomCode)) {
+        pendingResumes.delete(token);
         attach(room, socket, snake.id, token);
         socket.emit('welcome', {
           id: snake.id, world: WORLD, tickMs: TICK_MS,
-          room: room.id, resumed: true,
+          room: room.id, resumed: true, ended: !snake.alive, inviteCode: room.privateCode,
         });
         socket.emit('food', room.sim.foodSnapshot());
+        if (!snake.alive) socket.emit('died', snake.deathEvent);
         return;
       }
+      discardPending(token, pend);
     } else if (pend) {
-      pendingResumes.delete(token);
+      discardPending(token, pend);
     }
 
     // ---- Fresh spawn ----
-    const room = findRoom();
+    let room;
+    if (roomCode) {
+      room = [...rooms.values()].find((r) => r.privateCode === roomCode);
+      if (!room || !roomHasSpace(room)) {
+        socket.emit('join_error', { message: 'Private room is unavailable or full.' });
+        return;
+      }
+    } else {
+      room = createPrivate ? createRoom(true) : findRoom();
+    }
     const snake = room.sim.join(name, skin);
     attach(room, socket, snake.id, token);
     socket.emit('welcome', {
       id: snake.id, world: WORLD, tickMs: TICK_MS,
-      room: room.id, resumed: false,
+      room: room.id, resumed: false, ended: false, inviteCode: room.privateCode,
     });
     socket.emit('food', room.sim.foodSnapshot());
   });
@@ -170,6 +224,7 @@ io.on('connection', (socket) => {
       }
       if (++rate.count > 60) return;
     }
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     const room = rooms.get(socket.data.roomId);
     if (!room) return;
     const id = room.sockets.get(socket.id);
@@ -177,7 +232,7 @@ io.on('connection', (socket) => {
     room.sim.setInput(id, msg.a, msg.b);
   });
 
-  socket.on('disconnect', () => {
+  socket.on('disconnect', (reason) => {
     inputRate.delete(socket.id);
     const room = rooms.get(socket.data.roomId);
     if (!room) return;
@@ -188,7 +243,9 @@ io.on('connection', (socket) => {
     room.sim.setInput(snakeId, undefined, false);
 
     const token = socket.data.token;
-    if (token) {
+    // Explicit quits and restarts must release their slot immediately; only a
+    // transport loss warrants keeping a snake for the reconnect grace period.
+    if (token && reason !== 'client namespace disconnect') {
       // Grace period: the snake keeps gliding so the owner can resume it
       pendingResumes.set(token, { roomId: room.id, snakeId, ts: Date.now() });
       setTimeout(() => {

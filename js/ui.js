@@ -28,32 +28,50 @@ const UI = {
 
   /* ---------------- Save data ---------------- */
   loadSave() {
+    let previous = null;
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      this.save = raw ? JSON.parse(raw) : null;
-    } catch (e) { this.save = null; }
-    if (!this.save || typeof this.save !== 'object') {
-      this.save = {
-        best: 0, coins: 0, kills: 0, games: 0,
-        skin: 'blue-snake', region: 'meadow',
-        bought: ['blue-snake'],
-        sfx: true, music: false,
-        musicVol: 0.55, sfxVol: 0.8,
-        perf: false,
-        tutorialSeen: false,
-      };
+      previous = raw ? JSON.parse(raw) : null;
+    } catch (e) { previous = null; }
+    const defaults = {
+      best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
+      skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
+      sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8,
+      perf: false, tutorialSeen: false,
+      controlStyle: 'arrows', steerSide: 'left',
+      history: [], bosses: 0, evolutionsTotal: 0,
+      daily: { lastClaim: '', streak: 0 }, season: null,
+    };
+    // Keep the original key and every existing field when adding 2.0 data.
+    this.save = Object.assign({}, defaults,
+      previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {});
+    const s = this.save;
+    for (const key of ['best', 'coins', 'kills', 'games', 'bosses', 'evolutionsTotal']) {
+      if (!Number.isFinite(s[key]) || s[key] < 0) s[key] = defaults[key];
     }
-    if (!Array.isArray(this.save.bought)) this.save.bought = ['blue-snake'];
-    if (typeof this.save.musicVol !== 'number') this.save.musicVol = 0.55;
-    if (typeof this.save.sfxVol !== 'number') this.save.sfxVol = 0.8;
-    if (typeof this.save.perf !== 'boolean') this.save.perf = false;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    if (typeof s.playerName !== 'string') s.playerName = defaults.playerName;
+    s.playerName = s.playerName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) || defaults.playerName;
+    if (!Array.isArray(s.bought)) s.bought = ['blue-snake'];
+    s.bought = [...new Set([...s.bought, 'blue-snake'])];
+    if (!Sprites.skinDefs.some((skin) => skin.id === s.skin)) s.skin = 'blue-snake';
+    if (!s.bought.includes(s.skin)) s.bought.push(s.skin);
+    if (!REGIONS.some((region) => region.id === s.region)) s.region = 'meadow';
+    if (!Array.isArray(s.history)) s.history = [];
+    s.history = s.history.slice(0, 20);
+    if (!s.daily || typeof s.daily !== 'object' || Array.isArray(s.daily)) s.daily = defaults.daily;
+    if (s.controlStyle !== 'joystick') s.controlStyle = 'arrows';
+    if (s.steerSide !== 'right') s.steerSide = 'left';
+    if (typeof s.musicVol !== 'number') s.musicVol = defaults.musicVol;
+    if (typeof s.sfxVol !== 'number') s.sfxVol = defaults.sfxVol;
+    if (typeof s.perf !== 'boolean') s.perf = false;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   },
 
   persist() {
     localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
     this.refreshCoins();
     this.refreshStats();
+    this.refreshHome();
   },
 
   /* ---------------- Boot ---------------- */
@@ -61,8 +79,15 @@ const UI = {
     this.game = game;
     this.onlineGame = onlineGame || null;
     this._lastMode = 'solo';
+    this._pendingTrialSkin = null;
+    this._currentTrialSkin = null;
+    this._pendingOnlineOptions = {};
+    this._lastOnlineOptions = {};
+    this._inviteCode = new URLSearchParams(location.search).get('room') || '';
+    if (this._inviteCode) $('#onlineLabel').textContent = 'JOIN PRIVATE ROOM';
     this.loadSave();
     this._applyPerf();
+    this._applyControls();
 
     // Page navigation
     document.querySelectorAll('[data-page]').forEach((el) => {
@@ -75,6 +100,8 @@ const UI = {
     // Home
     $('#btnStart').addEventListener('click', () => {
       AudioSys.init(); AudioSys.click();
+      this._lastMode = 'solo';
+      this._pendingTrialSkin = null;
       if (!this.save.tutorialSeen) {
         this.save.tutorialSeen = true;
         this.persist();
@@ -87,25 +114,43 @@ const UI = {
       AudioSys.select();
       closeModal('modalTutorial');
       Analytics.tutorialDone();
-      this._lastMode === 'online' ? this.startOnline() : this.startGame();
+      const trial = this._pendingTrialSkin;
+      this._pendingTrialSkin = null;
+      this._lastMode === 'online' ? this.startOnline(this._pendingOnlineOptions) : this.startGame(trial);
     });
-    $('#btnOnline').addEventListener('click', () => {
+    const beginOnline = (options) => {
       AudioSys.init(); AudioSys.click();
       if (!NetClient.available()) {
         this.toast('Online server unavailable - run the Node server');
         return;
       }
       this._lastMode = 'online';
+      this._pendingTrialSkin = null;
+      this._pendingOnlineOptions = options;
       if (!this.save.tutorialSeen) {
         this.save.tutorialSeen = true;
         this.persist();
         openModal('modalTutorial');
         return;
       }
-      this.startOnline();
+      this.startOnline(options);
+    };
+    $('#btnOnline').addEventListener('click', () => beginOnline(this._inviteCode ? { roomCode: this._inviteCode } : {}));
+    $('#btnPrivate').addEventListener('click', () => beginOnline({ createPrivate: true }));
+    $('#btnInvite').addEventListener('click', () => this.openInvite());
+    $('#btnInviteClose').addEventListener('click', () => {
+      closeModal('modalInvite');
+      if (this.onlineGame.running) this.onlineGame.resume();
     });
+    $('#btnCopyInvite').addEventListener('click', () => this.copyInvite());
 
-    // Daily missions
+    // Local practice pass and daily missions
+    $('#btnSeason').addEventListener('click', () => {
+      AudioSys.init(); AudioSys.click();
+      this.renderSeason();
+      openModal('modalSeason');
+    });
+    $('#btnSeasonClose').addEventListener('click', () => closeModal('modalSeason'));
     $('#btnQuests').addEventListener('click', () => {
       AudioSys.init(); AudioSys.click();
       this.renderQuests();
@@ -115,6 +160,7 @@ const UI = {
       AudioSys.click();
       closeModal('modalQuests');
     });
+    $('#btnCheckin').addEventListener('click', () => this.claimCheckin());
     if (window.Quests) {
       Quests.onChange(() => {
         if ($('#modalQuests').classList.contains('show')) this.renderQuests();
@@ -142,8 +188,9 @@ const UI = {
     $('#btnRestart').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalEnd');
-      this._lastMode === 'online' ? this.startOnline() : this.startGame();
+      this._lastMode === 'online' ? this.startOnline(this._lastOnlineOptions) : this.startGame(this._currentTrialSkin);
     });
+    $('#btnShare').addEventListener('click', () => this.shareResult());
     $('#btnHome').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalEnd');
@@ -178,7 +225,50 @@ const UI = {
       if (e.detail === 0) steerWithPad(e); // keyboard or assistive technology
     });
 
+    // The joystick owns only its own pointer; a second finger can hold boost.
+    const stick = $('#joystick');
+    const knob = $('#joystickKnob');
+    let stickPointer = null;
+    const moveStick = (e) => {
+      if (e.pointerId !== stickPointer) return;
+      const g = this._activeGame();
+      if (!g || !g.running || g.paused || !g.player || !g.player.alive) return;
+      e.preventDefault();
+      const r = stick.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const distance = Math.hypot(dx, dy);
+      const max = r.width * 0.32;
+      const scale = distance ? Math.min(distance, max) / distance : 0;
+      knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
+      if (distance > 8) g.setDirection(Math.atan2(dy, dx), null, 'joystick');
+    };
+    const releaseStick = (e) => {
+      if (e && e.pointerId !== stickPointer) return;
+      stickPointer = null;
+      knob.style.transform = '';
+    };
+    stick.addEventListener('pointerdown', (e) => {
+      if (stickPointer !== null) return;
+      const g = this._activeGame();
+      if (!g || !g.running || g.paused || !g.player || !g.player.alive) return;
+      e.preventDefault();
+      stickPointer = e.pointerId;
+      stick.setPointerCapture(e.pointerId);
+      moveStick(e);
+    });
+    stick.addEventListener('pointermove', moveStick);
+    stick.addEventListener('pointerup', releaseStick);
+    stick.addEventListener('pointercancel', releaseStick);
+    stick.addEventListener('lostpointercapture', releaseStick);
+    window.addEventListener('blur', () => releaseStick());
+
     // Settings
+    $('#nameInput').addEventListener('change', (event) => {
+      this.save.playerName = event.target.value.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) || 'Player';
+      this.persist();
+      this.refreshSettings();
+    });
     $('#soundToggle').addEventListener('click', () => {
       AudioSys.init();
       this.save.sfx = !this.save.sfx;
@@ -215,13 +305,32 @@ const UI = {
       this._applyPerf();
       Analytics.settingsChange('perf', this.save.perf);
     });
+    $('#controlToggle').addEventListener('click', () => {
+      this.save.controlStyle = this.save.controlStyle === 'arrows' ? 'joystick' : 'arrows';
+      releaseStick();
+      this._applyControls();
+      this.persist();
+      this.refreshSettings();
+    });
+    $('#handToggle').addEventListener('click', () => {
+      this.save.steerSide = this.save.steerSide === 'left' ? 'right' : 'left';
+      releaseStick();
+      this._applyControls();
+      this.persist();
+      this.refreshSettings();
+    });
     $('#btnResetSave').addEventListener('click', () => {
       AudioSys.click();
       if (confirm('Reset all local progress? (coins, scores, skins)')) {
         localStorage.removeItem(SAVE_KEY);
+        if (window.Quests) { localStorage.removeItem(Quests.KEY); Quests.state = null; }
         this.loadSave();
+        this._previewSkin = null;
+        this._applyControls();
         AudioSys.setMusic(this.save.music);
         AudioSys.setSfx(this.save.sfx);
+        AudioSys.setMusicVol(this.save.musicVol);
+        AudioSys.setSfxVol(this.save.sfxVol);
         Analytics.resetSave();
         this.refreshAll();
       }
@@ -235,13 +344,18 @@ const UI = {
     // Quick restart: Enter / R / Space on the end screen
     window.addEventListener('keydown', (e) => {
       if (!$('#modalEnd').classList.contains('show')) return;
+      if (e.target && e.target.closest && e.target.closest('button, input, textarea, select, [contenteditable]')) return;
       if (e.key === 'Enter' || e.key === 'r' || e.key === 'R' || e.code === 'Space') {
         e.preventDefault();
         AudioSys.click();
         closeModal('modalEnd');
-        this._lastMode === 'online' ? this.startOnline() : this.startGame();
+        this._lastMode === 'online' ? this.startOnline(this._lastOnlineOptions) : this.startGame(this._currentTrialSkin);
       }
     });
+
+    // Shop spotlight actions are separate from previewing the collection.
+    $('#skinAction').addEventListener('click', () => this.useOrBuySkin());
+    $('#skinTry').addEventListener('click', () => this.trySkin());
 
     // Game hooks
     game.hooks.updateHud = (g) => this.updateHud(g);
@@ -255,6 +369,13 @@ const UI = {
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
     game.hooks.showEnd = (summary) => this.showEnd(summary);
     game.hooks.autoPause = () => this._pauseActiveGame();
+    game.hooks.onRoom = (info) => { $('#btnInvite').hidden = !info.inviteCode; };
+    game.hooks.onNetworkError = (message) => {
+      closeModal('modalInvite');
+      closeModal('modalPause');
+      this.showPage('home');
+      this.toast(message || 'Connection to the room was lost');
+    };
     if (this.onlineGame) Object.assign(this.onlineGame.hooks, game.hooks);
 
     // Apply saved settings
@@ -264,6 +385,7 @@ const UI = {
     AudioSys.setMusicVol(this.save.musicVol);
 
     this.refreshAll();
+    this._animatePreviews();
   },
 
   _activeGame() {
@@ -276,7 +398,7 @@ const UI = {
     game.pause();
     $('#pauseMessage').textContent = game.online
       ? 'The online match continues while this menu is open. Click RESUME to regain control.'
-      : 'Click RESUME, then use the arrow keys, WASD, mouse, or on-screen arrows.';
+      : 'Click RESUME, then use the arrow keys, WASD, mouse, or on-screen controls.';
     openModal('modalPause');
   },
 
@@ -284,6 +406,7 @@ const UI = {
     this.refreshCoins();
     this.refreshSettings();
     this.refreshStats();
+    this.refreshHome();
     this.renderRegions();
     this.renderSkins();
   },
@@ -298,6 +421,7 @@ const UI = {
     if (name === 'stats') this.refreshStats();
     if (name !== 'game') AudioSys.playMusic('menu');
     if (name === 'home') {
+      this.refreshHome();
       // Keep the match from running invisibly in the background
       if (this.game.running && !$('#modalEnd').classList.contains('show')) {
         this.game.stop();
@@ -326,38 +450,107 @@ const UI = {
     if (t) t.textContent = on ? 'ON' : 'OFF';
   },
 
+  _applyControls() {
+    const hud = $('#gameHud');
+    hud.classList.toggle('use-joystick', this.save.controlStyle === 'joystick');
+    hud.classList.toggle('steer-on-right', this.save.steerSide === 'right');
+    $('.touch-hint').textContent = this.save.controlStyle === 'joystick'
+      ? 'Drag the joystick; hold bolt to boost' : 'Drag or tap the arrows to steer';
+  },
+
+  _animatePreviews() {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let last = 0;
+    const draw = (now) => {
+      if (now - last >= (reduced ? 250 : 40)) {
+        last = now;
+        const phase = reduced ? 0 : now;
+        if ($('#page-home').classList.contains('active')) Sprites.drawPreview($('#heroCanvas'), this.save.skin, phase);
+        if ($('#page-shop').classList.contains('active')) Sprites.drawPreview($('#skinPreview'), this._previewSkin || this.save.skin, phase);
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  },
+
+  refreshHome() {
+    const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    $('#homePlayer').textContent = this.save.playerName;
+    $('#homeRegion').textContent = region.name;
+    $('#homeBest').textContent = this.save.best.toLocaleString('en-US');
+  },
+
   _resetBossHud() {
     $('#bossHud').classList.remove('show');
     $('#bossHp').style.width = '100%';
   },
 
-  async startOnline() {
+  async startOnline(options = {}) {
     this._lastMode = 'online';
+    this._lastOnlineOptions = { ...options };
+    $('#btnInvite').hidden = true;
+    this._currentTrialSkin = null;
     closeModal('modalPause');
     closeModal('modalEnd');
+    $('#rankTitle').textContent = 'ROOM RANKING';
+    $('#rankList').textContent = '';
     this._shownScore = 0;
     this._resetBossHud();
     this.showPage('game');
     AudioSys.playMusic('game');
     try {
-      await this.onlineGame.startOnline(this.save.skin, 'Player');
+      await this.onlineGame.startOnline(this.save.skin, this.save.playerName, options);
+      if (NetClient.privateCode) this._lastOnlineOptions = { roomCode: NetClient.privateCode };
       Analytics.track('online_join', { skin: this.save.skin });
     } catch (e) {
-      this.toast('Connection failed - play solo instead');
+      this.onlineGame.stop();
+      NetClient.disconnect();
       this.showPage('home');
+      this.toast(e && e.message || 'Connection failed - play solo instead');
     }
   },
 
-  startGame() {
+  openInvite() {
+    if (!NetClient.privateCode || !this.onlineGame.running) return;
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('room', NetClient.privateCode);
+    $('#inviteUrl').value = url.toString();
+    $('#inviteStatus').textContent = '';
+    this.onlineGame.pause();
+    openModal('modalInvite');
+  },
+
+  async copyInvite() {
+    const input = $('#inviteUrl');
+    input.focus();
+    input.select();
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(input.value);
+      $('#inviteStatus').textContent = 'Link copied. Share it with someone you trust.';
+    } catch (e) {
+      $('#inviteStatus').textContent = 'Select and copy the link above.';
+    }
+  },
+
+  startGame(trialSkin = null) {
     this._lastMode = 'solo';
+    this._currentTrialSkin = Sprites.skinDefs.some((s) => s.id === trialSkin) &&
+      !this.save.bought.includes(trialSkin) ? trialSkin : null;
     closeModal('modalPause');
     closeModal('modalEnd');
+    $('#rankTitle').textContent = 'ARENA RANKING - AI';
+    $('#btnInvite').hidden = true;
+    $('#rankList').textContent = '';
     this._shownScore = 0;
     this._resetBossHud();
     const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     this.showPage('game');
     AudioSys.playMusic('game');
-    this.game.start(region, this.save.skin);
+    this.game.start(region, this._currentTrialSkin || this.save.skin);
+    if (this._currentTrialSkin) this.toast('Skin trial - solo run only');
   },
 
   /* ---------------- HUD ---------------- */
@@ -373,7 +566,7 @@ const UI = {
 
     const mode = g.steerMode;
     const status = mode === 'keys' ? 'Keyboard' : mode === 'pad' ? 'Screen arrows'
-      : mode === 'hold' ? 'Touch direction' : g._pointerActive
+      : mode === 'joystick' ? 'Joystick' : mode === 'hold' ? 'Touch direction' : g._pointerActive
         ? (g._lastPointerType === 'touch' ? 'Touch' : 'Mouse') : 'Ready';
     const indicator = $('#steerStatus');
     if (indicator.textContent !== status) indicator.textContent = status;
@@ -386,6 +579,13 @@ const UI = {
         button.setAttribute('aria-pressed', String(selected));
       }
     }
+
+    const boost = $('#btnBoost');
+    const low = g.player.lengthSegs <= GameConfig.snake.minBoostSegs + 2;
+    boost.classList.toggle('is-boosting', !!g.player.boosting);
+    boost.classList.toggle('low-fuel', low);
+    const boostText = g.player.boosting ? 'BOOSTING - BURNS LENGTH' : low ? 'LOW LENGTH' : 'HOLD TO BOOST';
+    if ($('#boostHint').textContent !== boostText) $('#boostHint').textContent = boostText;
 
     const B = g.boss;
     if (B && B.alive) {
@@ -445,6 +645,7 @@ const UI = {
         if (!u) return;
         AudioSys.select();
         u.apply(this.game.player);
+        this.game.evolutions = (this.game.evolutions || 0) + 1;
         if (window.Quests) Quests.event('evolve', 1);
         Analytics.evolutionPick(u.id);
         closeModal('modalUpgrade');
@@ -457,8 +658,81 @@ const UI = {
     openModal('modalUpgrade');
   },
 
-  /* ---------------- Daily missions ---------------- */
+  /* ---------------- Device-local practice pass ---------------- */
+  renderSeason() {
+    const now = Date.now();
+    const status = LocalSeason.sync(this.save, now);
+    if (status.changed) this.persist();
+    const date = (ms) => new Date(ms).toISOString().slice(0, 10);
+    $('#seasonDates').textContent = `${date(status.period.start)} - ${date(status.period.end - 1)}`;
+    $('#seasonXp').textContent = status.blocked ? 'N/A' : status.state.xp.toLocaleString('en-US');
+    $('#seasonEvent').textContent = status.blocked ? 'Check the device clock to resume local rewards.'
+      : LocalSeason.isWeekend(now) ? `WEEKEND BONUS ACTIVE - +${GameConfig.economy.weekendSoloCoins} COINS PER SOLO RUN`
+        : `WEEKEND BONUS - +${GameConfig.economy.weekendSoloCoins} COINS PER SOLO RUN ON SATURDAY AND SUNDAY UTC`;
+    const list = $('#seasonList');
+    list.innerHTML = LocalSeason.tiers.map((tier) => {
+      const claimed = !status.blocked && status.state.claimed.includes(tier.id);
+      const ready = !status.blocked && status.state.xp >= tier.xp;
+      return `<div class="season-tier"><div class="season-tier-info"><strong>TIER ${tier.id}</strong><small>${tier.xp} XP &bull; ${tier.reward} COINS</small></div>` +
+        `<button class="btn${ready && !claimed ? ' gold' : ''}" data-tier="${tier.id}" ${!ready || claimed ? 'disabled' : ''}>${claimed ? 'CLAIMED' : ready ? `CLAIM +${tier.reward}` : 'LOCKED'}</button></div>`;
+    }).join('');
+    list.querySelectorAll('[data-tier]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const reward = LocalSeason.claim(this.save, Number(button.dataset.tier));
+        if (reward > 0) {
+          this.save.coins += reward;
+          this.persist();
+          AudioSys.coin();
+          this.toast(`Local pass reward +${reward} coins`);
+        }
+        this.renderSeason();
+      });
+    });
+  },
+
+  /* ---------------- Daily missions and local check-in ---------------- */
+  _checkinStatus() {
+    const today = new Date().toISOString().slice(0, 10);
+    const daily = this.save.daily;
+    const last = typeof daily.lastClaim === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(daily.lastClaim)
+      ? daily.lastClaim : '';
+    const previous = last ? Date.parse(`${last}T00:00:00Z`) : NaN;
+    const days = Number.isFinite(previous) ? (Date.parse(`${today}T00:00:00Z`) - previous) / 86400000 : Infinity;
+    const streak = Number.isFinite(daily.streak) ? Math.max(0, Math.floor(daily.streak)) : 0;
+    const nextStreak = days === 1 ? streak + 1 : 1;
+    const rewards = [15, 20, 25, 30, 40, 50, 75];
+    return { today, days, streak, nextStreak, reward: rewards[(nextStreak - 1) % rewards.length] };
+  },
+
+  renderCheckin() {
+    const state = this._checkinStatus();
+    const button = $('#btnCheckin');
+    if (state.days <= 0) {
+      $('#checkinStreak').textContent = state.days === 0 ? `Day ${state.streak} claimed` : 'Check device clock';
+      $('#checkinNote').textContent = state.days === 0 ? 'Come back after 00:00 UTC.' : 'The last claim is in the future.';
+      button.textContent = state.days === 0 ? 'CLAIMED' : 'UNAVAILABLE';
+      button.disabled = true;
+      return;
+    }
+    $('#checkinStreak').textContent = `Day ${state.nextStreak} reward`;
+    $('#checkinNote').textContent = 'Claim once per UTC day on this device. Rewards repeat every 7 days.';
+    button.textContent = `CLAIM +${state.reward}`;
+    button.disabled = false;
+  },
+
+  claimCheckin() {
+    const state = this._checkinStatus();
+    if (state.days <= 0) return;
+    this.save.daily = { lastClaim: state.today, streak: state.nextStreak };
+    this.save.coins += state.reward;
+    this.persist();
+    this.renderCheckin();
+    AudioSys.coin();
+    this.toast(`Daily check-in +${state.reward} coins`);
+  },
+
   renderQuests() {
+    this.renderCheckin();
     const list = $('#questList');
     const items = window.Quests ? Quests.list() : [];
     list.innerHTML = items.map((q) => {
@@ -495,40 +769,101 @@ const UI = {
   showEnd(summary) {
     const s = this.save;
     const E = GameConfig.economy;
-    const reward = Math.max(E.coinMin, Math.floor(summary.score / E.coinDivisor));
-
-    // New arena unlocks?
+    const num = (n) => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    const score = num(summary.score), kills = num(summary.kills);
+    const time = Number.isFinite(summary.time) ? num(summary.time) : null;
+    const length = num(summary.length);
+    const peakLength = Number.isFinite(summary.peakLength) ? num(summary.peakLength) : null;
+    const placement = Number.isFinite(summary.placement) && summary.placement > 0 ? num(summary.placement) : null;
+    const population = Number.isFinite(summary.population) && summary.population >= placement ? num(summary.population) : null;
+    const mode = summary.mode === 'online' ? 'online' : 'solo';
+    const evolutions = Number.isFinite(summary.evolutions) ? num(summary.evolutions) : null;
+    const bossKills = Number.isFinite(summary.bossKills) ? num(summary.bossKills) : null;
+    const bossScore = Number.isFinite(summary.bossScore) ? num(summary.bossScore) : null;
+    const baseCoins = Math.max(E.coinMin, Math.floor(score / E.coinDivisor));
+    const geneCoins = (evolutions || 0) * E.evolutionCoins;
+    const bossCoins = (bossKills || 0) * E.bossCoins;
+    const now = Date.now();
+    const pass = LocalSeason.addXp(s, score, now);
+    const weekendCoins = !pass.blocked && mode === 'solo' && LocalSeason.isWeekend(now) ? E.weekendSoloCoins : 0;
+    const reward = baseCoins + geneCoins + bossCoins + weekendCoins;
     const oldBest = s.best;
-    s.best = Math.max(s.best, summary.score);
+    s.best = Math.max(oldBest, score);
     s.coins += reward;
-    s.kills += summary.kills;
+    s.kills += kills;
     s.games += 1;
+    s.bosses += bossKills || 0;
+    s.evolutionsTotal += evolutions || 0;
 
-    // Mission progress for finished runs
     if (window.Quests) {
-      Quests.event('score', Math.floor(summary.score) || 0);
-      Quests.event('grow', Math.floor(summary.length) || 0);
+      Quests.event('score', score);
+      Quests.event('grow', peakLength === null ? length : peakLength);
       Quests.event('play', 1);
     }
-
     const unlocked = REGIONS.filter((r) => r.unlockAt > oldBest && r.unlockAt <= s.best);
+    const region = REGIONS.find((r) => r.id === summary.region) || REGIONS[0];
+    s.history.unshift({
+      date: new Date().toISOString(), mode, region: region.id, score, kills, time,
+      length, peakLength, placement, population, evolutions, bossKills, reward,
+      weekendCoins, passXp: pass.gain,
+    });
+    s.history = s.history.slice(0, 20);
     this.persist();
+    // A saved online result must neither hold a room slot nor be paid again
+    // after a reload. Play Again retains the room code, not the old token.
+    if (mode === 'online') NetClient.disconnect();
 
-    $('#endTitle').textContent = summary.score >= oldBest && summary.score > 0 ? 'NEW RECORD!' : 'GAME OVER';
-    $('#endScore').textContent = summary.score;
+    const placeLabel = placement && population ? `#${placement} / ${population}` : 'N/A';
+    const geneLabel = evolutions === null ? 'N/A' : String(evolutions);
+    const bossLabel = bossKills === null ? 'N/A' : String(bossKills);
+    const isRecord = score > oldBest && score > 0;
+    $('#endTitle').textContent = isRecord ? 'NEW PERSONAL BEST!' : 'RUN COMPLETE';
+    $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
+    $('#endScore').textContent = score.toLocaleString('en-US');
+    const stat = (label, value) => `<div class="result-stat"><b>${value}</b><small>${label}</small></div>`;
     $('#endStats').innerHTML =
-      `KOs: <b>${summary.kills}</b> &middot; Survived: <b>${summary.time}s</b> &middot; ` +
-      `Final length: <b>${summary.length}</b><br>Reward: <b>+${reward} coins</b>`;
+      stat(mode === 'online' ? 'ROOM PLACE' : 'ARENA PLACE', placeLabel) +
+      stat('KOs', kills) + stat('PEAK LENGTH', peakLength === null ? 'N/A' : peakLength) +
+      stat('SURVIVED', time === null ? 'N/A' : `${time}s`) + stat('FINAL LENGTH', length) +
+      stat('GENES CHOSEN', geneLabel) + stat('BOSSES DEFEATED', bossLabel) +
+      stat('PERSONAL BEST', s.best.toLocaleString('en-US')) +
+      `<div class="result-reward"><b>+${reward} COINS</b> &nbsp; ` +
+      (mode === 'online' ? `Run ${baseCoins} (genes and bosses unavailable)` : `Run ${baseCoins} + genes ${geneCoins} + boss ${bossCoins}`) +
+      (weekendCoins ? ` + weekend ${weekendCoins}` : '') +
+      (bossScore ? `<br>Boss score bonus: +${bossScore} (included above)` : '') +
+      (pass.blocked ? '<br>Local pass unavailable: check device clock.' : `<br>Local practice pass: +${pass.gain} XP`) + '</div>';
     $('#endUnlock').textContent = unlocked.length
-      ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!`
-      : '';
-    if (unlocked.length) {
-      AudioSys.coin();
-      this._confetti();
-    }
+      ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!` : '';
+    $('#shareResult').textContent = '';
+    this._lastShareText = `I scored ${score} in SNAKE: Evolution Zone (${mode === 'online' ? 'online room' : 'solo arena'}).` +
+      (placement && population ? ` Placement #${placement} of ${population}.` : '') +
+      ` ${kills} KOs${peakLength === null ? '' : `, peak length ${peakLength}`}.`;
+    if (unlocked.length) { AudioSys.coin(); this._confetti(); }
     AudioSys.playMusic('menu');
-
     openModal('modalEnd');
+  },
+
+  async shareResult() {
+    if (!this._lastShareText) return;
+    const message = this._lastShareText;
+    const url = `${location.origin}${location.pathname}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'SNAKE: Evolution Zone', text: message, url });
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(`${message} ${url}`);
+        $('#shareResult').textContent = 'Result copied to clipboard.';
+        return;
+      } catch (error) { /* Show selectable text instead. */ }
+    }
+    $('#shareResult').textContent = `${message} ${url}`;
+    $('#shareResult').style.userSelect = 'text';
   },
 
   /* ---------------- Regions ---------------- */
@@ -537,25 +872,26 @@ const UI = {
     grid.innerHTML = REGIONS.map((r) => {
       const unlocked = this.save.best >= r.unlockAt;
       const selected = this.save.region === r.id;
+      const progress = r.unlockAt ? Math.min(100, Math.floor(this.save.best / r.unlockAt * 100)) : 100;
       return `<div class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}">
         <img class="thumb" src="${r.thumb}" alt="${r.name}">
-        <h3>${r.name}</h3>
-        <p>${r.desc}</p>
-        <p>${unlocked ? `BOSS at ${r.unlockAt === 0 ? 1400 : r.bossAt} pts` : `Reach ${r.unlockAt} best score`}</p>
+        <h3>${r.name}</h3><p>${r.desc}</p>
+        <p class="arena-boss">SHADOW SERPENT &bull; ${r.bossAt} SCORE</p>
+        <div class="arena-progress" aria-hidden="true"><span style="width:${progress}%"></span></div>
+        <p>${unlocked ? 'Arena unlocked' : `Best score ${this.save.best} / ${r.unlockAt}`}</p>
         <button class="btn${selected ? ' gold' : ''}" data-region="${r.id}" ${unlocked ? '' : 'disabled'}>
           ${selected ? 'SELECTED' : unlocked ? 'SELECT' : 'LOCKED'}
         </button>
       </div>`;
     }).join('');
-
     grid.querySelectorAll('[data-region]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const r = REGIONS.find((x) => x.id === btn.dataset.region);
-        if (!r || this.save.best < r.unlockAt) return;
+        const region = REGIONS.find((r) => r.id === btn.dataset.region);
+        if (!region || this.save.best < region.unlockAt) return;
         AudioSys.click();
-        this.save.region = r.id;
+        this.save.region = region.id;
         this.persist();
-        Analytics.regionSelect(r.id);
+        Analytics.regionSelect(region.id);
         this.renderRegions();
       });
     });
@@ -563,43 +899,78 @@ const UI = {
 
   /* ---------------- Shop ---------------- */
   renderSkins() {
-    const grid = $('#skinGrid');
-    grid.innerHTML = Sprites.skinDefs.map((sk) => {
-      const owned = this.save.bought.includes(sk.id);
-      const selected = this.save.skin === sk.id;
-      return `<div class="tile${selected ? ' selected' : ''}">
-        ${owned ? '' : `<div class="price-tag">${sk.price} coins</div>`}
-        <img class="skin-img" src="assets/skins/${sk.id}-head.png" alt="${sk.name}">
-        <h3>${sk.name}</h3>
-        <p>${owned ? (selected ? 'In use' : 'Owned') : 'Premium skin'}</p>
-        <button class="btn${selected ? ' gold' : ''}" data-skin="${sk.id}">
-          ${selected ? 'IN USE' : owned ? 'USE' : `BUY ${sk.price}`}
-        </button>
-      </div>`;
-    }).join('');
+    const skins = Sprites.skinDefs;
+    if (!skins.some((skin) => skin.id === this._previewSkin)) this._previewSkin = this.save.skin;
+    const selected = skins.find((skin) => skin.id === this._previewSkin) || skins[0];
+    const owned = this.save.bought.includes(selected.id);
+    const equipped = this.save.skin === selected.id;
+    $('#skinName').textContent = selected.name;
+    $('#skinDescription').textContent = selected.description;
+    $('#skinEffect').textContent = `${selected.effect.toUpperCase()} - COSMETIC ONLY`;
+    $('#skinRarity').textContent = selected.rarity.toUpperCase();
+    $('#skinRarity').dataset.rarity = selected.rarity;
+    $('#skinCount').textContent = `${skins.filter((sk) => this.save.bought.includes(sk.id)).length} / ${skins.length} OWNED`;
+    const action = $('#skinAction');
+    action.textContent = equipped ? 'IN USE' : owned ? 'USE SKIN' : `BUY FOR ${selected.price} COINS`;
+    action.disabled = equipped;
+    const trial = $('#skinTry');
+    trial.disabled = owned;
+    trial.textContent = owned ? 'OWNED' : 'TRY IN SOLO';
+    Sprites.drawPreview($('#skinPreview'), selected.id);
 
-    grid.querySelectorAll('[data-skin]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sk = Sprites.skinDefs.find((x) => x.id === btn.dataset.skin);
-        if (!sk) return;
-        if (!this.save.bought.includes(sk.id)) {
-          if (this.save.coins < sk.price) {
-            AudioSys.hurt();
-            this.toast('Not enough coins!');
-            return;
-          }
-          this.save.coins -= sk.price;
-          this.save.bought.push(sk.id);
-          AudioSys.coin();
-          Analytics.skinBuy(sk.id, sk.price);
-        } else {
-          AudioSys.click();
-        }
-        this.save.skin = sk.id;
-        this.persist();
+    const grid = $('#skinGrid');
+    grid.innerHTML = skins.map((sk) => {
+      const hasSkin = this.save.bought.includes(sk.id);
+      const label = this.save.skin === sk.id ? 'IN USE' : hasSkin ? 'OWNED' : `${sk.price} COINS`;
+      return `<button class="skin-card${sk.id === selected.id ? ' is-preview' : ''}" data-preview-skin="${sk.id}" aria-pressed="${sk.id === selected.id}">
+        <img src="assets/skins/${sk.id}-head.png" alt=""><strong>${sk.name}</strong><small>${sk.rarity.toUpperCase()} &bull; ${label}</small>
+      </button>`;
+    }).join('');
+    grid.querySelectorAll('[data-preview-skin]').forEach((button) => {
+      button.addEventListener('click', () => {
+        this._previewSkin = button.dataset.previewSkin;
+        AudioSys.click();
         this.renderSkins();
       });
     });
+  },
+
+  useOrBuySkin() {
+    const skin = Sprites.skinDefs.find((sk) => sk.id === this._previewSkin);
+    if (!skin || this.save.skin === skin.id) return;
+    if (!this.save.bought.includes(skin.id)) {
+      if (this.save.coins < skin.price) {
+        AudioSys.hurt();
+        this.toast('Not enough coins for this skin');
+        return;
+      }
+      this.save.coins -= skin.price;
+      this.save.bought.push(skin.id);
+      AudioSys.coin();
+      Analytics.skinBuy(skin.id, skin.price);
+    } else {
+      AudioSys.click();
+    }
+    this.save.skin = skin.id;
+    this.persist();
+    this.renderSkins();
+  },
+
+  trySkin() {
+    const skin = Sprites.skinDefs.find((sk) => sk.id === this._previewSkin);
+    if (!skin || this.save.bought.includes(skin.id)) return;
+    AudioSys.init(); AudioSys.click();
+    this._lastMode = 'solo';
+    this._pendingTrialSkin = skin.id;
+    if (!this.save.tutorialSeen) {
+      this.save.tutorialSeen = true;
+      this.persist();
+      openModal('modalTutorial');
+      return;
+    }
+    const trial = this._pendingTrialSkin;
+    this._pendingTrialSkin = null;
+    this.startGame(trial);
   },
 
   /* Celebration confetti inside the end dialog */
@@ -631,12 +1002,34 @@ const UI = {
   refreshStats() {
     const s = this.save;
     const skin = Sprites.skinDefs.find((x) => x.id === s.skin);
+    $('#statName').textContent = s.playerName;
     $('#statBest').textContent = s.best;
     $('#statKills').textContent = s.kills;
     $('#statGames').textContent = s.games;
     const unlockedCount = REGIONS.filter((r) => s.best >= r.unlockAt).length;
     $('#statRegions').textContent = `${unlockedCount} / ${REGIONS.length}`;
     $('#statSkin').textContent = skin ? skin.name : 'Blue Snake';
+    const achievements = [
+      { name: 'First Run', detail: 'Finish a run', earned: s.games >= 1 },
+      { name: 'Arena Hunter', detail: 'Earn 10 total KOs', earned: s.kills >= 10 },
+      { name: 'Rising Star', detail: 'Reach a 1,500 best score', earned: s.best >= 1500 },
+      { name: 'Genetic Explorer', detail: 'Choose 5 genes (tracked from 2.0)', earned: s.evolutionsTotal >= 5 },
+      { name: 'Shadow Breaker', detail: 'Defeat the boss (tracked from 2.0)', earned: s.bosses >= 1 },
+      { name: 'Zone Voyager', detail: 'Unlock all 5 arenas', earned: unlockedCount === REGIONS.length },
+    ];
+    $('#achievementList').innerHTML = achievements.map((item) =>
+      `<div class="achievement-row${item.earned ? ' is-earned' : ''}"><div><b>${item.name}</b><br><span>${item.detail}</span></div><span>${item.earned ? 'EARNED' : 'LOCKED'}</span></div>`
+    ).join('');
+    const runs = s.history.filter((run) => run && typeof run === 'object').slice(0, 20);
+    $('#historyList').innerHTML = runs.length ? runs.map((run) => {
+      const region = REGIONS.find((r) => r.id === run.region) || REGIONS[0];
+      const mode = run.mode === 'online' ? 'Online room' : 'Solo';
+      const date = typeof run.date === 'string' ? escapeHtml(run.date.slice(0, 10)) : '';
+      const score = Number.isFinite(run.score) ? Math.max(0, Math.floor(run.score)) : 0;
+      const place = Number.isFinite(run.placement) && Number.isFinite(run.population)
+        ? ` &bull; #${Math.floor(run.placement)} / ${Math.floor(run.population)}` : '';
+      return `<div class="history-row"><div><b>${mode} &bull; ${region.name}</b><br><small>${date}${place}</small></div><b>${score}</b></div>`;
+    }).join('') : '<div class="history-row"><small>No recorded runs yet.</small></div>';
   },
 
   refreshSettings() {
@@ -648,6 +1041,9 @@ const UI = {
     mus.classList.toggle('off', !this.save.music);
     $('#musicVol').value = Math.round(this.save.musicVol * 100);
     $('#sfxVol').value = Math.round(this.save.sfxVol * 100);
+    $('#nameInput').value = this.save.playerName;
+    $('#controlToggle').textContent = this.save.controlStyle.toUpperCase();
+    $('#handToggle').textContent = this.save.steerSide.toUpperCase();
   },
 };
 

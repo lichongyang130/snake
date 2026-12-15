@@ -1,7 +1,7 @@
 # Commercial Roadmap — SNAKE: Evolution Zone
 
 Current state: polished single-player browser prototype (Snake.io-style core,
-gene evolution, boss battles, 5 arenas, 4 skins, local save, synthesized audio).
+gene evolution, boss battles, 5 arenas, 10 skins, local save, synthesized audio).
 This document lists everything required to reach a commercial release, grouped
 by workstream, with a note on what can be built in this repo vs. what requires
 external accounts, credentials or services.
@@ -56,10 +56,13 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 3. Live Ops & Retention
 
-- [x] Mission/quest system: 3 daily missions with progress + coin rewards
-  (`js/quests.js`). Achievements / daily login rewards pending
-- [BUILDABLE-HERE] Battle pass / season pass framework (free + premium track)
-- [BUILDABLE-HERE] Events system: limited-time modes, double-reward windows
+- [x] Local progression: 3 daily missions, a seven-day repeating check-in,
+  six achievements and the most recent 20 runs. These use device-local data
+  and UTC dates; old saves are migrated without inventing past run details.
+- [x] Local practice pass: a 28-day UTC cycle with five coin tiers and a
+  weekend solo bonus. It uses the device clock and is not a live service.
+- [BUILDABLE-HERE] Trusted, server-operated season pass (free + premium track)
+- [BUILDABLE-HERE] Server-scheduled events: limited-time modes and reward windows
 - [BUILDABLE-HERE] Remote config: game parameters tunable without app update
 - [EXTERNAL] Push notification service (FCM/APNs) for retention campaigns
 - [BUILDABLE-HERE] Trusted leaderboards (daily / weekly / all-time,
@@ -79,8 +82,9 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   guard. Replay checks / anomaly flags pending
 - [x] Reconnect: auto-rejoin via Socket.IO reconnection; `resumeToken`
   hands back the same snake within a 10 s grace period
-- [x] Matchmaking + multi-room: players land in the fullest room that
-  still fits (cap 12), new rooms open automatically, empty rooms GC'd
+- [x] Matchmaking + multi-room: players land in the fullest public room that
+  still fits (12 snakes including bots), new rooms open automatically. Private
+  prototype rooms use bearer invite links and are excluded from matchmaking.
 - [BUILDABLE-HERE] Social safety: report/moderation pipeline, block list,
   nickname filters (required for store review if UGC exists)
 
@@ -111,8 +115,10 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [BUILDABLE-HERE] Automated test suite (unit + headless E2E) on CI
 - [EXTERNAL] Beta programs: TestFlight / Google Play closed beta, soft launch
   in a small market to validate retention & economy
-- [EXTERNAL] Load testing for multiplayer servers; security audit (OWASP),
-  API hardening, pen test before scale
+- [x] Small local network exercise: 12 concurrent clients receive snapshots
+  across multiple rooms in `upgrade-test.js`. This is not a capacity benchmark.
+- [EXTERNAL] Distributed load testing on real deployment infrastructure;
+  security audit (OWASP), API hardening, pen test before scale
 
 ## 8. Legal & Compliance
 

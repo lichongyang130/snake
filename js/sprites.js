@@ -6,16 +6,16 @@ window.Sprites = {
 
   /* Skin catalog */
   skinDefs: [
-    { id: 'blue-snake', name: 'Blue Snake', price: 0,   hue: '#4fc9ff' },
-    { id: 'pink-cat',   name: 'Pink Cat',   price: 300, hue: '#ff66d9' },
-    { id: 'tiger',      name: 'Tiger',      price: 600, hue: '#ff9838' },
-    { id: 'snow-fox',   name: 'Snow Fox',   price: 900,  hue: '#bfe9ff' },
-    { id: 'emerald-viper', name: 'Emerald Viper', price: 1200, hue: '#35e08a' },
-    { id: 'golden-king',   name: 'Golden King',   price: 1500, hue: '#ffd23e' },
-    { id: 'crimson-shark', name: 'Crimson Shark', price: 1800, hue: '#ff5a4f' },
-    { id: 'frost-dragon',  name: 'Frost Dragon',  price: 2100, hue: '#9fd8ff' },
-    { id: 'galaxy-worm',   name: 'Galaxy Worm',   price: 2400, hue: '#b06bff' },
-    { id: 'lava-serpent',  name: 'Lava Serpent',  price: 2700, hue: '#ff8c3a' },
+    { id: 'blue-snake', name: 'Blue Snake', price: 0, hue: '#4fc9ff', rarity: 'Common', description: 'A bright beginning for every explorer.', effect: 'Blue aura' },
+    { id: 'pink-cat', name: 'Pink Cat', price: 300, hue: '#ff66d9', rarity: 'Rare', description: 'A playful hunter with a luminous look.', effect: 'Pink aura' },
+    { id: 'tiger', name: 'Tiger', price: 600, hue: '#ff9838', rarity: 'Rare', description: 'Bold stripes for fearless runs.', effect: 'Amber aura' },
+    { id: 'snow-fox', name: 'Snow Fox', price: 900, hue: '#bfe9ff', rarity: 'Rare', description: 'A cool companion for the arena.', effect: 'Frost aura' },
+    { id: 'emerald-viper', name: 'Emerald Viper', price: 1200, hue: '#35e08a', rarity: 'Epic', description: 'A vivid viper with a brilliant glow.', effect: 'Emerald aura' },
+    { id: 'golden-king', name: 'Golden King', price: 1500, hue: '#ffd23e', rarity: 'Epic', description: 'Rule the zone in golden style.', effect: 'Golden aura' },
+    { id: 'crimson-shark', name: 'Crimson Shark', price: 1800, hue: '#ff5a4f', rarity: 'Epic', description: 'A sharp look for daring players.', effect: 'Crimson aura' },
+    { id: 'frost-dragon', name: 'Frost Dragon', price: 2100, hue: '#9fd8ff', rarity: 'Epic', description: 'An icy dragon from the far reaches.', effect: 'Ice-blue aura' },
+    { id: 'galaxy-worm', name: 'Galaxy Worm', price: 2400, hue: '#b06bff', rarity: 'Legendary', description: 'A cosmic traveler with starry style.', effect: 'Violet aura' },
+    { id: 'lava-serpent', name: 'Lava Serpent', price: 2700, hue: '#ff8c3a', rarity: 'Legendary', description: 'Bring the heat to every arena.', effect: 'Lava-orange aura' },
   ],
 
   manifest() {
@@ -52,6 +52,39 @@ window.Sprites = {
 
   img(key) { return this.images[key] || null; },
 
+  /* Draw the actual selected head, body and tail assets as one animated snake. */
+  drawPreview(canvas, skinId, time = 0) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const head = this.img(`${skinId}-head`);
+    const body = this.img(`${skinId}-body`);
+    const tail = this.img(`${skinId}-tail`);
+    ctx.clearRect(0, 0, w, h);
+    if (!head || !body || !tail) return;
+    const hx = w * 0.73, hy = h * 0.47;
+    const phase = time * 0.0016;
+    const position = (i) => ({
+      x: hx - 53 - i * 14.5,
+      y: hy + Math.sin(i * 0.23 + phase) * 22 + i * 0.65,
+    });
+    for (let i = 18; i >= 0; i--) {
+      const p = position(i), next = position(Math.max(0, i - 1));
+      const angle = i ? Math.atan2(next.y - p.y, next.x - p.x) : 0;
+      const size = i === 18 ? 70 : 82;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(angle);
+      ctx.drawImage(i === 18 ? tail : body, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(Math.sin(phase) * 0.035);
+    ctx.drawImage(head, -96, -96, 192, 192);
+    ctx.restore();
+  },
+
   /* ---- Food orbs: pre-rendered glowing dots (12 colors) ---- */
   _buildFoodGlows() {
     const colors = ['#ffd66a', '#ff719b', '#6adfff', '#91ff71', '#bf8cff',
@@ -64,8 +97,9 @@ window.Sprites = {
       const g = cv.getContext('2d');
       const grad = g.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
       grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.18, c);
-      grad.addColorStop(0.55, c + 'aa');
+      grad.addColorStop(0.11, '#ffffff');
+      grad.addColorStop(0.23, c);
+      grad.addColorStop(0.45, c + 'bb');
       grad.addColorStop(1, c + '00');
       g.fillStyle = grad;
       g.fillRect(0, 0, size, size);

@@ -16,6 +16,7 @@ class Snake {
     this.trail = [];            // body path points (head first)
     this.spacing = C.spacing;   // distance between path points
     this.lengthSegs = opts.lengthSegs || C.startSegs;
+    this.peakLength = this.lengthSegs;
     this.radius = opts.radius || C.radius;
 
     this.speedBase = opts.speedBase || C.speedBase;
@@ -86,7 +87,10 @@ class Snake {
     this.spawnGuard = Math.max(0, this.spawnGuard - dt);
   }
 
-  grow(v) { this.lengthSegs = Math.min(GameConfig.snake.maxSegs, this.lengthSegs + v); }
+  grow(v) {
+    this.lengthSegs = Math.min(GameConfig.snake.maxSegs, this.lengthSegs + v);
+    this.peakLength = Math.max(this.peakLength, this.lengthSegs);
+  }
 
   /* Body segment position (0 = nearest the head) */
   segment(i) {

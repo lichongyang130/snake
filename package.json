@@ -1,10 +1,10 @@
 {
   "name": "snake",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A Snake.io-style arena game with gene evolution, boss battles and arena unlocks — bright hexagon battlefields in-game, neon sci-fi menus. Runs fully offline in the browser with AI opponents (no server needed).",
   "main": "smoke-test.js",
   "scripts": {
-    "test": "node smoke-test.js && node steering-test.js",
+    "test": "node smoke-test.js && node steering-test.js && node upgrade-test.js",
     "serve": "node server/index.js",
     "music": "python3 tools/make_music.py"
   },

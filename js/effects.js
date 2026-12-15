@@ -38,6 +38,7 @@ window.Effects = {
   eatPop(x, y, color) {
     if (this.parts.length > this.maxParts - 10) return;
     this.dot(x, y, color, 4.5, 0.22);
+    if (!this.lite && Math.random() < 0.3) this.spark(x, y, color, 2, 55);
   },
 
   /* Floating score text (world space) */

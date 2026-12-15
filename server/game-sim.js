@@ -32,6 +32,9 @@ class Snake {
     this.spacing = CFG.snake.spacing;
     this.radius = CFG.snake.radius;
     this.lengthSegs = opts.lengthSegs || CFG.snake.startSegs;
+    this.peakLength = this.lengthSegs;
+    this.lifetime = 0;
+    this.deathEvent = null;
     this.speedBase = CFG.snake.speedBase;
     this.turnRate = CFG.snake.turnRate;
     this.alive = true;
@@ -44,6 +47,7 @@ class Snake {
 
   step(dt) {
     if (!this.alive) return;
+    this.lifetime += dt;
     let diff = Math.atan2(Math.sin(this.targetAngle - this.angle),
                           Math.cos(this.targetAngle - this.angle));
     const maxTurn = this.turnRate * dt;
@@ -74,6 +78,7 @@ class Snake {
 
   grow(v) {
     this.lengthSegs = Math.min(CFG.snake.maxSegs, this.lengthSegs + v);
+    this.peakLength = Math.max(this.peakLength, this.lengthSegs);
   }
 }
 
@@ -184,6 +189,8 @@ class GameSim {
           s.targetAngle = s.angle;
           s.trail = [];
           s.lengthSegs = 22 + Math.random() * 20;
+          s.peakLength = s.lengthSegs;
+          s.lifetime = 0;
           s.score = 0;
           s.kills = 0;
           s.alive = true;
@@ -266,6 +273,11 @@ class GameSim {
 
   _kill(victim, killer, reason) {
     if (!victim.alive) return;
+    // Placement is a snapshot of this room at elimination, not a global rank.
+    const ranked = [...this.snakes.values()].filter((s) => s.alive)
+      .sort((a, b) => b.score - a.score || b.lengthSegs - a.lengthSegs);
+    const placement = ranked.indexOf(victim) + 1;
+    const population = ranked.length;
     victim.alive = false;
 
     // Corpse orbs
@@ -296,14 +308,20 @@ class GameSim {
       isPlayer: !victim.isBot,
     });
     if (!victim.isBot) {
-      this.events.push({
+      // Keep the authoritative result with the snake during the reconnect
+      // window, even if it is eliminated while its owner is disconnected.
+      victim.deathEvent = {
         type: 'died',
         to: victim.id,
         reason,
         score: Math.floor(victim.score),
         kills: victim.kills,
         length: Math.floor(victim.lengthSegs),
-      });
+        peakLength: Math.floor(Math.max(victim.peakLength, victim.lengthSegs)),
+        time: Math.floor(victim.lifetime),
+        placement, population,
+      };
+      this.events.push(victim.deathEvent);
     }
   }
 

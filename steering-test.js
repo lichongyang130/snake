@@ -287,7 +287,7 @@ async function testTouch(browser) {
     const box = await page.locator('#canvas').boundingBox();
     const boost = await page.locator('#btnBoost').boundingBox();
     assert(box && boost, 'touch controls must be visible');
-    await page.touchscreen.tap(box.x + box.width * 0.08, box.y + box.height * 0.23);
+    await page.touchscreen.tap(box.x + box.width * 0.08, box.y + box.height * 0.5);
     const tapped = await soloState(page);
     assert(tapped.mode === 'hold' && Math.cos(tapped.target) < -0.9,
       `a quick touch should set and retain the requested direction: ${JSON.stringify({ box, tapped })}`);

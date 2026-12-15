@@ -38,7 +38,7 @@ class Game {
     // Performance watchdog state
     this.lowQuality = false;
     this.forceLow = false;
-    this.steerMode = 'mouse';     // 'mouse' | 'keys' | 'pad' | 'hold'
+    this.steerMode = 'mouse';     // 'mouse' | 'keys' | 'pad' | 'joystick' | 'hold'
     this._pointerActive = false;
     this._pointerClient = null;
     this._mouseClient = null;
@@ -66,6 +66,11 @@ class Game {
     this.world.boss = null;
     this.bossSpawned = false;
     this.elapsed = 0;
+    this.evolutions = 0;
+    this.bossKills = 0;
+    this.bossScore = 0;
+    this._koStreak = 0;
+    this._lastKoAt = -Infinity;
     this.upgradeAt = GameConfig.evolution.firstAt;
     this.running = true;
     this.paused = false;
@@ -107,8 +112,7 @@ class Game {
     this.hexPattern = Sprites.buildHexPattern(this.ctx, region.base, region.line);
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
-    this.view = GameConfig.camera.baseView +
-      Math.min(GameConfig.camera.viewMaxExtra, this.player.lengthSegs * GameConfig.camera.viewPerSeg);
+    this.view = this._cameraView(this.player.lengthSegs);
 
     this._beginLoop();
     this.focusInput();
@@ -168,10 +172,10 @@ class Game {
     this.canvas.focus({ preventScroll: true });
   }
 
-  setDirection(angle, pointer) {
+  setDirection(angle, pointer, mode = 'pad') {
     if (!this.running || this.paused || !this.player || !this.player.alive || !Number.isFinite(angle)) return;
     this.player.targetAngle = angle;
-    this.steerMode = 'pad';
+    this.steerMode = mode === 'joystick' ? 'joystick' : 'pad';
     this._pointerActive = false;
     this._mouseTakeoverOrigin = pointer || (this._mouseClient && { ...this._mouseClient });
   }
@@ -237,8 +241,8 @@ class Game {
         if (e.type === 'pointerdown' && e.target === c) this.focusInput();
         return;
       }
-      if (e.target && e.target.closest && e.target.closest('button, #steerPad')) return;
-      if (mouse && e.type === 'pointermove' && (this.steerMode === 'keys' || this.steerMode === 'pad')) {
+      if (e.target && e.target.closest && e.target.closest('button, #steerPad, #joystick')) return;
+      if (mouse && e.type === 'pointermove' && ['keys', 'pad', 'joystick'].includes(this.steerMode)) {
         if (!this._mouseTakeoverOrigin) {
           this._mouseTakeoverOrigin = { x: e.clientX, y: e.clientY };
           return;
@@ -335,7 +339,7 @@ class Game {
       if (ax || ay) p.targetAngle = Math.atan2(ay, ax);
       return;
     }
-    if (this.steerMode === 'hold' || this.steerMode === 'pad') return;
+    if (['hold', 'pad', 'joystick'].includes(this.steerMode)) return;
 
     // ---- Mouse / touch mode: slither-style directional aim ----
     // The aim is the pointer direction from the snake's true screen
@@ -363,6 +367,7 @@ class Game {
     }
     for (const s of this.snakes) {
       const wasBoost = s.boosting;
+      s.peakLength = Math.max(s.peakLength || 0, s.lengthSegs);
       s.step(dt, this.world);
       // Boost drops orbs at the tail
       if (s.alive && wasBoost && s.boostDropAcc >= GameConfig.snake.boostDropEvery) {
@@ -438,8 +443,7 @@ class Game {
 
     // Camera
     const CAM = GameConfig.camera;
-    const view = CAM.baseView +
-      Math.min(CAM.viewMaxExtra, this.player.lengthSegs * CAM.viewPerSeg);
+    const view = this._cameraView(this.player.lengthSegs);
     const lambda = Math.min(1, dt * CAM.followLambda);
     this.cam.x += (this.player.x - this.cam.x) * lambda;
     this.cam.y += (this.player.y - this.cam.y) * lambda;
@@ -609,6 +613,11 @@ class Game {
 
   _kill(victim, killer, reason = 'unknown') {
     if (!victim.alive) return;
+    // This is the live arena placement at the instant of elimination.
+    const ranked = victim.isPlayer ? this.snakes.filter((s) => s.alive)
+      .sort((a, b) => b.score - a.score || b.lengthSegs - a.lengthSegs) : null;
+    const placement = ranked ? ranked.indexOf(victim) + 1 : null;
+    const population = ranked ? ranked.length : null;
     victim.alive = false;
     victim.boosting = false;
 
@@ -637,8 +646,11 @@ class Game {
       if (killer.isPlayer) {
         if (window.AudioSys) AudioSys.kill();
         if (window.Quests) Quests.event('ko', 1);
+        this._koStreak = this.elapsed - this._lastKoAt <= 6 ? this._koStreak + 1 : 1;
+        this._lastKoAt = this.elapsed;
+        const streak = this._koStreak === 2 ? 'DOUBLE KO! ' : this._koStreak >= 3 ? `${this._koStreak}x KO STREAK! ` : '';
         if (this.hooks.toast) {
-          this.hooks.toast(`Knocked out ${victim.name}  +${GameConfig.economy.killScore}`);
+          this.hooks.toast(`${streak}${victim.name}  +${GameConfig.economy.killScore}`);
         }
         Effects.spark(victim.x, victim.y, '#ffe148', 6);
         Effects.text(victim.x, victim.y - 22,
@@ -651,7 +663,7 @@ class Game {
     if (victim.isPlayer) {
       if (window.AudioSys) { AudioSys.end(); AudioSys.duck(0.5, 1.7); }
       // Enter slow-motion death cam; the end screen shows when it finishes
-      this._deathSummary = Object.assign(this._summary(), { reason, region: this.region.id });
+      this._deathSummary = Object.assign(this._summary(), { reason, region: this.region.id, placement, population });
       this._dying = 0.85;
       return;
     }
@@ -669,8 +681,10 @@ class Game {
 
   _killBoss() {
     const B = this.boss;
-    if (!B) return;
+    if (!B || !B.alive) return;
     const CFG = GameConfig.boss;
+    this.bossKills++;
+    this.bossScore += CFG.scoreReward;
     B.alive = false;
     this.boss = null;
     this.world.boss = null;
@@ -708,10 +722,23 @@ class Game {
       kills: this.player.kills,
       time: Math.floor(this.elapsed),
       length: Math.floor(this.player.lengthSegs),
+      peakLength: Math.floor(Math.max(this.player.peakLength || 0, this.player.lengthSegs)),
+      evolutions: this.evolutions,
+      bossKills: this.bossKills,
+      bossScore: this.bossScore,
+      mode: 'solo',
     };
   }
 
   /* ---------------- Rendering ---------------- */
+  _cameraView(length) {
+    const camera = GameConfig.camera;
+    const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+    // Keep the shorter screen dimension comparably zoomed in portrait and landscape.
+    const portraitScale = width && height ? Math.min(1, width / height) : 1;
+    return (camera.baseView + Math.min(camera.viewMaxExtra, length * camera.viewPerSeg)) * portraitScale;
+  }
+
   _resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -890,6 +917,24 @@ class Game {
         ctx.beginPath();
         ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
         ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Short speed streaks make boost visible without altering collision geometry.
+    if (s.boostSmooth > 0.1) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.globalAlpha = Math.min(0.8, s.boostSmooth * 0.7);
+      ctx.strokeStyle = hue;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      for (const y of [-1.5, -0.9, 0.9, 1.5]) {
+        ctx.beginPath();
+        ctx.moveTo(-s.radius * 1.7, y * s.radius);
+        ctx.lineTo(-s.radius * (3.2 + s.boostSmooth), y * s.radius);
+        ctx.stroke();
       }
       ctx.restore();
     }

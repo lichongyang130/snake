@@ -72,6 +72,9 @@ window.GameConfig = {
     killScore: 55,
     coinDivisor: 10,         // coins = max(coinMin, score / coinDivisor)
     coinMin: 10,
+    evolutionCoins: 5,      // per gene chosen in a solo run
+    bossCoins: 25,          // per Shadow Serpent defeated in a solo run
+    weekendSoloCoins: 5,    // local UTC weekend practice bonus
   },
 
   camera: {
