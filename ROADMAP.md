@@ -123,8 +123,8 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   rules if minors are a target audience
 - [EXTERNAL] Store compliance: app metadata, screenshots, privacy nutrition
   labels (Apple) / Data safety form (Google), content rating (IARC/PEGI)
-- [EXTERNAL] China market only: game license (版号), ICP filing, real-name and
-  minor playtime rules — a separate major track
+- [EXTERNAL] China market only: game publication license, ICP filing, real-name
+  and minor playtime rules — a separate major track
 - [EXTERNAL] Asset rights: confirm commercial license of all art/audio; keep
   purchase/creation records
 - [EXTERNAL] Company entity, merchant/tax setup to receive payments

@@ -20,7 +20,7 @@ the online button then reports the server as unavailable.
 
 ## Features
 
-- **Snake.io core gameplay** — steer with mouse / touch / arrow keys, eat glowing
+- **Snake.io core gameplay** — steer with mouse / touch / arrow keys / WASD, eat glowing
   orbs to grow, boost (burns length and drops orbs), crash into rivals' bodies to
   knock them out, live top-5 leaderboard.
 - **12 AI opponents** — they seek food, dodge bodies, avoid walls and respawn
@@ -69,6 +69,9 @@ js/main.js          Bootstrap
 server/index.js     Game server: static files + Socket.IO + authoritative sim
 server/game-sim.js  Server simulation (movement, eating, collisions, bots)
 server/PROTOCOL.md  Network protocol reference
+smoke-test.js       Headless game and UI smoke tests
+steering-test.js    Keyboard, pointer, touch and online steering tests
+tools/check_english.py  Project text and filename scan
 tools/make_music.py Music renderer (numpy synthesis -> OGG/MP3)
 assets/             Sprites, arena thumbnails, backgrounds, music
 docs/               Privacy Policy & Terms of Service draft templates
@@ -78,19 +81,25 @@ ROADMAP.md          Commercial roadmap checklist
 ## Development
 
 ```bash
-npm install          # test tooling (headless browser for smoke tests)
-npm run serve        # static server on :8000
-npm test             # headless smoke test against localhost:8000
+npm install          # test tooling (headless browser for browser tests)
+npm run serve        # game and multiplayer server on :8000
+npm test             # smoke and steering tests against localhost:8000
 ```
 
-CI (`.github/workflows/ci.yml`) runs syntax checks, a CJK-free scan of
-shipped files and the smoke test on every push. Commercial-readiness items
+CI (`.github/workflows/ci.yml`) runs syntax checks, an English-only text scan,
+and the browser tests on every push. Commercial-readiness items
 are tracked in `ROADMAP.md`.
 
 ## Controls
 
-| Action  | Input                             |
-|---------|-----------------------------------|
-| Steer   | Mouse / touch / arrow keys        |
-| Boost   | Space (hold) or bottom-right bolt |
-| Pause   | `Esc` or top-left button          |
+| Action | Input                                                        |
+|--------|--------------------------------------------------------------|
+| Steer  | Move the mouse, drag on the screen, or use arrow keys / WASD |
+| Boost  | Space (hold) or bottom-right bolt                            |
+| Pause  | `Esc` or top-left button                                    |
+
+Arrow keys and WASD point in the matching screen direction and can be
+combined for diagonals. Releasing the keys keeps that heading until another
+key is pressed or the mouse moves. On touch screens, drag in the desired
+direction; lifting your finger keeps the last heading. Online matches continue
+on the server while the pause menu is open.

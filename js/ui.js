@@ -123,13 +123,12 @@ const UI = {
     // Pause
     $('#btnPause').addEventListener('click', () => {
       AudioSys.click();
-      this.game.pause();
-      openModal('modalPause');
+      this._pauseActiveGame();
     });
     $('#btnResume').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalPause');
-      this.game.resume();
+      this._activeGame().resume();
     });
     $('#btnQuit').addEventListener('click', () => {
       AudioSys.click();
@@ -153,8 +152,8 @@ const UI = {
 
     // Boost button (press & hold)
     const boost = $('#btnBoost');
-    const boostOn = (e) => { e.preventDefault(); AudioSys.init(); this.game.setBoost(true); };
-    const boostOff = () => this.game.setBoost(false);
+    const boostOn = (e) => { e.preventDefault(); AudioSys.init(); this._activeGame().setBoost(true); };
+    const boostOff = () => this._activeGame().setBoost(false);
     boost.addEventListener('pointerdown', boostOn);
     boost.addEventListener('pointerup', boostOff);
     boost.addEventListener('pointercancel', boostOff);
@@ -209,12 +208,9 @@ const UI = {
       }
     });
 
-    // Escape pauses the game
+    // Escape pauses the active client, in either mode.
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.game.running && !this.game.paused) {
-        this.game.pause();
-        openModal('modalPause');
-      }
+      if (e.key === 'Escape') this._pauseActiveGame();
     });
 
     // Quick restart: Enter / R / Space on the end screen
@@ -239,13 +235,7 @@ const UI = {
     game.hooks.toast = (msg) => this.toast(msg);
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
     game.hooks.showEnd = (summary) => this.showEnd(summary);
-    game.hooks.autoPause = () => {
-      const g = (this.onlineGame && this.onlineGame.running) ? this.onlineGame : this.game;
-      if (g.running && !g.paused) {
-        g.pause();
-        openModal('modalPause');
-      }
-    };
+    game.hooks.autoPause = () => this._pauseActiveGame();
     if (this.onlineGame) Object.assign(this.onlineGame.hooks, game.hooks);
 
     // Apply saved settings
@@ -255,6 +245,20 @@ const UI = {
     AudioSys.setMusicVol(this.save.musicVol);
 
     this.refreshAll();
+  },
+
+  _activeGame() {
+    return this._lastMode === 'online' && this.onlineGame ? this.onlineGame : this.game;
+  },
+
+  _pauseActiveGame() {
+    const game = this._activeGame();
+    if (!game || !game.running || game.paused) return;
+    game.pause();
+    $('#pauseMessage').textContent = game.online
+      ? 'The online match continues while this menu is open.'
+      : 'Take a break. Resume anytime.';
+    openModal('modalPause');
   },
 
   refreshAll() {
@@ -309,6 +313,7 @@ const UI = {
   },
 
   async startOnline() {
+    this._lastMode = 'online';
     closeModal('modalPause');
     closeModal('modalEnd');
     this._shownScore = 0;

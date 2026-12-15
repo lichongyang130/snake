@@ -184,6 +184,8 @@ io.on('connection', (socket) => {
     const snakeId = room.sockets.get(socket.id);
     room.sockets.delete(socket.id);
     if (!snakeId) return;
+    // A lost connection must not leave boost held throughout the grace period.
+    room.sim.setInput(snakeId, undefined, false);
 
     const token = socket.data.token;
     if (token) {

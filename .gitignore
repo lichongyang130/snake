@@ -4,6 +4,8 @@ google_drive/
 
 # Dev tooling
 node_modules/
+__pycache__/
+*.py[cod]
 
 # Test artifacts
 test-*.png

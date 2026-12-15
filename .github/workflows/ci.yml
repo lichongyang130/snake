@@ -19,21 +19,18 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in js/*.js server/*.js smoke-test.js; do
+          for f in js/*.js server/*.js smoke-test.js steering-test.js; do
             node --check "$f"
           done
 
-      - name: Verify no CJK characters in shipped files
-        run: |
-          if grep -rnP '[\x{4e00}-\x{9fff}]' index.html css js README.md ROADMAP.md docs; then
-            echo "CJK characters found in shipped files" && exit 1
-          fi
+      - name: Verify no CJK characters in project text
+        run: python3 tools/check_english.py
 
       - name: Start game server
         run: node server/index.js &
 
-      - name: Headless smoke test
-        run: node smoke-test.js
+      - name: Headless browser tests
+        run: npm test
 
       - name: Upload screenshots
         if: always()

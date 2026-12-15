@@ -11,10 +11,15 @@ class OnlineGame extends Game {
     this._board = null;
     this._inputAcc = 0;
     this._netId = null;
+    this._waitingForSelf = true;
     this.online = true;
   }
 
   async startOnline(skinId, name = 'Player') {
+    // Starting a new match must not reuse a socket already attached to the
+    // previous match. Automatic reconnection is handled separately.
+    if (NetClient.socket) NetClient.disconnect();
+    this._resetInput();
     this.region = REGIONS[0];
     this.foods = [];
     this.snakes = [];
@@ -31,6 +36,9 @@ class OnlineGame extends Game {
     this._snaps = [];
     this._serverSelf = null;
     this._board = null;
+    this._netId = null;
+    this._waitingForSelf = true;
+    this._inputAcc = 0;
 
     this.player = new Snake(this.world.size / 2, this.world.size / 2, 0, {
       name: 'You', skin: skinId, isPlayer: true,
@@ -38,21 +46,26 @@ class OnlineGame extends Game {
     });
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
+    this.view = GameConfig.camera.baseView +
+      Math.min(GameConfig.camera.viewMaxExtra, this.player.lengthSegs * GameConfig.camera.viewPerSeg);
     this.hexPattern = Sprites.buildHexPattern(this.ctx, this.region.base, this.region.line);
 
     // Network callbacks
+    NetClient.onWelcome = (d) => this._onWelcome(d);
     NetClient.onSnapshot = (d) => this._onSnapshot(d);
     NetClient.onFood = (d) => this._onFood(d);
     NetClient.onEvent = (ev) => this._onEvent(ev);
     NetClient.onDied = (ev) => this._onDied(ev);
     NetClient.onDisconnect = () => {
+      this._waitingForSelf = true;
+      this._serverSelf = null;
+      if (this.player) this.player.boosting = false;
       if (this.hooks.toast) this.hooks.toast('Connection lost - reconnecting...');
     };
 
     this._beginLoop();
 
     const welcome = await NetClient.connect({ name, skin: skinId });
-    this._netId = welcome.id;
     if (this.hooks.toast) this.hooks.toast('Online: connected - good luck!');
     if (window.AudioSys) AudioSys.init();
     return welcome;
@@ -65,13 +78,40 @@ class OnlineGame extends Game {
   }
 
   /* ---------------- network input ---------------- */
+  _onWelcome(d) {
+    const reconnecting = this._netId !== null;
+    this._netId = d.id;
+    this._waitingForSelf = true;
+    this._serverSelf = null;
+    this._snaps = [];
+    if (reconnecting && this.hooks.toast) {
+      this.hooks.toast(d.resumed ? 'Reconnected - control restored' : 'Reconnected - new snake spawned');
+    }
+  }
+
   _onSnapshot(d) {
     this._snaps.push(d);
     if (this._snaps.length > 10) this._snaps.shift();
     this._board = d.board;
     if (this._netId) {
       const me = d.snakes.find((s) => s.id === this._netId);
-      if (me) this._serverSelf = me;
+      if (me) {
+        this._serverSelf = me;
+        if (this._waitingForSelf) {
+          // Start or resume prediction from the actual server position and
+          // heading instead of pulling a locally spawned snake across the map.
+          const p = this.player;
+          const heldTarget = p.targetAngle;
+          p.x = me.x; p.y = me.y; p.angle = me.a;
+          p.targetAngle = this.steerMode === 'keys' || this.steerMode === 'hold'
+            ? heldTarget : me.a;
+          p.lengthSegs = me.len; p.score = me.score; p.kills = me.kills;
+          p.trail = [];
+          this.cam.x = me.x; this.cam.y = me.y;
+          this._inputAcc = 0;
+          this._waitingForSelf = false;
+        }
+      }
     }
   }
 
@@ -118,9 +158,11 @@ class OnlineGame extends Game {
 
   /* ---------------- per-frame update (prediction + interpolation) ---- */
   _update(dt) {
-    // Predict our own snake locally for instant response
-    if (this.player.alive) {
+    // Do not predict or send input against an unknown or stale server state.
+    if (this.player.alive && !this._waitingForSelf && NetClient.joined) {
       this._steerPlayer(dt);
+      // Smooth local prediction runs every render frame; the server remains
+      // authoritative and can correct accumulated positional error below.
       this.player.step(dt, this.world);
 
       // Soft-correct toward the authoritative copy
@@ -132,8 +174,11 @@ class OnlineGame extends Game {
           this.player.y = ss.y;
           this.player.trail = [];
         } else {
-          this.player.x += (ss.x - this.player.x) * 0.12;
-          this.player.y += (ss.y - this.player.y) * 0.12;
+          // Use a time-based blend so high-refresh displays do not apply a
+          // stronger pull toward an older snapshot on every extra frame.
+          const blend = 1 - Math.exp(-4 * dt);
+          this.player.x += (ss.x - this.player.x) * blend;
+          this.player.y += (ss.y - this.player.y) * blend;
         }
         this.player.lengthSegs += (ss.len - this.player.lengthSegs) * 0.12;
         this.player.score += (ss.score - this.player.score) * 0.22;

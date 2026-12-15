@@ -37,8 +37,11 @@ class Game {
     // Performance watchdog state
     this.lowQuality = false;
     this.forceLow = false;
-    this.steerMode = 'mouse';     // 'mouse' | 'keys'
-    this._pointerActive = false;  // becomes true on first pointer move
+    this.steerMode = 'mouse';     // 'mouse' | 'keys' | 'hold'
+    this._pointerActive = false;
+    this._pointerClient = null;
+    this._steerTouchId = null;
+    this._lastPointerType = null;
     this._fpsAcc = 0;
     this._fpsN = 0;
     this._fpsTime = 0;
@@ -52,6 +55,7 @@ class Game {
 
   /* ---------------- Match lifecycle ---------------- */
   start(region, skinId) {
+    this._resetInput();
     this.region = region;
     this.foods = [];
     this.snakes = [];
@@ -100,6 +104,8 @@ class Game {
     this.hexPattern = Sprites.buildHexPattern(this.ctx, region.base, region.line);
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
+    this.view = GameConfig.camera.baseView +
+      Math.min(GameConfig.camera.viewMaxExtra, this.player.lengthSegs * GameConfig.camera.viewPerSeg);
 
     this._beginLoop();
     if (window.AudioSys) AudioSys.init();
@@ -135,6 +141,8 @@ class Game {
   stop() {
     this.running = false;
     this.paused = false;
+    if (this.player) this.player.boosting = false;
+    this._resetInput();
     cancelAnimationFrame(this.raf);
   }
 
@@ -142,6 +150,7 @@ class Game {
     if (!this.running || this.paused) return;
     this.paused = true;
     if (this.player) this.player.boosting = false;
+    this._resetInput();
   }
 
   resume() {
@@ -158,32 +167,81 @@ class Game {
   }
 
   /* ---------------- Input ---------------- */
+  _resetInput() {
+    this.keys = {};
+    this.steerMode = 'mouse';
+    this._pointerActive = false;
+    this._pointerClient = null;
+    this._steerTouchId = null;
+    this._lastPointerType = null;
+  }
+
+  _setPointer(clientX, clientY) {
+    const r = this.canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    // Translate viewport coordinates into the canvas's CSS coordinate space.
+    this.pointer.x = (clientX - r.left) * this.canvas.clientWidth / r.width;
+    this.pointer.y = (clientY - r.top) * this.canvas.clientHeight / r.height;
+    this._pointerClient = { x: clientX, y: clientY };
+    return true;
+  }
+
   _bindInput() {
     const c = this.canvas;
-    // Pointer aiming is tracked at window level so overlays (HUD buttons,
-    // toasts) can never starve it. Buttons are excluded so tapping BOOST
-    // does not swing the aim toward the screen corner.
+    // Track pointer aiming outside the canvas too, but never treat UI buttons
+    // as steering input. A separate steering finger can coexist with BOOST.
     const trackPointer = (e) => {
+      if (!this.running || this.paused || !this.player || !this.player.alive) return;
       if (e.target && e.target.closest && e.target.closest('button')) return;
-      const r = c.getBoundingClientRect();
-      this.pointer.x = e.clientX - r.left;
-      this.pointer.y = e.clientY - r.top;
+      if (e.type === 'pointermove' && e.pointerType !== 'touch' &&
+          this._lastPointerType === e.pointerType && this._pointerClient &&
+          e.clientX === this._pointerClient.x && e.clientY === this._pointerClient.y) return;
+      if (e.pointerType === 'touch') {
+        if (e.type === 'pointerdown') {
+          if (this._steerTouchId !== null) return;
+          const r = c.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right ||
+              e.clientY < r.top || e.clientY > r.bottom) return;
+          this._steerTouchId = e.pointerId;
+        } else if (e.pointerId !== this._steerTouchId) {
+          return;
+        }
+      }
+      if (!this._setPointer(e.clientX, e.clientY)) return;
       this._pointerActive = true;
+      this._lastPointerType = e.pointerType;
       this.steerMode = 'mouse';
+      // Also handle taps and quick input that can occur between two frames.
+      this._steerPlayer();
+    };
+    const releaseTouch = (e) => {
+      if (e.pointerType !== 'touch' || e.pointerId !== this._steerTouchId) return;
+      this._steerTouchId = null;
+      if (this.steerMode === 'mouse' && this._lastPointerType === 'touch') {
+        this._pointerActive = false;
+        this.steerMode = 'hold';
+      }
     };
     window.addEventListener('pointermove', trackPointer);
     window.addEventListener('pointerdown', trackPointer);
+    window.addEventListener('pointerup', releaseTouch);
+    window.addEventListener('pointercancel', releaseTouch);
     window.addEventListener('keydown', (e) => {
+      if (!this.running || this.paused || !this.player || !this.player.alive) return;
+      const target = e.target;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       const key = e.key.toLowerCase();
       if (e.code === 'Space') {
         e.preventDefault();
         this.setBoost(true);
       }
-      if (key.startsWith('arrow') || 'wasd'.includes(key)) {
+      if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(key)) {
         e.preventDefault();
-        this.steerMode = 'keys';
+        // Repeated keydown events must not steal control from a moved mouse.
+        if (!this.keys[key]) this.steerMode = 'keys';
+        this.keys[key] = true;
+        if (this.steerMode === 'keys') this._steerPlayer();
       }
-      this.keys[key] = true;
     });
     window.addEventListener('keyup', (e) => {
       const key = e.key.toLowerCase();
@@ -191,14 +249,14 @@ class Game {
       this.keys[key] = false;
     });
     window.addEventListener('resize', () => this._resize());
-    window.addEventListener('blur', () => {
+    const loseFocus = () => {
+      this._resetInput();
+      if (this.player) this.player.boosting = false;
       if (this.running && !this.paused && this.hooks.autoPause) this.hooks.autoPause();
-    });
+    };
+    window.addEventListener('blur', loseFocus);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && this.running && !this.paused &&
-          this.hooks.autoPause) {
-        this.hooks.autoPause();
-      }
+      if (document.visibilityState === 'hidden') loseFocus();
     });
   }
 
@@ -207,33 +265,33 @@ class Game {
     if (!p || !p.alive) return;
     const k = this.keys;
 
-    // ---- Keyboard mode: arrows / WASD own the aim until the mouse moves ----
-    const left = k['arrowleft'] || k['a'];
-    const right = k['arrowright'] || k['d'];
-    const up = k['arrowup'] || k['w'];
-    const down = k['arrowdown'] || k['s'];
-    if (this.steerMode === 'keys' && (left || right || up || down)) {
-      const turn = 5.2 * dt;
-      if (left) p.targetAngle -= turn;
-      if (right) p.targetAngle += turn;
-      if (!left && !right) {
-        if (up) p.targetAngle = p.angle;            // hold straight
-        if (down) p.targetAngle = p.angle + Math.PI; // U-turn
-      }
+    // ---- Keyboard mode: ABSOLUTE directions (classic snake feel) ----
+    // Up points the snake north, Left west, etc.; combos give diagonals.
+    // Releasing every key holds the current heading. Only an actual pointer
+    // move hands control back to mouse steering - a parked cursor must
+    // never steal the aim again.
+    if (this.steerMode === 'keys') {
+      const ax = (k['arrowright'] || k['d'] ? 1 : 0) - (k['arrowleft'] || k['a'] ? 1 : 0);
+      const ay = (k['arrowdown'] || k['s'] ? 1 : 0) - (k['arrowup'] || k['w'] ? 1 : 0);
+      if (ax || ay) p.targetAngle = Math.atan2(ay, ax);
       return;
     }
+    if (this.steerMode === 'hold') return;
 
-    // ---- Mouse / touch mode: aim at the pointer in WORLD space ----
-    // Using the player's true world position (not screen center) keeps the
-    // aim accurate while the camera is still catching up.
+    // ---- Mouse / touch mode: slither-style directional aim ----
+    // The aim is the pointer direction from the snake's true screen
+    // position (not screen center), so it stays accurate while the camera
+    // is still catching up after a hard turn.
     if (!this._pointerActive) return; // no pointer yet: keep current heading
-    const w = this.canvas.clientWidth || 1;
-    const h = this.canvas.clientHeight || 1;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (!w || !h) return; // canvas not laid out yet: keep current heading
     const worldPerCss = (this.view || 1200) / w;
     const wx = (this.pointer.x - w / 2) * worldPerCss + this.cam.x;
     const wy = (this.pointer.y - h / 2) * worldPerCss + this.cam.y;
     const dx = wx - p.x, dy = wy - p.y;
-    if (Math.hypot(dx, dy) * worldPerCss > 14) p.targetAngle = Math.atan2(dy, dx);
+    // deadzone in screen px (world delta / worldPerCss = screen px)
+    if (Math.hypot(dx, dy) / worldPerCss > 24) p.targetAngle = Math.atan2(dy, dx);
   }
 
   /* ---------------- Update ---------------- */
@@ -603,8 +661,9 @@ class Game {
     this.dpr = dpr;
     this.cssW = w;
     this.cssH = h;
-    this.pointer.x = w / 2 + 80;
-    this.pointer.y = h / 2;
+    if (this._pointerActive && this._pointerClient) {
+      this._setPointer(this._pointerClient.x, this._pointerClient.y);
+    }
     // Cache the screen-space vignette gradient (was rebuilt every frame)
     const pw = this.canvas.width, ph = this.canvas.height;
     const vig = this.ctx.createRadialGradient(

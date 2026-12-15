@@ -40,10 +40,6 @@ window.NetClient = {
       const onWelcome = (data) => {
         if (settled) return;
         settled = true;
-        this.playerId = data.id;
-        this.roomId = data.room || null;
-        this.resumed = !!data.resumed;
-        this.joined = true;
         clearTimeout(timer);
         resolve(data);
       };
@@ -55,13 +51,8 @@ window.NetClient = {
       }, timeoutMs);
 
       this.socket.once('welcome', onWelcome);
-      if (this.socket.connected) {
-        this.socket.emit('join', this._joinInfo);
-      } else {
-        this.socket.once('connect', () => {
-          this.socket.emit('join', this._joinInfo);
-        });
-      }
+      // _bind handles both the initial connection and later reconnects.
+      if (this.socket.connected) this.socket.emit('join', this._joinInfo);
     });
   },
 
@@ -70,6 +61,15 @@ window.NetClient = {
     // Auto-rejoin after a dropped connection (new id assigned by the server)
     s.on('connect', () => {
       if (this._joinInfo && !this.joined) s.emit('join', this._joinInfo);
+    });
+    // Welcome can arrive again after a reconnect; restore input delivery and
+    // report the new identity every time, not just for the initial join.
+    s.on('welcome', (data) => {
+      this.playerId = data.id;
+      this.roomId = data.room || null;
+      this.resumed = !!data.resumed;
+      this.joined = true;
+      if (this.onWelcome) this.onWelcome(data);
     });
     s.on('disconnect', () => {
       this.joined = false;
@@ -102,6 +102,7 @@ window.NetClient = {
   },
 
   /* Hooks (assigned by OnlineGame) */
+  onWelcome: null,
   onSnapshot: null,
   onFood: null,
   onEvent: null,

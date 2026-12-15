@@ -110,6 +110,7 @@ const unfreeze = (page) => page.evaluate(() => {
   await freeze(page);
   await page.screenshot({ path: 'test-pause.png', timeout: 20000 });
   await page.click('#btnResume');
+  await unfreeze(page);
 
   // Quit to home, then browse shop & regions
   await page.click('#btnPause');
@@ -223,16 +224,27 @@ const unfreeze = (page) => page.evaluate(() => {
     g.cam.x = 2000 - 400;
     g._steerPlayer(0.016);
     out.lagAim = Math.cos(p.targetAngle) < -0.5;
-    // 3) keyboard mode must ignore the parked mouse
+    // 3) keyboard = ABSOLUTE directions: Left points the snake west
     g.cam.x = 2000;
-    const before = p.targetAngle;
     g.steerMode = 'keys'; g.keys['arrowleft'] = true;
-    g._steerPlayer(0.5);
+    g._steerPlayer(0.016);
     g.keys['arrowleft'] = false;
-    out.keysTurn = (before - p.targetAngle) > 2.4 && (before - p.targetAngle) < 2.8;
+    out.keysTurn = Math.abs(Math.atan2(Math.sin(p.targetAngle - Math.PI),
+      Math.cos(p.targetAngle - Math.PI))) < 0.01;
+    // 3b) Up+Right = diagonal north-east
+    g.keys['arrowup'] = true; g.keys['arrowright'] = true;
+    g._steerPlayer(0.016);
+    g.keys['arrowup'] = false; g.keys['arrowright'] = false;
+    out.keysDiagonal = Math.abs(Math.atan2(Math.sin(p.targetAngle + Math.PI / 4),
+      Math.cos(p.targetAngle + Math.PI / 4))) < 0.01;
+    // 3c) releasing all keys holds the heading - the parked mouse must
+    //     NOT steal the aim back
+    const held = p.targetAngle;
+    g._steerPlayer(0.016);
+    out.keysHold = p.targetAngle === held;
     // 4) before any pointer activity the heading must not drift
     p.targetAngle = 1.234;
-    g._pointerActive = false;
+    g._pointerActive = false; g.steerMode = 'mouse';
     g._steerPlayer(0.016);
     out.noDrift = p.targetAngle === 1.234;
     g.stop();
@@ -294,7 +306,8 @@ const unfreeze = (page) => page.evaluate(() => {
     !onlineState.room || !onlineState.resumeToken ||
     quests.n !== 3 || quests.reward <= 0 || !quests.allClaimed ||
     skins.total < 10 || !skins.loaded ||
-    !steer.aimRight || !steer.lagAim || !steer.keysTurn || !steer.noDrift;
+    !steer.aimRight || !steer.lagAim || !steer.keysTurn || !steer.noDrift ||
+    !steer.keysDiagonal || !steer.keysHold;
   await browser.close();
   process.exit(fail ? 1 : 0);
 })();

@@ -71,7 +71,7 @@
       <div class="setting-row">Sound FX <button class="toggle" id="soundToggle">ON</button></div>
       <div class="setting-row">SFX Volume <input type="range" id="sfxVol" min="0" max="100" value="80"></div>
       <div class="setting-row">Performance Mode <button class="toggle" id="perfToggle">OFF</button></div>
-      <div class="setting-row">Steering <span>Mouse / Touch / Arrow keys</span></div>
+      <div class="setting-row">Steering <span>Mouse / Touch / Arrow keys / WASD</span></div>
       <div class="setting-row">Boost <span>Space / Bottom-right button</span></div>
       <button class="btn bottom-button" id="btnResetSave">RESET LOCAL SAVE</button>
       <button class="btn bottom-button" data-page="home" style="right:3%;left:auto;transform:none">BACK TO HOME</button>
@@ -95,6 +95,10 @@
         <div class="boss-msg" id="bossMessage">Shadow Serpent</div>
         <div class="boss-bar"><div class="boss-hp" id="bossHp"></div></div>
       </div>
+      <div class="control-hint">
+        <span class="fine-hint">Move mouse or use arrow keys / WASD</span>
+        <span class="touch-hint">Touch and drag to steer</span>
+      </div>
       <div class="game-actions">
         <button class="btn round boost" id="btnBoost">&#9889;</button>
       </div>
@@ -106,7 +110,7 @@
   <div class="modal" id="modalPause">
     <div class="dialog">
       <h2>GAME PAUSED</h2>
-      <p>Take a break. Resume anytime.</p>
+      <p id="pauseMessage">Take a break. Resume anytime.</p>
       <div class="choices">
         <button class="btn" id="btnResume">RESUME</button>
         <button class="btn" id="btnQuit">QUIT MATCH</button>
@@ -150,7 +154,7 @@
     <div class="dialog">
       <h2>ROOKIE GUIDE</h2>
       <p>
-        <b>STEER</b> &mdash; mouse / touch, or arrow keys<br>
+        <b>STEER</b> &mdash; move the mouse, drag on the screen, or use arrow keys / WASD<br>
         <b>BOOST</b> &mdash; hold <b>Space</b> or the bolt button (burns length)<br>
         <b>GROW</b> &mdash; eat orbs; crash into rivals' bodies to KO them<br>
         <b>EVOLVE</b> &mdash; high score triggers <b>Gene Evolution</b>; even higher summons the <b>BOSS</b><br>
