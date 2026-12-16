@@ -10,7 +10,37 @@
   Sprites.load().then(() => {
     UI.init(game, onlineGame);
     console.log('SNAKE: Evolution Adventure ready.');
+    setupCloud();
   });
+
+  /* Remote config + cloud sync boot: guest sign-in first so rollout and A/B
+   * resolve per player, then apply tunables and (when the cloudSync feature
+   * is enabled by remote config) reconcile the save. Never rejects. */
+  async function setupCloud() {
+    try {
+      let signedIn = false;
+      if (window.CloudSync) signedIn = await CloudSync.init();
+      if (window.RemoteConfig) {
+        await RemoteConfig.load(signedIn && CloudSync.token ? { authHeaders: CloudSync.authHeaders() } : {});
+        if (window.GameConfig && RemoteConfig.updateRequired(GameConfig.version)) {
+          console.info(`SNAKE: a newer build is available (min ${RemoteConfig.config.minVersion}).`);
+        }
+      }
+      if (signedIn && window.CloudSync && UI.save) {
+        if (CloudSync.featureEnabled('cloudSync')) await CloudSync.syncNow(UI.save);
+        const blocks = await CloudSync.getBlocks();
+        UI._blocks = blocks;
+        if (UI.save && CloudSync.featureEnabled('cloudSync')) {
+          const gifts = await CloudSync.claimInbox(UI.save);
+          if (gifts.length) UI.persist();
+        }
+      }
+      if (UI.refreshSafety) UI.refreshSafety();
+    } catch (error) {
+      // Cloud features are optional; the game must boot without them.
+      console.info('SNAKE: cloud features unavailable, playing local-only.');
+    }
+  }
 
   // Preload music tracks in the background
   AudioSys.loadMusic();

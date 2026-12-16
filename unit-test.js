@@ -485,6 +485,202 @@ test('api: reports, block lists, admin mail and bans', async () => {
   assert.equal(back.status, 200);
 });
 
+/* ================= remote config client ================= */
+const RemoteConfigClient = require('./js/remote-config.js');
+
+test('remote-config: applies tunables to known leaves only', () => {
+  const gameConfig = { snake: { speedBase: 148, boostCostPerSec: 2.2 }, world: { size: 4200 }, music: { on: true } };
+  const applied = RemoteConfigClient.mergeTunables(gameConfig, {
+    snake: { speedBase: 160, boostCostPerSec: 'fast', hack: 1 },
+    world: { size: 5000 },
+    unknownSection: { x: 1 },
+    music: { on: false },
+  });
+  assert.equal(applied, 3);
+  assert.equal(gameConfig.snake.speedBase, 160);
+  assert.equal(gameConfig.snake.boostCostPerSec, 2.2);   // type mismatch ignored
+  assert.equal(gameConfig.snake.hack, undefined);         // unknown leaf ignored
+  assert.equal(gameConfig.world.size, 5000);
+  assert.equal(gameConfig.music.on, false);
+});
+
+test('remote-config: load failure keeps defaults; version gate works', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  const config = await RemoteConfigClient.load();
+  assert.equal(RemoteConfigClient.status, 'failed');
+  assert.equal(RemoteConfigClient.feature('cloudSync'), false);
+  assert.deepEqual(config.features, {});
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ version: '3.2.0', minVersion: '3.1.0', features: { cloudSync: true }, tunables: {}, ab: {} }),
+  });
+  await RemoteConfigClient.load();
+  assert.equal(RemoteConfigClient.status, 'ready');
+  assert.equal(RemoteConfigClient.feature('cloudSync'), true);
+  assert.equal(RemoteConfigClient.updateRequired('3.0.0'), true);
+  assert.equal(RemoteConfigClient.updateRequired('3.1.0'), false);
+  assert.equal(RemoteConfigClient.updateRequired('4.0.0'), false);
+  globalThis.fetch = originalFetch;
+});
+
+/* ================= cloud sync client ================= */
+const { createCloudSync } = require('./js/cloud-sync.js');
+const SaveMergeClient = require('./js/save-merge.js');
+
+function memoryStorage(seed = {}) {
+  const data = { ...seed };
+  return {
+    data,
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => { data[key] = String(value); },
+    removeItem: (key) => { delete data[key]; },
+  };
+}
+
+/* Minimal in-memory replica of the server save endpoint. */
+function fakeSaveServer() {
+  const state = { revision: 0, updatedAt: 0, data: {} };
+  const fetchImpl = async (url, options = {}) => {
+    const method = options.method || 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    const respond = (status, payload) => ({ ok: status < 400, status, json: async () => payload });
+    if (url === '/api/auth/guest') return respond(200, { token: 'tok-1', playerId: 'p-test' });
+    if (url === '/api/profile') return respond(200, { playerId: 'p-test' });
+    if (url === '/api/save' && method === 'GET') return respond(200, { ...state });
+    if (url === '/api/save' && method === 'PUT') {
+      if (body.revision < state.revision) return respond(409, { error: 'stale-revision', server: { ...state } });
+      if (body.revision === state.revision && body.updatedAt < state.updatedAt) {
+        return respond(409, { error: 'rollback', server: { ...state } });
+      }
+      const merged = body.mode === 'merge' ? SaveMergeClient.mergeSaves(state.data, body.data) : body.data;
+      state.revision += 1;
+      state.updatedAt = Math.max(state.updatedAt, body.updatedAt);
+      state.data = merged;
+      return respond(200, { ...state, merged: body.mode === 'merge' });
+    }
+    if (url === '/api/scores') return respond(200, { accepted: true, rank: 3 });
+    if (url === '/api/reports') return respond(200, { recorded: true });
+    if (url === '/api/blocks' && method === 'GET') return respond(200, { blocks: ['Troll'] });
+    if (url === '/api/blocks' && method === 'PUT') return respond(200, { blocks: body.blocks });
+    if (url === '/api/inbox' && method === 'GET') return respond(200, { gifts: [{ id: 'g1', coins: 30, item: 'giant' }] });
+    if (url === '/api/inbox/claim') return respond(200, { gift: { id: 'g1', claimed: true } });
+    return respond(404, { error: 'not-found' });
+  };
+  return { state, fetchImpl };
+}
+
+const enabledConfig = { feature: (name) => ['cloudSync', 'leaderboardSubmit'].includes(name) };
+
+test('cloud-sync: guest init persists token and player id', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl } = fakeSaveServer();
+  const sync = createCloudSync({ storage, fetchImpl, RemoteConfig: enabledConfig, SaveMerge: SaveMergeClient });
+  const ok = await sync.init();
+  assert.equal(ok, true);
+  assert.equal(sync.status, 'signed-in');
+  assert.equal(storage.getItem('snake-cloud-token'), 'tok-1');
+  assert.equal(storage.getItem('snake-cloud-player'), 'p-test');
+  assert.ok(storage.getItem('snake-device-id'));
+});
+
+test('cloud-sync: push bumps revision; feature gate blocks schedulePush', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, state } = fakeSaveServer();
+  const sync = createCloudSync({ storage, fetchImpl, RemoteConfig: enabledConfig, SaveMerge: SaveMergeClient });
+  await sync.init();
+  const save = { best: 100, bought: ['blue-snake'] };
+  const pushed = await sync.push(save);
+  assert.equal(pushed.revision, 1);
+  assert.equal(sync.serverRevision, 1);
+  // Disabled feature: schedulePush must not fire a request.
+  const countingFetch = async (url, options) => {
+    if (url === '/api/save') throw new Error('save endpoint must not be called');
+    return fetchImpl(url, options);
+  };
+  const gated = createCloudSync({
+    storage: memoryStorage(), fetchImpl: countingFetch,
+    RemoteConfig: { feature: () => false }, SaveMerge: SaveMergeClient,
+  });
+  await gated.init();
+  gated.schedulePush({ best: 1 });
+  await new Promise((resolve) => setTimeout(resolve, 2700));
+  assert.equal(state.revision, 1);
+});
+
+test('cloud-sync: 409 conflict pulls, merges and retries', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, state } = fakeSaveServer();
+  const sync = createCloudSync({ storage, fetchImpl, RemoteConfig: enabledConfig, SaveMerge: SaveMergeClient });
+  await sync.init();
+  // Another device pushed first: server is ahead of our cached revision 0.
+  state.revision = 3;
+  state.updatedAt = 5000;
+  state.data = { best: 800, bought: ['blue-snake'], playerName: 'Other' };
+  const save = { best: 500, bought: ['pink-cat'], playerName: 'Me' };
+  const result = await sync.push(save);
+  assert.ok(result, 'conflict must resolve');
+  assert.equal(state.revision, 4);
+  assert.equal(save.best, 800, 'counters take the max');
+  assert.deepEqual(save.bought, ['blue-snake', 'pink-cat'], 'arrays union');
+  assert.equal(save.playerName, 'Other', 'strings keep server value');
+  assert.equal(sync.serverRevision, 4);
+});
+
+test('cloud-sync: pull reconciles server-ahead state into the local save', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, state } = fakeSaveServer();
+  const sync = createCloudSync({ storage, fetchImpl, RemoteConfig: enabledConfig, SaveMerge: SaveMergeClient });
+  await sync.init();
+  state.revision = 2;
+  state.updatedAt = 9000;
+  state.data = { coins: 400, missions: { items: [{ id: 'day-x', claimed: true }] } };
+  const save = { coins: 100, missions: { items: [{ id: 'day-x', claimed: false }] } };
+  const pulled = await sync.pull(save);
+  assert.equal(pulled.coins, 400);
+  assert.equal(save.missions.items[0].claimed, true, 'progress booleans never revert');
+});
+
+test('cloud-sync: scores gated by feature; reports, blocks and inbox work', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl } = fakeSaveServer();
+  const sync = createCloudSync({ storage, fetchImpl, RemoteConfig: enabledConfig, SaveMerge: SaveMergeClient });
+  await sync.init();
+  const score = await sync.submitScore({ score: 500, durationMs: 60000 });
+  assert.equal(score.accepted, true);
+  const report = await sync.report('Troll', 'abuse');
+  assert.equal(report.recorded, true);
+  const blocks = await sync.getBlocks();
+  assert.deepEqual(blocks, ['Troll']);
+  const saved = await sync.setBlocks(['Troll', 'Spammer']);
+  assert.deepEqual(saved, ['Troll', 'Spammer']);
+  const save = { coins: 10, giftInbox: [] };
+  const gifts = await sync.claimInbox(save);
+  assert.equal(gifts.length, 1);
+  assert.equal(save.coins, 40, 'gift coins applied locally');
+  assert.deepEqual(save.giftInbox, ['giant']);
+  // Feature off: score submission is skipped entirely.
+  const gated = createCloudSync({
+    storage: memoryStorage(), fetchImpl: async (url) => {
+      if (url === '/api/scores') throw new Error('must not submit');
+      return fetchImpl(url);
+    },
+    RemoteConfig: { feature: (name) => name === 'cloudSync' }, SaveMerge: SaveMergeClient,
+  });
+  await gated.init();
+  assert.equal(await gated.submitScore({ score: 1, durationMs: 1000 }), null);
+});
+
+test('save-merge: progress-like booleans take OR, settings stay last-write', () => {
+  const merged = SaveMergeClient.mergeSaves(
+    { dailyChallenge: { claimed: false, completed: false }, music: false, perf: true },
+    { dailyChallenge: { claimed: true, completed: false }, music: true, perf: false },
+  );
+  assert.equal(merged.dailyChallenge.claimed, true, 'claim survives older snapshot');
+  assert.equal(merged.music, false, 'setting follows server (last-write)');
+  assert.equal(merged.perf, true, 'setting follows server (last-write)');
+});
+
 test('api: shutdown', async () => {
   if (!apiServer) return;
   await new Promise((resolve) => apiServer.close(resolve));

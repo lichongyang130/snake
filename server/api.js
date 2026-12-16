@@ -153,6 +153,7 @@ function createApi(options = {}) {
   const claimsLog = new JsonlFile(path.join(dataDir, 'claims.jsonl'));
   const scoresLog = new JsonlFile(path.join(dataDir, 'scores.jsonl'));
   const reportsLog = new JsonlFile(path.join(dataDir, 'reports.jsonl'));
+  const anomaliesLog = new JsonlFile(path.join(dataDir, 'anomalies.jsonl'));
   const claimIndex = new Map(); // idempotency key -> stored response
   for (const record of claimsLog.readTail(20000)) {
     if (record && record.key && !claimIndex.has(record.key)) claimIndex.set(record.key, record);
@@ -374,7 +375,7 @@ function createApi(options = {}) {
 
     if (route === 'auth/guest' && method === 'POST') {
       const ip = clientIp(req);
-      if (!allow(`auth:${ip}`, 20, 60000, now)) { json(res, 429, { error: 'rate-limited' }); return; }
+      if (!allow(`auth:${ip}`, 60, 60000, now)) { json(res, 429, { error: 'rate-limited' }); return; }
       const body = await readJson(req);
       const deviceId = typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
       if (deviceId.length < 4 || deviceId.length > 128) { json(res, 400, { error: 'invalid-device-id' }); return; }
@@ -749,6 +750,11 @@ function createApi(options = {}) {
 
       if (adminRoute === 'reports' && method === 'GET') {
         json(res, 200, { reports: reportsLog.readTail(200) });
+        return;
+      }
+
+      if (adminRoute === 'anomalies' && method === 'GET') {
+        json(res, 200, { anomalies: anomaliesLog.readTail(200) });
         return;
       }
 

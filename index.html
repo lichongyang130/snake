@@ -179,6 +179,11 @@
       <div class="setting-row volume-row"><label for="sfxVol" data-i18n="SFX Volume">SFX Volume</label><div class="volume-control"><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"><output id="sfxVolValue" for="sfxVol">80%</output></div></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Performance Mode">Performance Mode<small id="perfHint">Stops home motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Rookie Guide">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
+      <h3 class="settings-section-title" data-i18n="ONLINE SAFETY">ONLINE SAFETY</h3>
+      <div class="setting-row"><label for="blockInput" data-i18n="Block Player">Block Player</label><div class="inline-controls"><input id="blockInput" type="text" maxlength="14" placeholder="Nickname" autocomplete="off"><button class="btn" id="btnBlockAdd" type="button">ADD</button></div></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Blocked List">Blocked List</span><span id="blockList" class="safety-list">EMPTY</span></div>
+      <div class="setting-row"><label for="reportInput" data-i18n="Report Player">Report Player</label><div class="inline-controls"><input id="reportInput" type="text" maxlength="14" placeholder="Nickname" autocomplete="off"><select id="reportReason" aria-label="Report reason"><option value="cheating">Cheating</option><option value="abuse">Abuse</option><option value="spam">Spam</option><option value="other">Other</option></select><button class="btn" id="btnReport" type="button">REPORT</button></div></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Cloud Sync">Cloud Sync</span><span id="cloudStatus" class="safety-status" role="status" data-state="offline">OFF</span></div>
       <div class="controls-reminder"><b>HOW TO PLAY</b><span>Steer: mouse, touch, arrow keys or WASD</span><span>Boost: Space or bolt button &bull; Skills: 1 / 2 or tap</span></div>
       <div class="settings-actions"><button class="btn" id="btnResetSave">RESET LOCAL SAVE</button><button class="btn" data-page="home">BACK TO HOME</button></div>
     </div>
@@ -345,6 +350,9 @@
 <script src="js/moderation.js?v=3.2"></script>
 <script src="js/i18n.js?v=3.2"></script>
 <script src="js/save-merge.js?v=3.2"></script>
+<script src="js/remote-config.js?v=3.2"></script>
+<script src="js/cloud-sync.js?v=3.2"></script>
+<script src="js/shop.js?v=3.2"></script>
 <script src="js/audio.js"></script>
 <script src="js/sprites.js?v=3.2-gameplay"></script>
 <script src="js/effects.js?v=2.0"></script>

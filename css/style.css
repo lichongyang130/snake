@@ -1447,3 +1447,15 @@ button:focus-visible { outline-color: #eb9d3d; }
   #page-home .home-wallet { max-width: 80px; min-height: 44px; height: auto; }
   .world-best { max-width: 38%; }.world-best b { overflow-wrap: anywhere; }
 }
+
+/* ---------- Settings: online safety rows ---------- */
+.inline-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.inline-controls input,
+.inline-controls select {
+  font: inherit; padding: 8px 10px; border: 1px solid #e4d8c8; border-radius: 10px;
+  background: #fffdf9; color: #4a3f34; max-width: 160px; min-height: 38px;
+}
+.inline-controls .btn { padding: 8px 14px; min-height: 38px; }
+.safety-list { font-size: 13px; color: #7a6f63; word-break: break-word; }
+.safety-status { font-size: 13px; font-weight: 700; color: #2b8a5a; }
+.safety-status[data-state="offline"] { color: #b26a3a; }

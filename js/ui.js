@@ -83,6 +83,8 @@ const UI = {
     this.refreshStats();
     this.refreshHome();
     $('#supplyCount').textContent = `${this.save.supplies.length} / 2`;
+    // Debounced cloud push; a no-op unless the cloudSync feature is enabled.
+    if (window.CloudSync && !CloudSync._applying) CloudSync.schedulePush(this.save);
   },
 
   // Currency, inventory and claim flags are committed together; restore memory on failure.
@@ -410,6 +412,30 @@ const UI = {
       this.persist();
       this._applyPerf();
       Analytics.settingsChange('perf', this.save.perf);
+    });
+    $('#btnBlockAdd').addEventListener('click', async () => {
+      const name = Moderation.sanitizeNickname($('#blockInput').value).name;
+      if (!name) { this.toast('Enter a player nickname to block.'); return; }
+      if (!window.CloudSync || !CloudSync.token) { this.toast('Cloud features are offline.'); return; }
+      const blocks = await CloudSync.getBlocks();
+      const saved = await CloudSync.setBlocks([...new Set([...blocks, name])]);
+      if (!saved) { this.toast('Could not update the block list.'); return; }
+      this._blocks = saved;
+      $('#blockInput').value = '';
+      this.refreshSettings();
+      this.toast(`${name} blocked.`);
+      AudioSys.click();
+    });
+    $('#btnReport').addEventListener('click', async () => {
+      const name = Moderation.sanitizeNickname($('#reportInput').value).name;
+      if (!name) { this.toast('Enter a player nickname to report.'); return; }
+      if (!window.CloudSync || !CloudSync.token) { this.toast('Cloud features are offline.'); return; }
+      const reason = $('#reportReason').value;
+      const result = await CloudSync.report(name, reason);
+      if (!result || result.error) { this.toast('Could not send the report.'); return; }
+      $('#reportInput').value = '';
+      this.toast('Report submitted. Thank you.');
+      AudioSys.click();
     });
     $('#btnReplayTutorial').addEventListener('click', () => { AudioSys.click(); this._openTutorial(true); });
     $('#controlToggle').addEventListener('click', () => {
@@ -1739,6 +1765,23 @@ const UI = {
     $('#controlToggle').setAttribute('aria-label', `On-screen steering: ${this.save.controlStyle}`);
     $('#handToggle').textContent = this.save.steerSide.toUpperCase();
     $('#handToggle').setAttribute('aria-label', `Steering side: ${this.save.steerSide}`);
+    this.refreshSafety();
+  },
+
+  /* Online safety rows: cloud status text + cached block list. */
+  refreshSafety() {
+    const status = $('#cloudStatus');
+    if (status) {
+      const cloud = window.CloudSync;
+      const on = cloud && cloud.status === 'signed-in' && window.RemoteConfig && RemoteConfig.feature('cloudSync');
+      status.textContent = on ? 'ON' : (cloud && cloud.status === 'signed-in' ? 'FEATURE OFF' : (cloud ? String(cloud.status).toUpperCase() : 'OFF'));
+      status.dataset.state = on ? 'on' : 'offline';
+    }
+    const list = $('#blockList');
+    if (list) {
+      const blocks = Array.isArray(this._blocks) ? this._blocks : [];
+      list.textContent = blocks.length ? blocks.join(', ') : 'EMPTY';
+    }
   },
 };
 

@@ -3,6 +3,8 @@
  * replaced by remote config without touching game logic.
  */
 window.GameConfig = {
+  version: '3.1.0',        // client build; compared against remote minVersion
+
   world: {
     size: 4200,
     foodCount: 620,

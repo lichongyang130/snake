@@ -22,6 +22,7 @@ const { Server } = require('socket.io');
 const { GameSim, WORLD } = require('./game-sim');
 const { createApi } = require('./api');
 const Moderation = require('../js/moderation');
+const { JsonlFile } = require('./store');
 
 const PORT = Number(process.env.PORT || 8000);
 const ROOT = path.resolve(__dirname, '..');
@@ -103,6 +104,38 @@ const io = new Server(server, {
 
 /* REST API (accounts, cloud save, rewards, safety, admin) on the same port. */
 const api = createApi({ dataDir: path.join(__dirname, 'data') });
+
+/* Anti-cheat anomaly flags: humans never sustain more than SCORE_RATE_LIMIT
+ * points per second (the same gate the score API applies). Violations are
+ * appended for the admin queue instead of kicking mid-match. */
+const anomaliesLog = new JsonlFile(path.join(__dirname, 'data', 'anomalies.jsonl'));
+const SCORE_RATE_LIMIT = 400;
+const scoreMarks = new Map(); // roomId -> Map(snakeId -> {score, at})
+
+function trackScoreRates(room, nowMs) {
+  let marks = scoreMarks.get(room.id);
+  if (!marks) { marks = new Map(); scoreMarks.set(room.id, marks); }
+  for (const snakeId of [...marks.keys()]) {
+    if (!room.sim.snakes.has(snakeId)) marks.delete(snakeId);
+  }
+  for (const snake of room.sim.snakes.values()) {
+    if (snake.isBot) continue;
+    const score = Number(snake.score) || 0;
+    const mark = marks.get(snake.id);
+    if (!mark) { marks.set(snake.id, { score, at: nowMs }); continue; }
+    const dt = (nowMs - mark.at) / 1000;
+    if (dt < 1) continue;
+    const rate = (score - mark.score) / dt;
+    if (score < mark.score || rate > SCORE_RATE_LIMIT) {
+      anomaliesLog.append({
+        roomId: room.id, snakeId: snake.id, name: snake.name,
+        score, rate: Math.round(rate * 10) / 10, at: nowMs,
+      });
+      console.warn(`[anomaly] ${snake.name} scored at ${Math.round(rate)}/s in ${room.id}`);
+    }
+    marks.set(snake.id, { score, at: nowMs });
+  }
+}
 
 /* ---------------- rooms ---------------- */
 class Room {
@@ -287,6 +320,7 @@ io.on('connection', (socket) => {
 setInterval(() => {
   for (const room of rooms.values()) {
     room.sim.tick(TICK_MS / 1000);
+    trackScoreRates(room, Date.now());
 
     if (room.sim.tickCount % SNAP_EVERY === 0) {
       io.to(room.id).emit('snapshot', room.sim.snapshot());
@@ -311,6 +345,7 @@ setInterval(() => {
     // Drop rooms that stayed empty (no humans) for a while
     if (room.humans === 0 && room.emptySince && Date.now() - room.emptySince > EMPTY_ROOM_MS) {
       rooms.delete(room.id);
+      scoreMarks.delete(room.id);
     }
   }
 }, TICK_MS);
