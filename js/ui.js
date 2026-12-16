@@ -1495,6 +1495,19 @@ const UI = {
     });
     s.history = s.history.slice(0, 20);
     this.persist();
+    // Best-effort leaderboard submission (feature-gated). The server replays
+    // the run's recorded input trace and rejects summaries the trace cannot
+    // earn, so a fabricated score never reaches the daily board.
+    if (mode === 'solo' && summary.trace && window.CloudSync) {
+      CloudSync.submitScore({
+        score,
+        durationMs: Math.max(0, Math.round(((time || 0) + 1) * 1000)),
+        evolutions: evolutions || 0,
+        bossKills: bossKills || 0,
+        kills,
+        trace: summary.trace,
+      }, 'solo');
+    }
     // A saved online result must neither hold a room slot nor be paid again
     // after a reload. Play Again retains the room code, not the old token.
     if (mode === 'online') NetClient.disconnect();

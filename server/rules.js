@@ -152,6 +152,75 @@ function runSummaryPlausible(summary) {
   return true;
 }
 
+/* Evolution gates mirror js/config.js GameConfig.evolution (firstAt 350,
+ * step 420): a summary may claim at most one evolution per gate its score
+ * has actually passed. */
+const EVOLVE_FIRST_AT = 350;
+const EVOLVE_STEP = 420;
+/* Bosses: one per run, earliest possible spawn is the shadow challenge's
+ * 650-point gate (regions spawn at 1400+). */
+const BOSS_KILL_MAX = 1;
+const BOSS_SCORE_MIN = 650;
+/* Replay ceiling: world luck between the client's run and the server's
+ * re-simulation (different food layouts) is absorbed by a 3x multiplier
+ * plus a flat allowance for very short runs. */
+const REPLAY_SLACK = 3;
+const REPLAY_FLOOR = 600;
+
+function maxEvolutionsFor(score) {
+  if (!Number.isFinite(score) || score < EVOLVE_FIRST_AT) return 0;
+  return 1 + Math.floor((score - EVOLVE_FIRST_AT) / EVOLVE_STEP);
+}
+
+/* Structural gate for the input trace attached to a score submission. */
+function traceStructurallyValid(trace, durationMs) {
+  if (!trace || typeof trace !== 'object' || Array.isArray(trace)) return false;
+  if (typeof trace.seed !== 'string' || trace.seed.length < 1 || trace.seed.length > 64) return false;
+  const events = trace.events;
+  if (!Array.isArray(events) || events.length > 13000) return false;
+  const durationSec = (Number(durationMs) || 0) / 1000;
+  let lastT = 0;
+  for (const event of events) {
+    if (!Array.isArray(event) || event.length < 3) return false;
+    const t = event[0];
+    const a = event[1];
+    const b = event[2];
+    if (!Number.isFinite(t) || t < 0 || t < lastT || t > durationSec + 2) return false;
+    if (!Number.isFinite(a)) return false;
+    if (b !== 0 && b !== 1 && b !== true && b !== false) return false;
+    lastT = t;
+  }
+  return true;
+}
+
+/**
+ * Decide whether a claimed summary is consistent with the server's
+ * re-simulation of the submitted trace.
+ * @param {{score: number, evolutions?: number, bossKills?: number,
+ *          durationMs?: number}} claimed
+ * @param {{summary: Object, replayedSeconds: number}} replay
+ */
+function replayAccepts(claimed, replay) {
+  const score = claimed.score;
+  const replayed = replay.summary;
+  const replayedSeconds = Math.max(Number(replay.replayedSeconds) || 0, 1);
+  const durationSec = Math.max((Number(claimed.durationMs) || 0) / 1000, 1);
+  // A replay cut short by the time budget scales its ceiling linearly.
+  const scale = Math.min(4, Math.max(1, durationSec / replayedSeconds));
+  const ceiling = replayed.score * scale * REPLAY_SLACK + REPLAY_FLOOR;
+  if (score > ceiling) return { ok: false, reason: 'score-above-replay' };
+  if (Number.isFinite(claimed.evolutions) && claimed.evolutions > maxEvolutionsFor(score)) {
+    return { ok: false, reason: 'evolutions-over-gate' };
+  }
+  if (Number.isFinite(claimed.bossKills)) {
+    if (claimed.bossKills > BOSS_KILL_MAX) return { ok: false, reason: 'boss-kills-impossible' };
+    if (claimed.bossKills > 0 && score < BOSS_SCORE_MIN) {
+      return { ok: false, reason: 'boss-before-gate' };
+    }
+  }
+  return { ok: true };
+}
+
 module.exports = {
   DAY_MS,
   today,
@@ -171,4 +240,7 @@ module.exports = {
   seasonPeriod,
   seasonState,
   runSummaryPlausible,
+  maxEvolutionsFor,
+  traceStructurallyValid,
+  replayAccepts,
 };

@@ -257,7 +257,15 @@
         try {
           return await this._request('/api/scores', {
             method: 'POST',
-            body: { score: summary.score, durationMs: summary.durationMs, mode },
+            body: {
+              score: summary.score,
+              durationMs: summary.durationMs,
+              mode,
+              evolutions: summary.evolutions,
+              bossKills: summary.bossKills,
+              kills: summary.kills,
+              trace: summary.trace,
+            },
           });
         } catch (error) {
           return null;

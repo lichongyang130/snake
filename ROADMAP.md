@@ -136,7 +136,9 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [x] Trusted leaderboards (daily / weekly / all-time, server-validated):
   `POST /api/scores` with run plausibility gate (score/duration caps) and
   per-player rate limits, `GET /api/leaderboards/:board` with per-player best
-  in UTC windows. Full replay validation remains future hardening.
+  in UTC windows. Every submission carries the run's seed and input trace;
+  the server replays it (`server/replay.js`) and only accepts summaries the
+  trace can honestly earn.
 
 ## 4. Online Multiplayer (the "io" core)
 
@@ -160,8 +162,11 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [x] Anti-cheat foundation: input-only protocol (clients never report
   positions/scores), server-side turn-rate clamping, boost gating, flood
   guard. Score-rate anomaly flags now append to `server/data/anomalies.jsonl`
-  (admin endpoint) and the score API rejects implausible run summaries;
-  full replay checks remain future hardening.
+  (admin endpoint), the score API rejects implausible run summaries, and
+  score submissions are replay-validated: the server re-simulates the
+  attached input trace under a seeded RNG (`server/replay.js`) and rejects
+  claims above the replayed score ceiling or past the evolution/boss gates,
+  logging each rejection as an anomaly.
 - [x] Reconnect: auto-rejoin via Socket.IO reconnection; `resumeToken`
   hands back the same snake within a 10 s grace period
 - [x] Matchmaking + multi-room: players land in the fullest public room that

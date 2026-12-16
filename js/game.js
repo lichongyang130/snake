@@ -54,6 +54,9 @@ class Game {
     this._dying = 0;
     this._deathSummary = null;
 
+    // Input trace for server-side replay validation of score submissions.
+    this.trace = null;
+
     this._bindInput();
   }
 
@@ -69,6 +72,7 @@ class Game {
     this.world.boss = null;
     this.bossSpawned = false;
     this.elapsed = 0;
+    this.trace = { seed: Math.random().toString(36).slice(2, 10), events: [], partial: false };
     this.evolutions = 0;
     this.bossKills = 0;
     this.rivalKills = 0;
@@ -363,12 +367,33 @@ class Game {
     if (Math.hypot(dx, dy) / worldPerCss > 24) p.targetAngle = Math.atan2(dy, dx);
   }
 
+  /* Record the run's input trace for server-side replay validation.
+   * Change-based with a 0.25 s floor (boost flips record immediately) so
+   * continuous mouse aim cannot flood the payload; capped at 13000 events
+   * to stay inside the API body limit — an over-cap trace is marked
+   * partial and the server validates it as-is. */
+  _recordTrace() {
+    const trace = this.trace;
+    if (!trace || !this.player || !this.player.alive) return;
+    // The first frame can land a hair before the loop's start timestamp.
+    const t = Math.max(0, Math.round(this.elapsed * 100) / 100);
+    const a = Math.round(this.player.targetAngle * 1000) / 1000;
+    const b = this.player.boosting ? 1 : 0;
+    const last = trace.events[trace.events.length - 1];
+    if (last && last[2] === b) {
+      if (last[1] === a || t - last[0] < 0.25) return;
+    }
+    if (trace.events.length >= 13000) { trace.partial = true; return; }
+    trace.events.push([t, a, b]);
+  }
+
   /* ---------------- Update ---------------- */
   _update(dt) {
     if (this.adventure) this.adventure.update(dt);
     // A projectile can defeat the boss and open an evolution modal mid-tick.
     if (this.paused) return;
     this._steerPlayer(dt);
+    this._recordTrace();
 
     for (const s of this.snakes) {
       if (s.isPlayer) continue;
@@ -720,6 +745,7 @@ class Game {
     cancelAnimationFrame(this.raf);
     this._draw();
     const summary = this._deathSummary || this._summary();
+    summary.trace = this.trace;
     if (window.Analytics) Analytics.gameEnd(summary);
     if (this.hooks.showEnd) this.hooks.showEnd(summary);
   }

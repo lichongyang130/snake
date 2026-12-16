@@ -120,6 +120,12 @@ async function testInventoryAndRewards(browser) {
     });
     assert.deepEqual(earned, { beforeCoins: 115, banked: 120, found: 5, bonusXp: 15, growth: 27 });
     const expected = await page.evaluate(() => {
+      // Capture the leaderboard submission the settlement must attempt.
+      window.__submitted = null;
+      CloudSync.submitScore = (summary, mode) => {
+        window.__submitted = { summary, mode };
+        return Promise.resolve(null);
+      };
       const g = __game;
       g.adventure.effects = {}; g.player.up.shield = 0;
       const score = Math.floor(g.player.score);
@@ -128,6 +134,21 @@ async function testInventoryAndRewards(browser) {
       return { score, finish };
     });
     await page.waitForSelector('#modalEnd.show', { timeout: 5000 });
+    const submitted = await page.evaluate(() => window.__submitted && ({
+      mode: window.__submitted.mode,
+      score: window.__submitted.summary.score,
+      durationMs: window.__submitted.summary.durationMs,
+      evolutions: window.__submitted.summary.evolutions,
+      seed: window.__submitted.summary.trace && window.__submitted.summary.trace.seed,
+      events: window.__submitted.summary.trace && window.__submitted.summary.trace.events.length,
+    }));
+    assert(submitted, 'solo settlement must attempt a leaderboard submission');
+    assert.equal(submitted.mode, 'solo');
+    assert.equal(submitted.score, expected.score, 'submitted score matches the run');
+    assert.equal(submitted.evolutions, await page.evaluate(() => __game.evolutions));
+    assert(submitted.durationMs > 0, 'duration accompanies the claim');
+    assert(typeof submitted.seed === 'string' && submitted.seed.length >= 4, 'trace carries the run seed');
+    assert(submitted.events >= 1, 'trace carries at least the opening input');
     const settled = await page.evaluate(() => ({ coins: __UI.save.coins, history: __UI.save.history[0], xp: __UI.save.season.xp }));
     assert.equal(settled.coins, 120 + expected.finish, 'found coins must not be awarded twice');
     assert.equal(settled.history.reward, expected.finish + 5);

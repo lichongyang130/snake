@@ -352,15 +352,37 @@ test('api: score submission gates implausible runs and feeds leaderboards', asyn
   await startApi();
   const { token, nickname } = await guestAuth('device-score-001');
   await apiFetch('/api/profile', { method: 'PUT', token, body: { nickname: 'BoardFox' } });
-  const good = await apiFetch('/api/scores', { method: 'POST', token, body: { score: 1234, mode: 'solo', durationMs: 90000 } });
+  // An honest submission carries the run's input trace; the accepted score
+  // is exactly what the server's own replay of that trace produces.
+  const { replayRun } = require('./server/replay.js');
+  const events = [];
+  for (let t = 0; t <= 90; t += 4) events.push([t, Math.sin(t / 9), t % 16 < 4 ? 1 : 0]);
+  const replay = replayRun({ seed: 'score-test', events, durationMs: 90000 });
+  const honest = replay.summary.score;
+  const good = await apiFetch('/api/scores', { method: 'POST', token, body: {
+    score: honest, mode: 'solo', durationMs: 90000,
+    evolutions: replay.summary.evolutions, bossKills: replay.summary.bossKills,
+    trace: { seed: 'score-test', events },
+  } });
   assert.equal(good.status, 200, JSON.stringify(good.body));
   assert.equal(good.body.accepted, true);
+  assert.equal(good.body.validated, 'replay');
   const tooFast = await apiFetch('/api/scores', { method: 'POST', token, body: { score: 100000, mode: 'solo', durationMs: 12000 } });
   assert.equal(tooFast.status, 422);
+  const noTrace = await apiFetch('/api/scores', { method: 'POST', token, body: { score: 500, mode: 'solo', durationMs: 60000 } });
+  assert.equal(noTrace.status, 422, JSON.stringify(noTrace.body));
+  assert.equal(noTrace.body.error, 'trace-required');
+  const inflated = await apiFetch('/api/scores', { method: 'POST', token, body: {
+    score: honest * 10 + 5000, mode: 'solo', durationMs: 90000,
+    evolutions: 0, bossKills: 0, trace: { seed: 'score-test', events },
+  } });
+  assert.equal(inflated.status, 422, JSON.stringify(inflated.body));
+  assert.equal(inflated.body.error, 'replay-mismatch');
   const board = await apiFetch('/api/leaderboards/daily');
   assert.equal(board.status, 200);
-  assert.ok(board.body.entries.some((entry) => entry.nickname === 'BoardFox' && entry.score === 1234));
+  assert.ok(board.body.entries.some((entry) => entry.nickname === 'BoardFox' && entry.score === honest));
   assert.ok(!board.body.entries.some((entry) => entry.score === 100000));
+  assert.ok(!board.body.entries.some((entry) => entry.score === honest * 10 + 5000));
   assert.ok(nickname);
 });
 
@@ -1164,6 +1186,57 @@ test('trusted adventure: feature default, entry wiring and client authority spli
   assert(client.includes('NetClient.sendAdventureSkill'), 'skills are server messages');
   assert(client.includes('_serverNextEvolveAt'), 'evolution gate follows the server');
   assert(client.includes("d.boss.type === 'storm-hawk'"), 'boss snapshots drive the shared renderer');
+});
+
+/* ---------------- Batch 8: score replay hardening ---------------- */
+test('replay: deterministic re-simulation shaped by the seed', () => {
+  const { replayRun } = require('./server/replay.js');
+  const ambientRandom = Math.random;
+  const events = [[0, 0, 0], [3, 0.8, 1], [8, -0.5, 0], [15, 1.2, 1], [22, 0.2, 0]];
+  const first = replayRun({ seed: 'det-1', events, durationMs: 30000 });
+  const second = replayRun({ seed: 'det-1', events, durationMs: 30000 });
+  assert.deepEqual(first.summary, second.summary, 'same seed + trace replays identically');
+  assert.equal(first.ticks, second.ticks);
+  assert(first.replayedSeconds > 0, 'replay advances the clock');
+  const other = replayRun({ seed: 'det-2', events, durationMs: 30000 });
+  assert.notDeepEqual(first.probe.food0, other.probe.food0, 'seed shapes the world');
+  // Restores the ambient RNG for the rest of the process.
+  assert.equal(Math.random, ambientRandom, 'Math.random restored after replay');
+});
+
+test('rules: replay gates — evolution math, trace structure, ceilings', () => {
+  const rules = require('./server/rules.js');
+  // The gate math must mirror the shipped client config.
+  assert.equal(GameConfig.evolution.firstAt, 350);
+  assert.equal(GameConfig.evolution.step, 420);
+  assert.equal(rules.maxEvolutionsFor(0), 0);
+  assert.equal(rules.maxEvolutionsFor(349), 0);
+  assert.equal(rules.maxEvolutionsFor(350), 1);
+  assert.equal(rules.maxEvolutionsFor(769), 1);
+  assert.equal(rules.maxEvolutionsFor(770), 2);
+  assert.equal(rules.maxEvolutionsFor(500000), 1 + Math.floor((500000 - 350) / 420));
+
+  assert(!rules.traceStructurallyValid(null, 1000));
+  assert(!rules.traceStructurallyValid({ seed: 'x' }, 1000), 'events required');
+  assert(!rules.traceStructurallyValid({ seed: '', events: [] }, 1000), 'seed required');
+  assert(rules.traceStructurallyValid({ seed: 'x', events: [] }, 1000), 'straight run may log no changes');
+  assert(rules.traceStructurallyValid({ seed: 'x', events: [[0, 0, 0], [1.5, 0.4, 1]] }, 10000));
+  assert(!rules.traceStructurallyValid({ seed: 'x', events: [[0, 0, 0], [50, 0, 0]] }, 10000), 'events past the run rejected');
+  assert(!rules.traceStructurallyValid({ seed: 'x', events: [[0, 0, 0], [0.5, NaN, 0]] }, 10000));
+  assert(!rules.traceStructurallyValid({ seed: 'x', events: [[2, 0, 0], [1, 0, 0]] }, 10000), 'time must not go backwards');
+  assert(!rules.traceStructurallyValid({ seed: 'x', events: [[0, 0, 2]] }, 10000), 'boost flag is 0/1');
+
+  const replay = { summary: { score: 500 }, replayedSeconds: 60 };
+  assert(rules.replayAccepts({ score: 1800, durationMs: 60000 }, replay).ok, 'within 3x+600 ceiling');
+  assert(!rules.replayAccepts({ score: 2500, durationMs: 60000 }, replay).ok, 'above ceiling rejected');
+  const rich = { summary: { score: 2000 }, replayedSeconds: 60 };
+  assert(rules.replayAccepts({ score: 1500, evolutions: 3, bossKills: 1, durationMs: 60000 }, rich).ok);
+  assert.equal(rules.replayAccepts({ score: 1000, evolutions: 5, durationMs: 60000 }, rich).reason, 'evolutions-over-gate');
+  assert.equal(rules.replayAccepts({ score: 800, bossKills: 2, durationMs: 60000 }, rich).reason, 'boss-kills-impossible');
+  assert.equal(rules.replayAccepts({ score: 400, bossKills: 1, durationMs: 60000 }, rich).reason, 'boss-before-gate');
+  // A replay cut short by the time budget scales its ceiling, not down.
+  const clipped = { summary: { score: 400 }, replayedSeconds: 60 };
+  assert(rules.replayAccepts({ score: 2400, durationMs: 240000 }, clipped).ok, 'ceiling scales with duration');
 });
 
 test('api: shutdown', async () => {

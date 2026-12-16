@@ -25,6 +25,7 @@ const { JsonFile, JsonlFile } = require('./store');
 const Moderation = require('../js/moderation');
 const SaveMerge = require('../js/save-merge');
 const rules = require('./rules');
+const { replayRun } = require('./replay');
 const { version: VERSION } = require('../package.json');
 
 const TOKEN_TTL_MS = 30 * 86400000;
@@ -498,12 +499,46 @@ function createApi(options = {}) {
       const summary = { score: body.score, durationMs: body.durationMs };
       if (!rules.runSummaryPlausible(summary)) { json(res, 422, { error: 'implausible-summary' }); return; }
       const mode = body.mode === 'online' ? 'online' : 'solo';
-      scoresLog.append({ playerId, nickname: player.nickname, score: Math.floor(body.score), mode, at: now });
+      // Replay hardening: every submission carries the run's seed and input
+      // trace. The server re-simulates it and rejects summaries the trace
+      // cannot honestly earn (there is no mode that skips this gate — a
+      // client-chosen mode must never bypass validation).
+      if (!rules.traceStructurallyValid(body.trace, body.durationMs)) {
+        anomaliesLog.append({ kind: 'trace-missing', playerId, score: Math.floor(body.score), mode, at: now });
+        json(res, 422, { error: 'trace-required' });
+        return;
+      }
+      const replay = replayRun({
+        seed: body.trace.seed,
+        events: body.trace.events,
+        durationMs: body.durationMs,
+        bossAt: Number.isFinite(body.trace.bossAt) ? body.trace.bossAt : undefined,
+        bossType: body.trace.bossType === 'storm-hawk' ? 'storm-hawk' : undefined,
+      });
+      const verdict = rules.replayAccepts({
+        score: Math.floor(body.score),
+        evolutions: body.evolutions,
+        bossKills: body.bossKills,
+        durationMs: body.durationMs,
+      }, replay);
+      if (!verdict.ok) {
+        anomaliesLog.append({
+          kind: 'replay-mismatch', playerId, nickname: player.nickname,
+          claimed: Math.floor(body.score), replayed: replay.summary.score,
+          reason: verdict.reason, mode, at: now,
+        });
+        json(res, 422, { error: 'replay-mismatch', reason: verdict.reason });
+        return;
+      }
+      scoresLog.append({
+        playerId, nickname: player.nickname, score: Math.floor(body.score),
+        mode, validated: 'replay', replayed: replay.summary.score, at: now,
+      });
       player.stats.scores += 1;
       savePlayers();
       const entries = leaderboard('daily', LEADERBOARD_LIMIT);
       const rank = entries.findIndex((entry) => entry.nickname === player.nickname && entry.score === Math.floor(body.score)) + 1;
-      json(res, 200, { accepted: true, board: 'daily', rank: rank || null });
+      json(res, 200, { accepted: true, board: 'daily', rank: rank || null, validated: 'replay' });
       return;
     }
 
