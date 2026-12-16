@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SNAKE Admin</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; background: #f6f2ec; color: #2b2b33; }
+  header { background: #2b2b33; color: #fff; padding: 14px 22px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .08em; }
+  header .tag { font-size: 12px; opacity: .7; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+  section { background: #fff; border: 1px solid #e6ded4; border-radius: 12px; padding: 16px 18px; }
+  h2 { font-size: 14px; margin: 0 0 12px; letter-spacing: .06em; text-transform: uppercase; color: #7a6f63; }
+  input, select, textarea, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #d8cfc4; background: #fff; }
+  button { background: #ff8a3d; border-color: #ff8a3d; color: #fff; cursor: pointer; font-weight: 600; }
+  button.ghost { background: #fff; color: #2b2b33; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #efe8e0; vertical-align: top; }
+  th { color: #7a6f63; font-weight: 600; }
+  code, pre { font-size: 12px; background: #f6f2ec; border-radius: 6px; }
+  pre { padding: 10px; overflow: auto; max-height: 260px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: #ffe3cd; color: #9a4b12; }
+  .pill.bad { background: #ffd7d7; color: #a11; }
+  .pill.ok { background: #ddf5e3; color: #1c7a3c; }
+  #status { font-size: 13px; min-height: 18px; }
+  .muted { color: #8a8177; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SNAKE ADMIN</h1>
+  <span class="tag">player lookup &middot; bans &middot; mail &middot; feature flags &middot; A/B</span>
+  <span style="flex:1"></span>
+  <label class="muted" style="color:#cfc7bd">Admin token <input id="token" type="password" placeholder="X-Admin-Token" size="24"></label>
+  <button class="ghost" id="btnConnect" style="background:#3d3d47;border-color:#3d3d47;color:#fff">Connect</button>
+</header>
+<main>
+  <div id="status" role="status"></div>
+
+  <section>
+    <h2>Player lookup</h2>
+    <div class="row">
+      <input id="query" placeholder="playerId or nickname" size="32">
+      <button id="btnSearch">Search</button>
+    </div>
+    <div style="overflow:auto">
+      <table id="players">
+        <thead><tr><th>Player</th><th>Nickname</th><th>Wallet</th><th>Claims/Scores</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Mail / gifts</h2>
+    <div class="row">
+      <input id="mailPlayer" placeholder="playerId" size="20">
+      <input id="mailCoins" type="number" min="0" placeholder="coins" style="width:100px">
+      <input id="mailItem" placeholder="item id (optional)" size="16">
+      <input id="mailMessage" placeholder="message" size="28">
+      <button id="btnMail">Send gift</button>
+    </div>
+    <div class="muted">Gifts land in the player's inbox and are applied on their next sync.</div>
+  </section>
+
+  <section>
+    <h2>Feature flags &amp; staged rollout</h2>
+    <div class="muted">Features accept <code>true/false</code>; rollout accepts a percentage <code>0-100</code>.</div>
+    <pre id="flags">loading…</pre>
+    <div class="row">
+      <button class="ghost" id="btnFlagsReload">Reload</button>
+      <button id="btnFlagsSave">Save flags</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>A/B experiments</h2>
+    <pre id="ab">loading…</pre>
+    <div class="row">
+      <input id="expId" placeholder="experiment-id" size="18">
+      <input id="expVariants" placeholder="variants, e. g. A,B" size="22">
+      <button id="btnExpCreate">Create / update</button>
+      <button class="ghost" id="btnAbReload">Reload</button>
+    </div>
+    <div class="row">
+      <input id="abPlayer" placeholder="playerId for assignment preview" size="24">
+      <button class="ghost" id="btnAbPreview">Preview assignment</button>
+    </div>
+    <pre id="abPreview"></pre>
+  </section>
+
+  <section>
+    <h2>Reports &amp; moderation queue</h2>
+    <div style="overflow:auto; max-height:300px">
+      <table id="reports">
+        <thead><tr><th>When</th><th>Reporter</th><th>Target</th><th>Reason</th><th>Match</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="btnReportsReload">Reload</button>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = (sel) => document.querySelector(sel);
+let token = sessionStorage.getItem('snake-admin-token') || '';
+$('#token').value = token;
+
+function status(message, isError) {
+  $('#status').textContent = message;
+  $('#status').style.color = isError ? '#a11' : '#1c7a3c';
+}
+
+async function api(pathname, options = {}) {
+  const response = await fetch(pathname, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Token': token,
+      ...(options.headers || {}),
+    },
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+  return body;
+}
+
+async function refreshPlayers() {
+  const body = await api('/api/admin/players?q=' + encodeURIComponent($('#query').value.trim()));
+  const tbody = $('#players tbody');
+  tbody.innerHTML = '';
+  for (const player of body.players) {
+    const tr = document.createElement('tr');
+    const banned = player.bannedUntil > Date.now();
+    tr.innerHTML = `<td><code>${player.id}</code></td>
+      <td>${escapeHtml(player.nickname)}</td>
+      <td>${player.wallet.coins}c / ${player.wallet.gems}g</td>
+      <td>${player.stats.claims} / ${player.stats.scores}</td>
+      <td>${banned ? '<span class="pill bad">banned</span>' : '<span class="pill ok">active</span>'}</td>
+      <td class="row" style="margin:0">
+        <button class="ghost" data-act="ban" data-id="${player.id}">Ban</button>
+        <button class="ghost" data-act="unban" data-id="${player.id}">Unban</button>
+        <button class="ghost" data-act="mail" data-id="${player.id}">Mail</button>
+      </td>`;
+    tbody.appendChild(tr);
+  }
+  status(`${body.players.length} player(s)`);
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+$('#btnConnect').addEventListener('click', async () => {
+  token = $('#token').value.trim();
+  sessionStorage.setItem('snake-admin-token', token);
+  try {
+    await refreshPlayers();
+    await Promise.all([reloadFlags(), reloadAb(), reloadReports()]);
+    status('Connected.');
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+
+$('#btnSearch').addEventListener('click', () => refreshPlayers().catch((e) => status(e.message, true)));
+
+$('#players').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-act]');
+  if (!button) return;
+  const playerId = button.dataset.id;
+  try {
+    if (button.dataset.act === 'ban') {
+      await api('/api/admin/ban', { method: 'POST', body: JSON.stringify({ playerId }) });
+    } else if (button.dataset.act === 'unban') {
+      await api('/api/admin/unban', { method: 'POST', body: JSON.stringify({ playerId }) });
+    } else if (button.dataset.act === 'mail') {
+      $('#mailPlayer').value = playerId;
+      $('#mailMessage').focus();
+      return;
+    }
+    await refreshPlayers();
+    status(`${button.dataset.act} ok for ${playerId}`);
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+
+$('#btnMail').addEventListener('click', async () => {
+  try {
+    const body = await api('/api/admin/mail', {
+      method: 'POST',
+      body: JSON.stringify({
+        playerId: $('#mailPlayer').value.trim(),
+        coins: Number($('#mailCoins').value) || 0,
+        item: $('#mailItem').value.trim(),
+        message: $('#mailMessage').value.trim(),
+      }),
+    });
+    status(`Gift ${body.gift.id} queued.`);
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+
+async function reloadFlags() {
+  const body = await api('/api/admin/flags');
+  $('#flags').textContent = JSON.stringify(body, null, 2);
+}
+
+$('#btnFlagsReload').addEventListener('click', () => reloadFlags().catch((e) => status(e.message, true)));
+$('#btnFlagsSave').addEventListener('click', async () => {
+  try {
+    const parsed = JSON.parse($('#flags').textContent);
+    const body = await api('/api/admin/flags', { method: 'PUT', body: JSON.stringify(parsed) });
+    $('#flags').textContent = JSON.stringify(body, null, 2);
+    status('Flags saved.');
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+
+async function reloadAb() {
+  const body = await api('/api/admin/ab');
+  $('#ab').textContent = JSON.stringify(body, null, 2);
+}
+
+$('#btnAbReload').addEventListener('click', () => reloadAb().catch((e) => status(e.message, true)));
+$('#btnExpCreate').addEventListener('click', async () => {
+  try {
+    await api('/api/admin/ab', {
+      method: 'PUT',
+      body: JSON.stringify({
+        experiment: { id: $('#expId').value.trim(), variants: $('#expVariants').value.split(',').map((v) => v.trim()).filter(Boolean) },
+      }),
+    });
+    await reloadAb();
+    status('Experiment saved.');
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+$('#btnAbPreview').addEventListener('click', async () => {
+  try {
+    const body = await api('/api/admin/ab?playerId=' + encodeURIComponent($('#abPlayer').value.trim()));
+    $('#abPreview').textContent = JSON.stringify(body.assignments || {}, null, 2);
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+
+async function reloadReports() {
+  const body = await api('/api/admin/reports');
+  const tbody = $('#reports tbody');
+  tbody.innerHTML = '';
+  for (const report of body.reports.slice().reverse()) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${new Date(report.at).toISOString()}</td><td><code>${report.reporterId}</code></td>
+      <td>${escapeHtml(report.targetName)}</td><td>${report.reason}</td><td>${report.matchId || '—'}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+$('#btnReportsReload').addEventListener('click', () => reloadReports().catch((e) => status(e.message, true)));
+</script>
+</body>
+</html>

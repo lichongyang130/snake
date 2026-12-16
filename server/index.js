@@ -20,6 +20,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { GameSim, WORLD } = require('./game-sim');
+const { createApi } = require('./api');
+const Moderation = require('../js/moderation');
 
 const PORT = Number(process.env.PORT || 8000);
 const ROOT = path.resolve(__dirname, '..');
@@ -55,7 +57,18 @@ function isPublicFile(filePath) {
   return relative === 'index.html' || ['assets', 'css', 'js'].includes(parts[0]) && parts.length > 1;
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
+  // REST API + admin dashboard own /api/* and /admin.
+  try {
+    if (await api.handler(req, res)) return;
+  } catch (error) {
+    console.error('[api]', error);
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end('{"error":"server-error"}');
+    }
+    return;
+  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405);
     res.end('Method not allowed');
@@ -87,6 +100,9 @@ const io = new Server(server, {
   pingInterval: 8000,
   pingTimeout: 12000,
 });
+
+/* REST API (accounts, cloud save, rewards, safety, admin) on the same port. */
+const api = createApi({ dataDir: path.join(__dirname, 'data') });
 
 /* ---------------- rooms ---------------- */
 class Room {
@@ -158,7 +174,8 @@ io.on('connection', (socket) => {
       socket.emit('join_error', { message: 'Invalid join request.' });
       return;
     }
-    const name = (data.name || 'Player').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 14).trim() || 'Player';
+    const cleanName = Moderation.sanitizeNickname(data.name || 'Player');
+    const name = (cleanName.rejected ? 'Player' : cleanName.name) || 'Player';
     const skin = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox',
       'emerald-viper', 'golden-king', 'crimson-shark', 'frost-dragon',
       'galaxy-worm', 'lava-serpent'].includes(data.skin)

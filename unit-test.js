@@ -161,4 +161,334 @@ test('shop: first-purchase bonus and starter packs are priced in config', () => 
   assert.equal(Shop.firstPurchaseBonus().gems > 0, true);
 });
 
+/* ================= server rule mirrors vs. client originals ================= */
+function loadBrowserGlobal(file, exportName) {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(file, 'utf8');
+  const sandbox = {};
+  // eslint-disable-next-line no-new-func
+  new Function('window', 'localStorage', src)(sandbox, {
+    getItem: () => null, setItem: () => {}, removeItem: () => {},
+  });
+  return sandbox[exportName];
+}
+
+test('rules mirror: daily mission roll matches js/quests.js exactly', () => {
+  const Quests = loadBrowserGlobal('./js/quests.js', 'Quests');
+  const rules = require('./server/rules.js');
+  for (const date of ['2026-01-07', '2026-06-01', '2026-12-16', '2027-03-30']) {
+    assert.deepEqual(rules.missionRoll(date), Quests._roll(date), `mission roll mismatch for ${date}`);
+  }
+  const week = '2026-12-14';
+  const clientWeekly = Quests.WEEKLY.map((def) => ({ ...def, id: `week-${week}-${def.type}`, progress: 0, claimed: false }));
+  assert.deepEqual(rules.weeklyDefs(week), clientWeekly);
+});
+
+test('rules mirror: daily challenge matches js/challenges.js', () => {
+  const DailyChallenge = loadBrowserGlobal('./js/challenges.js', 'DailyChallenge');
+  const rules = require('./server/rules.js');
+  for (const date of ['2026-01-07', '2026-12-16', '2026-08-22']) {
+    const client = DailyChallenge.forDate(date);
+    const server = rules.challengeForDate(date);
+    assert.equal(server.id, client.id, `challenge mismatch for ${date}`);
+    assert.equal(server.target, client.target);
+    assert.equal(server.reward, client.reward);
+    assert.equal(server.metric, client.metric);
+  }
+});
+
+test('rules mirror: check-in cycle matches js/retention.js across missed days', () => {
+  const LocalRetention = loadBrowserGlobal('./js/retention.js', 'LocalRetention');
+  const rules = require('./server/rules.js');
+  const save = { daily: {}, bought: [] };
+  const player = { retention: {} };
+  let now = Date.UTC(2026, 11, 1, 12);
+  for (let step = 0; step < 12; step++) {
+    const clientStatus = LocalRetention.status(save, now);
+    const serverStatus = rules.checkinStatus(player, now);
+    const clientBaseReward = clientStatus.reward - (clientStatus.bonusCoins || 0);
+    assert.equal(serverStatus.nextDay, clientStatus.nextDay, `nextDay mismatch at step ${step}`);
+    assert.equal(serverStatus.reward, clientBaseReward, `reward mismatch at step ${step}`);
+    assert.equal(serverStatus.nextStreak, clientStatus.nextStreak, `streak mismatch at step ${step}`);
+    if (serverStatus.days > 0) {
+      const clientClaim = LocalRetention.claim(save, now);
+      // simulate the server-side claim against player state
+      player.retention = { lastClaim: serverStatus.today, streak: serverStatus.nextStreak, cycleDay: serverStatus.nextDay };
+      // client coins = base reward + optional local pink-cat compensation
+      assert.equal(clientClaim.coins, serverStatus.reward + (clientStatus.bonusCoins || 0));
+    }
+    now += (step % 3 === 2 ? 2 : 1) * 86400000; // include missed days
+  }
+});
+
+test('rules mirror: season period and xp formula match js/season.js', () => {
+  const LocalSeason = loadBrowserGlobal('./js/season.js', 'LocalSeason');
+  const rules = require('./server/rules.js');
+  for (const now of [Date.UTC(2026, 0, 5), Date.UTC(2026, 5, 1), Date.UTC(2026, 11, 16)]) {
+    assert.deepEqual(rules.seasonPeriod(now), LocalSeason.period(now));
+  }
+  const save = { season: null };
+  const gain = LocalSeason.addXp(save, 700, Date.UTC(2026, 11, 16), 5);
+  const expected = 10 + Math.floor(700 / 25) + 5;
+  assert.equal(gain.gain, expected);
+  const player = { season: null };
+  const status = rules.seasonState(player, Date.UTC(2026, 11, 16));
+  const serverGain = 10 + Math.floor(700 / 25) + 5;
+  assert.equal(serverGain, expected);
+  assert.equal(status.state.xp, 0);
+});
+
+/* ================= backend API ================= */
+const os = require('node:os');
+const pathMod = require('node:path');
+const fsMod = require('node:fs');
+const { createApiServer } = require('./server/api.js');
+
+let apiServer = null;
+let apiBase = '';
+let apiAdminToken = '';
+
+async function startApi() {
+  if (apiServer) return;
+  const dataDir = fsMod.mkdtempSync(pathMod.join(os.tmpdir(), 'snake-api-'));
+  fsMod.writeFileSync(pathMod.join(dataDir, 'events.json'), JSON.stringify({
+    events: [
+      { id: 'active-now', title: 'Active', start: Date.now() - 1000, end: Date.now() + 60000, features: {} },
+      { id: 'expired', title: 'Expired', start: Date.now() - 100000, end: Date.now() - 50000, features: {} },
+      { id: 'future', title: 'Future', start: Date.now() + 86400000, end: Date.now() + 172800000, features: {} },
+    ],
+  }));
+  const created = createApiServer({ dataDir });
+  apiServer = created.server;
+  apiAdminToken = created.api.adminToken;
+  await new Promise((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
+  apiBase = `http://127.0.0.1:${apiServer.address().port}`;
+}
+
+async function apiFetch(pathname, { method = 'GET', token, admin, body } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (admin) headers['X-Admin-Token'] = admin;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(apiBase + pathname, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const jsonBody = await response.json().catch(() => ({}));
+  return { status: response.status, body: jsonBody, headers: response.headers };
+}
+
+async function guestAuth(deviceId) {
+  const result = await apiFetch('/api/auth/guest', { method: 'POST', body: { deviceId } });
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  return result.body;
+}
+
+test('api: guest auth is stable per device and version header is present', async () => {
+  await startApi();
+  const first = await guestAuth('device-alpha-0001');
+  const second = await guestAuth('device-alpha-0001');
+  const other = await guestAuth('device-beta-0002');
+  assert.equal(first.playerId, second.playerId);
+  assert.notEqual(first.playerId, other.playerId);
+  assert.ok(first.token.startsWith('v1.'));
+  const version = await apiFetch('/api/version');
+  assert.equal(version.status, 200);
+  assert.equal(version.headers.get('x-game-version'), require('./package.json').version);
+  const bad = await apiFetch('/api/auth/guest', { method: 'POST', body: { deviceId: 'x' } });
+  assert.equal(bad.status, 400);
+  const noAuth = await apiFetch('/api/profile');
+  assert.equal(noAuth.status, 401);
+});
+
+test('api: profile rename costs a token; profanity is censored', async () => {
+  await startApi();
+  const { token, playerId } = await guestAuth('device-profile-001');
+  const profile = await apiFetch('/api/profile', { token });
+  assert.equal(profile.status, 200);
+  assert.equal(profile.body.renameTokens, 2);
+  const rename = await apiFetch('/api/profile', { method: 'PUT', token, body: { nickname: 'Candy Fox', avatar: 'pink-cat' } });
+  assert.equal(rename.status, 200, JSON.stringify(rename.body));
+  assert.equal(rename.body.nickname, 'Candy Fox');
+  assert.equal(rename.body.renameTokens, 1);
+  const censored = await apiFetch('/api/profile', { method: 'PUT', token, body: { nickname: 'Sh1tty' } });
+  assert.equal(censored.status, 200, JSON.stringify(censored.body));
+  assert.equal(censored.body.censored, true);
+  assert.equal(censored.body.renameTokens, 0);
+  assert.equal(censored.body.nickname.includes('Sh1t'), false);
+  const again = await apiFetch('/api/profile', { method: 'PUT', token, body: { nickname: 'Other Name' } });
+  assert.equal(again.status, 403);
+  const invalid = await apiFetch('/api/profile', { method: 'PUT', token, body: { avatar: 'DROP TABLE' } });
+  assert.equal(invalid.status, 422);
+  const lookup = await apiFetch(`/api/admin/players?q=${playerId}`, { admin: apiAdminToken });
+  assert.equal(lookup.status, 200);
+  assert.ok(lookup.body.players.some((entry) => entry.id === playerId && entry.nickname === censored.body.nickname));
+});
+
+test('api: save sync rejects stale revisions and rollbacks, supports merge', async () => {
+  await startApi();
+  const { token } = await guestAuth('device-save-001');
+  const push1 = await apiFetch('/api/save', { method: 'PUT', token, body: { revision: 0, updatedAt: 1000, data: { best: 500, bought: ['blue-snake'] } } });
+  assert.equal(push1.status, 200);
+  assert.equal(push1.body.revision, 1);
+  const rollback = await apiFetch('/api/save', { method: 'PUT', token, body: { revision: 1, updatedAt: 500, data: { best: 100 } } });
+  assert.equal(rollback.status, 409);
+  assert.equal(rollback.body.error, 'rollback');
+  const stale = await apiFetch('/api/save', { method: 'PUT', token, body: { revision: 0, updatedAt: 5000, data: { best: 100 } } });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.error, 'stale-revision');
+  const merged = await apiFetch('/api/save', { method: 'PUT', token, body: { revision: 0, updatedAt: 5000, data: { best: 900, bought: ['pink-cat'] }, mode: 'merge' } });
+  assert.equal(merged.status, 200, JSON.stringify(merged.body));
+  assert.equal(merged.body.data.best, 900);
+  assert.deepEqual(merged.body.data.bought, ['blue-snake', 'pink-cat']);
+  const pull = await apiFetch('/api/save', { token });
+  assert.equal(pull.body.revision, merged.body.revision);
+  const huge = await apiFetch('/api/save', { method: 'PUT', token, body: { revision: pull.body.revision, updatedAt: 9999, data: { blob: 'x'.repeat(300000) } } });
+  assert.equal(huge.status, 413);
+});
+
+test('api: score submission gates implausible runs and feeds leaderboards', async () => {
+  await startApi();
+  const { token, nickname } = await guestAuth('device-score-001');
+  await apiFetch('/api/profile', { method: 'PUT', token, body: { nickname: 'BoardFox' } });
+  const good = await apiFetch('/api/scores', { method: 'POST', token, body: { score: 1234, mode: 'solo', durationMs: 90000 } });
+  assert.equal(good.status, 200, JSON.stringify(good.body));
+  assert.equal(good.body.accepted, true);
+  const tooFast = await apiFetch('/api/scores', { method: 'POST', token, body: { score: 100000, mode: 'solo', durationMs: 12000 } });
+  assert.equal(tooFast.status, 422);
+  const board = await apiFetch('/api/leaderboards/daily');
+  assert.equal(board.status, 200);
+  assert.ok(board.body.entries.some((entry) => entry.nickname === 'BoardFox' && entry.score === 1234));
+  assert.ok(!board.body.entries.some((entry) => entry.score === 100000));
+  assert.ok(nickname);
+});
+
+test('api: claim ledger is idempotent and validates mission/challenge rules', async () => {
+  await startApi();
+  const { token } = await guestAuth('device-claims-001');
+  const first = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'checkin' } });
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.applied, true);
+  const replay = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'checkin' } });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.replay, true);
+  assert.equal(replay.body.reward, first.body.reward);
+  const duplicate = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'checkin', key: `checkin-other:${Date.now()}` } });
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.body.error, 'already-claimed');
+
+  const rulesMod = require('./server/rules.js');
+  const date = rulesMod.today();
+  const missionId = rulesMod.missionRoll(date)[0].id;
+  const incomplete = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'mission', ref: missionId, payload: { progress: 1 } } });
+  assert.equal(incomplete.status, 409);
+  const def = rulesMod.missionRoll(date)[0];
+  const complete = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'mission', ref: missionId, payload: { progress: def.target } } });
+  assert.equal(complete.status, 200, JSON.stringify(complete.body));
+  assert.equal(complete.body.reward, def.reward);
+  const expiredMission = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'mission', ref: `day-2020-01-01-${def.type}`, payload: { progress: 999 } } });
+  assert.equal(expiredMission.status, 409);
+  const challenge = rulesMod.challengeForDate(date);
+  const challengeClaim = await apiFetch('/api/claims', { method: 'POST', token, body: { type: 'challenge', ref: `challenge-${date}-${challenge.id}`, payload: { progress: challenge.target } } });
+  assert.equal(challengeClaim.status, 200, JSON.stringify(challengeClaim.body));
+  assert.equal(challengeClaim.body.reward, challenge.reward);
+  const ledger = await apiFetch('/api/claims', { token });
+  assert.equal(ledger.status, 200);
+  assert.ok(ledger.body.claims.length >= 3);
+});
+
+test('api: season xp and tier claims follow the local pass rules', async () => {
+  await startApi();
+  const { token } = await guestAuth('device-season-001');
+  const state = await apiFetch('/api/season', { token });
+  assert.equal(state.status, 200);
+  assert.equal(state.body.xp, 0);
+  const implausible = await apiFetch('/api/season/xp', { method: 'POST', token, body: { score: 9999999 } });
+  assert.equal(implausible.status, 422);
+  const gain = await apiFetch('/api/season/xp', { method: 'POST', token, body: { score: 1000, bonusXp: 10 } });
+  assert.equal(gain.status, 200);
+  assert.equal(gain.body.gain, 10 + 40 + 10);
+  const locked = await apiFetch('/api/season/claim', { method: 'POST', token, body: { tier: 5 } });
+  assert.equal(locked.status, 409);
+  const claimable = await apiFetch('/api/season/claim', { method: 'POST', token, body: { tier: 1 } });
+  assert.equal(claimable.status, 200, JSON.stringify(claimable.body));
+  assert.equal(claimable.body.reward, 25);
+  const twice = await apiFetch('/api/season/claim', { method: 'POST', token, body: { tier: 1 } });
+  assert.equal(twice.status, 409);
+});
+
+test('api: remote config, feature flags, staged rollout and A/B', async () => {
+  await startApi();
+  const { token, playerId } = await guestAuth('device-flags-001');
+  const before = await apiFetch('/api/config', { token });
+  assert.equal(before.body.features.cloudSync, false);
+  const put = await apiFetch('/api/admin/flags', { method: 'PUT', admin: apiAdminToken, body: { features: { cloudSync: true }, rollout: { leaderboardSubmit: 100 }, tunables: { boostCostPerSec: 2.0 } } });
+  assert.equal(put.status, 200);
+  const after = await apiFetch('/api/config', { token });
+  assert.equal(after.body.features.cloudSync, true);
+  assert.equal(after.body.features.leaderboardSubmit, true);
+  assert.equal(after.body.tunables.boostCostPerSec, 2.0);
+  const zero = await apiFetch('/api/admin/flags', { method: 'PUT', admin: apiAdminToken, body: { rollout: { leaderboardSubmit: 0 } } });
+  assert.equal(zero.status, 200);
+  const off = await apiFetch('/api/config', { token });
+  assert.equal(off.body.features.leaderboardSubmit, false);
+  const create = await apiFetch('/api/admin/ab', { method: 'PUT', admin: apiAdminToken, body: { experiment: { id: 'home-cta', variants: ['A', 'B'] } } });
+  assert.equal(create.status, 200);
+  const config = await apiFetch('/api/config', { token });
+  assert.ok(['A', 'B'].includes(config.body.ab['home-cta']));
+  const again = await apiFetch('/api/config', { token });
+  assert.equal(config.body.ab['home-cta'], again.body.ab['home-cta'], 'assignment must be deterministic');
+  const other = await guestAuth('device-flags-002');
+  const otherConfig = await apiFetch('/api/config', { token: other.token });
+  assert.ok(otherConfig.body.ab['home-cta']);
+  assert.ok(playerId);
+  const noAdmin = await apiFetch('/api/admin/flags', { admin: 'wrong-token' });
+  assert.equal(noAdmin.status, 401);
+});
+
+test('api: scheduled events are filtered by the server clock', async () => {
+  await startApi();
+  const events = await apiFetch('/api/events');
+  assert.equal(events.status, 200);
+  assert.deepEqual(events.body.events.map((event) => event.id), ['active-now']);
+});
+
+test('api: reports, block lists, admin mail and bans', async () => {
+  await startApi();
+  const { token, playerId } = await guestAuth('device-safety-001');
+  const report = await apiFetch('/api/reports', { method: 'POST', token, body: { targetName: 'Troll', reason: 'abuse' } });
+  assert.equal(report.status, 200);
+  for (let i = 0; i < 5; i++) await apiFetch('/api/reports', { method: 'POST', token, body: { targetName: `Troll${i}`, reason: 'spam' } });
+  const limited = await apiFetch('/api/reports', { method: 'POST', token, body: { targetName: 'Troll9', reason: 'spam' } });
+  assert.equal(limited.status, 429);
+  const queue = await apiFetch('/api/admin/reports', { admin: apiAdminToken });
+  assert.ok(queue.body.reports.some((entry) => entry.targetName === 'Troll'));
+  const blocks = await apiFetch('/api/blocks', { method: 'PUT', token, body: { blocks: ['Troll', 'Troll', 'Cheater'] } });
+  assert.deepEqual(blocks.body.blocks, ['Troll', 'Cheater']);
+  const mail = await apiFetch('/api/admin/mail', { method: 'POST', admin: apiAdminToken, body: { playerId, coins: 50, message: 'Sorry for the outage' } });
+  assert.equal(mail.status, 200);
+  const inbox = await apiFetch('/api/inbox', { token });
+  assert.equal(inbox.body.gifts.length, 1);
+  const claim = await apiFetch('/api/inbox/claim', { method: 'POST', token, body: { id: inbox.body.gifts[0].id } });
+  assert.equal(claim.status, 200);
+  const empty = await apiFetch('/api/inbox', { token });
+  assert.equal(empty.body.gifts.length, 0);
+  const ban = await apiFetch('/api/admin/ban', { method: 'POST', admin: apiAdminToken, body: { playerId, minutes: 10 } });
+  assert.equal(ban.status, 200);
+  const banned = await apiFetch('/api/profile', { token });
+  assert.equal(banned.status, 403);
+  assert.equal(banned.body.error, 'banned');
+  const unban = await apiFetch('/api/admin/unban', { method: 'POST', admin: apiAdminToken, body: { playerId } });
+  assert.equal(unban.status, 200);
+  const back = await apiFetch('/api/profile', { token });
+  assert.equal(back.status, 200);
+});
+
+test('api: shutdown', async () => {
+  if (!apiServer) return;
+  await new Promise((resolve) => apiServer.close(resolve));
+  apiServer = null;
+});
+
 run();

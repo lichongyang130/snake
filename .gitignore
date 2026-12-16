@@ -10,3 +10,6 @@ __pycache__/
 
 # Test artifacts
 test-*.png
+
+# Server API data (player records, saves, ledgers, secrets)
+server/data/
