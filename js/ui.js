@@ -560,7 +560,13 @@ const UI = {
     game.hooks.onBoss = (active) => {
       $('#bossHud').classList.toggle('show', active);
       if (!active) $('#bossHp').style.width = '100%';
-      LocalProgress.recordBoss(this.save, active ? 'encounter' : 'defeat');
+      // The boss object is cleared before the defeat hook, so remember the
+      // type at encounter time for the collection entry and the title.
+      if (active) this._bossType = game.bossType || (game.boss && game.boss.type) || 'shadow-serpent';
+      const hawk = this._bossType === 'storm-hawk';
+      $('.boss-title').textContent = hawk ? 'BOSS: STORM HAWK' : 'BOSS: SHADOW SERPENT';
+      $('#bossBar').setAttribute('aria-label', hawk ? 'Storm Hawk health' : 'Shadow Serpent health');
+      LocalProgress.recordBoss(this.save, active ? 'encounter' : 'defeat', this._bossType);
       this.persist();
       AudioSys.playMusic(active ? 'boss' : 'game');
     };
@@ -965,10 +971,15 @@ const UI = {
       $('#bossBar').setAttribute('aria-valuenow', String(hp));
       $('#bossHpText').textContent = `${hp} / ${maxHp}`;
       $('#bossHud').dataset.phase = B.phase;
-      const msg = B.phase === 'warning' ? 'DASH WARNING!'
-        : B.phase === 'dash' ? 'BOSS DASH!'
-        : B.phase === 'recover' ? 'BOSS RECOVERING'
-        : 'Make it crash into your body!';
+      const hawk = B.type === 'storm-hawk';
+      const msg = hawk
+        ? (B.phase === 'swoop' ? 'DIVE INCOMING - MOVE!'
+          : B.phase === 'stun' ? 'STUNNED - HIT IT NOW!'
+            : 'It circles overhead - wait for the dive!')
+        : (B.phase === 'warning' ? 'DASH WARNING!'
+          : B.phase === 'dash' ? 'BOSS DASH!'
+            : B.phase === 'recover' ? 'BOSS RECOVERING'
+              : 'Make it crash into your body!');
       if ($('#bossMessage').textContent !== msg) $('#bossMessage').textContent = msg;
     }
   },
@@ -1742,7 +1753,15 @@ const UI = {
     const shadow = s.collection.bosses.shadow || {};
     const encounters = Number.isFinite(shadow.encountered) ? Math.max(0, Math.floor(shadow.encountered)) : 0;
     const defeats = Number.isFinite(shadow.defeated) ? Math.max(0, Math.floor(shadow.defeated)) : 0;
-    $('#collectionBoss').textContent = `SHADOW SERPENT  |  Encounters ${encounters}  |  Defeated ${defeats}`;
+    let bossLine = `SHADOW SERPENT  |  Encounters ${encounters}  |  Defeated ${defeats}`;
+    const hawk = s.collection.bosses.hawk;
+    if (hawk && ((Number.isFinite(hawk.encountered) && hawk.encountered > 0) ||
+                 (Number.isFinite(hawk.defeated) && hawk.defeated > 0))) {
+      const hawkEncounters = Number.isFinite(hawk.encountered) ? Math.max(0, Math.floor(hawk.encountered)) : 0;
+      const hawkDefeats = Number.isFinite(hawk.defeated) ? Math.max(0, Math.floor(hawk.defeated)) : 0;
+      bossLine += `  //  STORM HAWK  |  Encounters ${hawkEncounters}  |  Defeated ${hawkDefeats}`;
+    }
+    $('#collectionBoss').textContent = bossLine;
     const runs = s.history.filter((run) => run && typeof run === 'object').slice(0, 20);
     $('#profileRunCount').textContent = `${runs.length} RECORDED`;
     $('#historyList').innerHTML = runs.length ? runs.map((run) => {

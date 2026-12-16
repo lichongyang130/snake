@@ -54,10 +54,15 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [x] Content depth — arena modifiers: moving walls shipped as a
   remote-config tunable (`js/arena.js`, per-edge breathing geometry, danger
   bands, default off) with unit-tested bounds.
-- [BUILDABLE-HERE] Content depth — bosses: the authoritative server sim now
-  has a second boss (`storm-hawk`, soar/swoop/stun loop, lethal dive);
-  presenting it (and further bosses) in the client needs the online-adventure
-  client pass plus playtest tuning.
+- [x] Content depth — bosses: the authoritative server sim has a second
+  boss (`storm-hawk`, soar/swoop/stun loop, lethal dive) and the solo
+  client now fields it in the odd worlds (Candy Garden, Enchanted
+  Forest): `HawkBoss` in `js/entities.js`, world-driven spawn and
+  dive-only lethality in `js/game.js`, a procedural renderer (no new
+  art), HUD title/messages and its own collection bucket. Covered by
+  unit tests (phase machine, draw dispatch) and two `boss-test.js`
+  sections (battle + dive/shield). Online-adventure client presentation
+  and playtest tuning remain open with that feature.
 - [BUILDABLE-HERE] Content depth — rare/legendary skins: new skins need real
   art assets (head/body/tail) and a skin-shop test update; the existing ten
   already span Common→Legendary with aura effects. Playtest tuning throughout

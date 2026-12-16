@@ -682,7 +682,7 @@ test('save-merge: progress-like booleans take OR, settings stay last-write', () 
 });
 
 /* ================= authoritative adventure sim ================= */
-const { AdventureSim, HAZARDS, ITEMS } = require('./server/adventure-sim.js');
+const { AdventureSim, HAZARDS, ITEMS, WORLD } = require('./server/adventure-sim.js');
 const { AdventureRoom } = require('./server/adventure.js');
 
 function runTicks(sim, seconds, dt = 1 / 30) {
@@ -741,7 +741,21 @@ test('adventure sim: pickups fill slots, skills activate and expire server-side'
   const used = sim.useSkill(slotIndex === -1 ? 0 : slotIndex);
   assert.equal(used, hadBoots, 'useSkill succeeds exactly when the slot holds the skill');
   assert.equal(sim.effects.boots !== undefined, hadBoots && true, 'boots effect active after use');
-  runTicks(sim, 9);
+  // Deterministic expiry window: natural item drops would refresh the
+  // timer, and any death (rival respawn, wall contact) freezes the round
+  // mid-countdown. Park the player mid-map and freeze the world.
+  sim.items.length = 0;
+  sim.itemTimer = 1e9;
+  sim.rivals.forEach((rival) => { rival.alive = false; rival.respawn = 1e9; });
+  sim.ended = false;
+  sim.player.alive = true;
+  let expirySteps = 0;
+  while (sim.effects.boots !== undefined && expirySteps < 9 * 30 + 30) {
+    sim.player.x = WORLD / 2;
+    sim.player.y = WORLD / 2;
+    sim.tick(1 / 30);
+    expirySteps++;
+  }
   assert.equal(sim.effects.boots, undefined, 'boots expire after 8s');
   assert.equal(sim.counters.itemsUsed, 1);
 
@@ -1012,6 +1026,66 @@ test('adventure sim: storm hawk runs its soar/swoop/stun loop and dive kills', (
   }
   assert.ok(defeated, 'eight contacts defeat the hawk');
   assert.equal(fight.counters.bossKills, 1);
+});
+
+/* ---------------- Batch 6: client Storm Hawk ---------------- */
+function loadEntities() {
+  const fs = require('node:fs');
+  const config = loadBrowserGlobal('js/config.js', 'GameConfig');
+  const src = fs.readFileSync('js/entities.js', 'utf8')
+    + '\n;return { Boss: typeof Boss !== "undefined" ? Boss : null, HawkBoss: typeof HawkBoss !== "undefined" ? HawkBoss : null };';
+  // Entities reference GameConfig as a bare global; pass it in explicitly.
+  const out = new Function('window', 'localStorage', 'GameConfig', src)({}, {
+    getItem: () => null, setItem: () => {}, removeItem: () => {}, removeItem: () => {},
+  }, config);
+  assert(out.HawkBoss, 'HawkBoss exported from entities.js');
+  return out;
+}
+
+test('client hawk boss phase machine', () => {
+  const { HawkBoss } = loadEntities();
+  const hawk = new HawkBoss(500, 500);
+  assert.strictEqual(hawk.type, 'storm-hawk');
+  assert.strictEqual(hawk.phase, 'soar');
+  assert(hawk.maxHp > 0, 'hawk has HP');
+
+  const player = { x: 0, y: 0 };
+  const until = (phase, maxSteps = 400) => {
+    let i = 0;
+    while (hawk.phase !== phase && i++ < maxSteps) hawk.step(0.05, player);
+    assert.strictEqual(hawk.phase, phase, `hawk reaches ${phase}`);
+  };
+
+  // soar (orbit at range) -> swoop (dive) -> stun -> soar
+  until('swoop');
+  assert(Number.isFinite(hawk.x) && Number.isFinite(hawk.y), 'hawk keeps a position while diving');
+  until('stun');
+  until('soar');
+
+  // A hit knocks it straight out of the sky; invulnerability gates follow-ups.
+  assert.strictEqual(hawk.takeHit(), true);
+  assert.strictEqual(hawk.phase, 'stun', 'hit forces the stun phase');
+  assert.strictEqual(hawk.hp, hawk.maxHp - 1);
+  assert.strictEqual(hawk.takeHit(), false, 'invulnerability window blocks a double hit');
+});
+
+test('client hawk boss draws procedurally with the shared Boss interface', () => {
+  const out = loadEntities();
+  const fs = require('node:fs');
+  const gameSrc = fs.readFileSync('js/game.js', 'utf8');
+  assert(gameSrc.includes('_drawHawk('), 'game.js has a dedicated hawk renderer');
+  assert(gameSrc.includes("B.type === 'storm-hawk'"), 'boss draw dispatches on type');
+  // The renderer must not depend on the serpent sprite assets.
+  const start = gameSrc.indexOf('_drawHawk(ctx, B)');
+  const end = gameSrc.indexOf('_drawBoss(ctx)', start);
+  assert(start > 0 && end > start, 'hawk renderer sits before the serpent path');
+  assert(!gameSrc.slice(start, end).includes('Sprites.img'), 'hawk drawn procedurally, not from boss sprites');
+  const hawk = new out.HawkBoss(1, 2);
+  assert.strictEqual(typeof hawk.step, 'function');
+  assert.strictEqual(typeof hawk.takeHit, 'function');
+  // The odd worlds field the hawk; the shadow challenge stays on the serpent.
+  assert(gameSrc.includes('regionIndex % 2 === 1'), 'boss choice alternates by world');
+  assert(gameSrc.includes("challenge.id === 'shadow') && regionIndex"), 'shadow challenge keeps the serpent');
 });
 
 test('api: shutdown', async () => {
