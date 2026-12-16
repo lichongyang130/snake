@@ -19,8 +19,12 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   and spline density below target fps). Sustains 60 fps under software
   raster in the headless test. Battery/thermal profiling on real devices
   still pending.
-- [BUILDABLE-HERE] Device matrix & compatibility: iOS Safari, Android Chrome,
-  tablets, notches/safe-area insets, landscape lock, touch-control tuning
+- [x] Device matrix & compatibility: viewport-fit=cover plus safe-area insets
+  across HUD/dialogs, portrait/landscape and short-viewport layouts, coarse
+  pointer tuning, reduced-motion support and a Landscape Lock setting
+  (orientation API with silent fallback). Enforced by the device-matrix
+  audit in `unit-test.js`. On-device battery/thermal validation still
+  pending with the performance note below.
 - [x] Game feel v1: eased boost ramp, particle VFX (eat pop, death burst,
   spawn rings, boss sparks), screen shake, haptics via Vibration API.
 - [x] Game feel v2: Catmull-Rom spline body smoothing (smooth .io-style
@@ -39,18 +43,32 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 - [x] Storybook pass for world selection, skins and supplies, missions,
   settings, profile, item guide, local pass and private-room invitations.
   Selection and rewards use real local data; world illustrations are decorative.
-- [BUILDABLE-HERE] Continue polish for remaining game dialogs and validate
-  layouts, performance and accessibility on physical devices.
+- [x] Dialog polish & accessibility: every modal (including the gene
+  evolution dialog) traps Tab focus, restores focus on close, and ESC closes
+  non-blocking dialogs through their real close buttons; layouts validated
+  headlessly across nine viewports. A physical-device accessibility pass is
+  still pending (bundled with the performance note above).
 - [x] Solo adventure foundation: 20 usable items including two rare
   transformations, contested slow-zone treasure, two skill slots and
   device-local starter supplies. Daily challenge rules are solo-only.
-- [BUILDABLE-HERE] Content depth: more bosses with unique skills/phases, arena
-  modifiers (moving walls), rare/legendary skins with effects and playtest tuning
+- [x] Content depth — arena modifiers: moving walls shipped as a
+  remote-config tunable (`js/arena.js`, per-edge breathing geometry, danger
+  bands, default off) with unit-tested bounds.
+- [BUILDABLE-HERE] Content depth — bosses: the authoritative server sim now
+  has a second boss (`storm-hawk`, soar/swoop/stun loop, lethal dive);
+  presenting it (and further bosses) in the client needs the online-adventure
+  client pass plus playtest tuning.
+- [BUILDABLE-HERE] Content depth — rare/legendary skins: new skins need real
+  art assets (head/body/tail) and a skin-shop test update; the existing ten
+  already span Common→Legendary with aura effects. Playtest tuning throughout
+  awaits real player data.
 - [x] Data-driven balance config (`js/config.js`): all economy / gameplay
   numbers centralized and ready for remote config injection. Ongoing tuning
   needs playtest data.
-- [BUILDABLE-HERE] i18n framework: string tables so every locale is a drop-in
-  (English ships first)
+- [x] i18n framework (`js/i18n.js`): string tables keyed by English source
+  strings, `I18n.register('de', {...})` drop-in locales, data-i18n DOM
+  binding, locale persistence/detection and fallback. English ships first;
+  unit-tested.
 - [EXTERNAL] Original art pass: the current sprites are AI-generated; for
   commercial launch commission original art (or confirm the generation
   tool's commercial license covers your use case)
@@ -59,15 +77,21 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 
 ## 2. Accounts & Cloud Data
 
-- [BUILDABLE-HERE] API design + backend service skeleton (Node/Go): auth,
-  profiles, cloud save sync, leaderboard endpoints
+- [x] API design + backend service skeleton (`server/api.js`, `server/API.md`,
+  `server/store.js`): guest auth with signed tokens, profiles, cloud save
+  sync, leaderboard/claim/season/events/config/safety/admin endpoints on the
+  game server port, file-backed durable storage, rate limits and CORS.
 - [EXTERNAL] Sign-in providers: Apple / Google / (WeChat if CN), guest accounts
   with upgrade path
 - [EXTERNAL] Cloud database + object storage (e.g., PostgreSQL + S3), backups
-- [BUILDABLE-HERE] Save sync & conflict resolution (last-write vs. merge),
-  anti-rollback protection for local saves
-- [BUILDABLE-HERE] Player profile: nickname, avatar, profanity filter,
-  rename tokens
+- [x] Save sync & conflict resolution (last-write vs. merge), anti-rollback
+  protection for local saves: revisioned PUT/GET, 409 conflict codes,
+  `js/save-merge.js` shared by client and server (max counters, array union,
+  monotone progress booleans), `updatedAt` rollback rejection, 256 KB cap;
+  client push/pull in `js/cloud-sync.js`. Covered by unit tests.
+- [x] Player profile: nickname, avatar, profanity filter, rename tokens —
+  `js/moderation.js` (leet-aware censoring) enforced on guest auth, profile
+  PUT and online join; rename tokens consumed per change; admin lookup.
 
 ## 3. Live Ops & Retention
 
@@ -80,20 +104,39 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   not trusted rewards or shared rankings.
 - [x] Local practice pass: a 28-day UTC cycle with five coin tiers and a
   weekend solo bonus. It uses the device clock and is not a live service.
-- [BUILDABLE-HERE] Authenticated, server-validated rewards and claim ledger
-  with durable transactions, anti-replay and cross-device reconciliation.
-  Do not promote local challenge or mission rewards to trusted online rewards.
-- [BUILDABLE-HERE] Trusted, server-operated season pass (free + premium track)
-- [BUILDABLE-HERE] Server-scheduled events: limited-time modes and reward windows
-- [BUILDABLE-HERE] Remote config: game parameters tunable without app update
+- [x] Authenticated, server-validated rewards and claim ledger with durable
+  transactions, anti-replay and cross-device reconciliation
+  (`POST/GET /api/claims`, append-only JSONL, idempotency keys, server-clock
+  rule mirrors unit-tested against the client originals). Mission/challenge
+  *progress evidence* stays client-reported until run summaries come from the
+  authoritative adventure sim (`missionsTrusted` flag). Do not promote local
+  challenge or mission rewards to trusted online rewards.
+- [x] Trusted, server-operated season pass (free + premium track):
+  `GET /api/season`, XP with plausibility gating, tier claims recorded in the
+  ledger; `premium` entitlement field ready for store receipt validation
+  (receipts are [EXTERNAL]).
+- [x] Server-scheduled events: `GET /api/events` filters
+  `server/data/events.json` windows against the server clock; seeded via
+  `events.default.json`.
+- [x] Remote config: `GET /api/config` serves feature flags, percentage
+  staged rollout, tunables and A/B assignments; `js/remote-config.js`
+  deep-merges tunables into `GameConfig` (known leaves only) with a
+  min-version gate; admin PUT for live edits.
 - [EXTERNAL] Push notification service (FCM/APNs) for retention campaigns
-- [BUILDABLE-HERE] Trusted leaderboards (daily / weekly / all-time,
-  server-validated)
+- [x] Trusted leaderboards (daily / weekly / all-time, server-validated):
+  `POST /api/scores` with run plausibility gate (score/duration caps) and
+  per-player rate limits, `GET /api/leaderboards/:board` with per-player best
+  in UTC windows. Full replay validation remains future hardening.
 
 ## 4. Online Multiplayer (the "io" core)
 
-- [BUILDABLE-HERE] Port adventure pickups, hazards, genes and bosses to the
-  authoritative server and protocol before presenting them as online features.
+- [x] Port adventure pickups, hazards, genes and bosses to the authoritative
+  server and protocol before presenting them as online features:
+  `server/adventure-sim.js` owns all 20 pickups, slow-zone hazards, skill
+  slots, Gene Evolution gates and bosses (Shadow Serpent + Storm Hawk);
+  `/adventure` namespace with input-only messages (`server/adventure.js`),
+  documented in `server/PROTOCOL.md`, unit-tested. The client's online
+  adventure presentation is separate follow-up work.
 - [x] Authoritative game server prototype (`server/`): 30 Hz Node.js
   simulation (movement/eating/collisions/bots), Socket.IO transport with
   long-polling fallback, single-room lifecycle, bot fill
@@ -103,24 +146,32 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   CDN for static assets, DDoS protection (Cloudflare)
 - [x] Anti-cheat foundation: input-only protocol (clients never report
   positions/scores), server-side turn-rate clamping, boost gating, flood
-  guard. Replay checks / anomaly flags pending
+  guard. Score-rate anomaly flags now append to `server/data/anomalies.jsonl`
+  (admin endpoint) and the score API rejects implausible run summaries;
+  full replay checks remain future hardening.
 - [x] Reconnect: auto-rejoin via Socket.IO reconnection; `resumeToken`
   hands back the same snake within a 10 s grace period
 - [x] Matchmaking + multi-room: players land in the fullest public room that
   still fits (12 snakes including bots), new rooms open automatically. Private
   prototype rooms use bearer invite links and are excluded from matchmaking.
-- [BUILDABLE-HERE] Social safety: report/moderation pipeline, block list,
-  nickname filters (required for store review if UGC exists)
+- [x] Social safety: report/moderation pipeline, block list, nickname filters
+  (required for store review if UGC exists) — `POST /api/reports` with rate
+  limits feeding the admin queue, per-player block lists, moderation filter
+  on every nickname path, and a Settings → ONLINE SAFETY UI for players.
 
 ## 5. Monetization
 
 - [EXTERNAL] In-app purchases: App Store / Google Play (and/or Steam) setup,
   product catalog, server-side receipt validation
-- [BUILDABLE-HERE] Virtual currency design: gems (premium) vs. coins (earned),
-  starter packs, first-purchase bonus, shop rotation
+- [x] Virtual currency design: gems (premium) vs. coins (earned), starter
+  packs, first-purchase bonus, shop rotation — `js/shop.js` +
+  `docs/ECONOMY.md`; deterministic daily featured rotation; real purchases
+  remain [EXTERNAL] store integrations with server receipt validation.
 - [EXTERNAL] Ads: rewarded video (revive / double coins), interstitials with
   frequency caps, mediation SDK (AdMob / Unity LevelPlay / TopOn)
-- [BUILDABLE-HERE] Anti-pay-to-win tuning rules for evolution/boss advantages
+- [x] Anti-pay-to-win tuning rules for evolution/boss advantages:
+  `Shop.auditPayToWin()` fails CI when a gem-priced entry leaves cosmetics or
+  a catalog entry exposes combat stats; policy written in `docs/ECONOMY.md`.
 
 ## 6. Analytics & Backend Ops
 
@@ -133,14 +184,22 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   item, mission, challenge and boss events buffered locally with a pluggable
   adapter. The buffer is debug data, not real retention or live metrics.
 - [EXTERNAL] Crash reporting & monitoring (Sentry / Crashlytics), alerting
-- [BUILDABLE-HERE] Admin dashboard: player lookup, ban tools, mail/gifts,
-  feature flags, A/B test assignment
-- [x] CI v1 (`.github/workflows/ci.yml`): syntax checks + headless smoke test
-  (`.github` runner installs Chromium). Versioning / staged rollout pending.
+- [x] Admin dashboard (`GET /admin`, token-protected `/api/admin/*`): player
+  lookup, ban/unban, mail/gifts with inbox claiming, feature flags and
+  rollout percentages, A/B experiment creation and assignment preview,
+  report queue and score-rate anomaly feed.
+- [x] CI v1 (`.github/workflows/ci.yml`): syntax checks, English-text audit,
+  unit tests and the full headless suite (`.github` runner installs
+  Chromium). Versioning (`GET /api/version`, `X-Game-Version`,
+  min-version gate) and percentage staged rollout ship with remote config.
 
 ## 7. QA & Release Engineering
 
-- [BUILDABLE-HERE] Automated test suite (unit + headless E2E) on CI
+- [x] Automated test suite (unit + headless E2E) on CI: `npm run test:unit`
+  (50 browserless tests: rule mirrors, API, sync, merge, shop audit, arena
+  geometry, bosses, device matrix) runs before the headless E2E suite
+  (`npm run test:e2e`) in `.github/workflows/ci.yml`, plus syntax and
+  English-text checks.
 - [EXTERNAL] Beta programs: TestFlight / Google Play closed beta, soft launch
   in a small market to validate retention & economy
 - [x] Small local network exercise: 12 concurrent clients receive snapshots
