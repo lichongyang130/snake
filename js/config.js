@@ -3,6 +3,8 @@
  * replaced by remote config without touching game logic.
  */
 window.GameConfig = {
+  version: '3.1.0',        // client build; compared against remote minVersion
+
   world: {
     size: 4200,
     foodCount: 620,
@@ -87,5 +89,26 @@ window.GameConfig = {
   perf: {
     targetFps: 38,           // below this, auto quality reduction kicks in
     qualitySampleSec: 3,
+  },
+
+  /* Touch-control tuning (device matrix): the joystick reads these live. */
+  touch: {
+    joystickDeadzone: 8,     // px of stick travel before steering engages
+    joystickMaxRatio: 0.32,  // knob travel as a fraction of the stick width
+    minTargetPx: 44,         // minimum comfortable tap target (CSS enforces)
+  },
+
+  /* Arena modifiers: live-ops tunable through remote config. Off by default
+   * so stock play is unchanged; flip movingWalls.enabled remotely to start
+   * a limited-time modifier window. */
+  arena: {
+    modifiers: {
+      movingWalls: {
+        enabled: false,
+        amplitude: 170,      // px each edge can slide inward
+        periodSec: 26,       // full breathe-in/breathe-out cycle
+        phase: 0,
+      },
+    },
   },
 };

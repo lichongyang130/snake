@@ -37,7 +37,7 @@ const UI = {
       best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8,
-      perf: false, tutorialSeen: false,
+      perf: false, tutorialSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
       daily: { lastClaim: '', streak: 0 }, season: null,
@@ -50,7 +50,10 @@ const UI = {
       if (!Number.isFinite(s[key]) || s[key] < 0) s[key] = defaults[key];
     }
     if (typeof s.playerName !== 'string') s.playerName = defaults.playerName;
-    s.playerName = s.playerName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) || defaults.playerName;
+    const cleanName = typeof Moderation !== 'undefined'
+      ? Moderation.sanitizeNickname(s.playerName)
+      : { name: s.playerName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) };
+    s.playerName = cleanName.name || defaults.playerName;
     if (!Array.isArray(s.bought)) s.bought = ['blue-snake'];
     s.bought = [...new Set([...s.bought, 'blue-snake'])];
     if (!Sprites.skinDefs.some((skin) => skin.id === s.skin)) s.skin = 'blue-snake';
@@ -68,6 +71,7 @@ const UI = {
     if (typeof s.musicVol !== 'number') s.musicVol = defaults.musicVol;
     if (typeof s.sfxVol !== 'number') s.sfxVol = defaults.sfxVol;
     if (typeof s.perf !== 'boolean') s.perf = false;
+    if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
     LocalProgress.ensure(s);
     // Import the old quest key once, keeping its current-day progress and flags.
     Quests.bind(s, SAVE_KEY);
@@ -80,6 +84,8 @@ const UI = {
     this.refreshStats();
     this.refreshHome();
     $('#supplyCount').textContent = `${this.save.supplies.length} / 2`;
+    // Debounced cloud push; a no-op unless the cloudSync feature is enabled.
+    if (window.CloudSync && !CloudSync._applying) CloudSync.schedulePush(this.save);
   },
 
   // Currency, inventory and claim flags are committed together; restore memory on failure.
@@ -102,9 +108,10 @@ const UI = {
   },
 
   /* ---------------- Boot ---------------- */
-  init(game, onlineGame) {
+  init(game, onlineGame, trustedGame) {
     this.game = game;
     this.onlineGame = onlineGame || null;
+    this.trustedGame = trustedGame || null;
     this._lastMode = 'solo';
     this._missionTab = 'today';
     this._pendingTrialSkin = null;
@@ -165,6 +172,9 @@ const UI = {
     };
     $('#btnOnline').addEventListener('click', () => beginOnline(this._inviteCode ? { roomCode: this._inviteCode } : {}));
     $('#btnPrivate').addEventListener('click', () => beginOnline({ createPrivate: true }));
+    $('#btnTrusted').addEventListener('click', () => { AudioSys.init(); AudioSys.click(); this.startTrustedAdventure(); });
+    this.refreshLaunch();
+    if (window.RemoteConfig && RemoteConfig.onChange) RemoteConfig.onChange(() => this.refreshLaunch());
     $('#btnInvite').addEventListener('click', () => this.openInvite());
     $('#btnInviteClose').addEventListener('click', () => {
       closeModal('modalInvite');
@@ -333,10 +343,13 @@ const UI = {
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
       const distance = Math.hypot(dx, dy);
-      const max = r.width * 0.32;
+      const touchCfg = (window.GameConfig && GameConfig.touch) || {};
+      const deadzone = Number.isFinite(touchCfg.joystickDeadzone) ? touchCfg.joystickDeadzone : 8;
+      const maxRatio = Number.isFinite(touchCfg.joystickMaxRatio) ? touchCfg.joystickMaxRatio : 0.32;
+      const max = r.width * maxRatio;
       const scale = distance ? Math.min(distance, max) / distance : 0;
       knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
-      if (distance > 8) g.setDirection(Math.atan2(dy, dx), null, 'joystick');
+      if (distance > deadzone) g.setDirection(Math.atan2(dy, dx), null, 'joystick');
     };
     const releaseStick = (e) => {
       if (e && e.pointerId !== stickPointer) return;
@@ -360,7 +373,11 @@ const UI = {
 
     // Settings
     $('#nameInput').addEventListener('change', (event) => {
-      this.save.playerName = event.target.value.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) || 'Player';
+      const clean = typeof Moderation !== 'undefined'
+        ? Moderation.sanitizeNickname(event.target.value)
+        : { name: event.target.value.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) };
+      this.save.playerName = clean.name || 'Player';
+      if (clean.name && clean.name !== event.target.value) event.target.value = this.save.playerName;
       this.persist();
       this.refreshSettings();
     });
@@ -404,7 +421,38 @@ const UI = {
       this._applyPerf();
       Analytics.settingsChange('perf', this.save.perf);
     });
+    $('#btnBlockAdd').addEventListener('click', async () => {
+      const name = Moderation.sanitizeNickname($('#blockInput').value).name;
+      if (!name) { this.toast('Enter a player nickname to block.'); return; }
+      if (!window.CloudSync || !CloudSync.token) { this.toast('Cloud features are offline.'); return; }
+      const blocks = await CloudSync.getBlocks();
+      const saved = await CloudSync.setBlocks([...new Set([...blocks, name])]);
+      if (!saved) { this.toast('Could not update the block list.'); return; }
+      this._blocks = saved;
+      $('#blockInput').value = '';
+      this.refreshSettings();
+      this.toast(`${name} blocked.`);
+      AudioSys.click();
+    });
+    $('#btnReport').addEventListener('click', async () => {
+      const name = Moderation.sanitizeNickname($('#reportInput').value).name;
+      if (!name) { this.toast('Enter a player nickname to report.'); return; }
+      if (!window.CloudSync || !CloudSync.token) { this.toast('Cloud features are offline.'); return; }
+      const reason = $('#reportReason').value;
+      const result = await CloudSync.report(name, reason);
+      if (!result || result.error) { this.toast('Could not send the report.'); return; }
+      $('#reportInput').value = '';
+      this.toast('Report submitted. Thank you.');
+      AudioSys.click();
+    });
     $('#btnReplayTutorial').addEventListener('click', () => { AudioSys.click(); this._openTutorial(true); });
+    $('#landscapeToggle').addEventListener('click', () => {
+      this.save.landscapeLock = !this.save.landscapeLock;
+      this.persist();
+      this.refreshSettings();
+      Analytics.settingsChange('landscapeLock', this.save.landscapeLock);
+      if (this.save.sfx) AudioSys.click();
+    });
     $('#controlToggle').addEventListener('click', () => {
       this.save.controlStyle = this.save.controlStyle === 'arrows' ? 'joystick' : 'arrows';
       releaseStick();
@@ -462,7 +510,7 @@ const UI = {
       if (e.key !== 'Tab') return;
       const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
         $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
-        $('#modalSeason.show') || $('#modalQuests.show');
+        $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show');
       if (!modal) return;
       const controls = [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
@@ -516,7 +564,15 @@ const UI = {
     game.hooks.onBoss = (active) => {
       $('#bossHud').classList.toggle('show', active);
       if (!active) $('#bossHp').style.width = '100%';
-      LocalProgress.recordBoss(this.save, active ? 'encounter' : 'defeat');
+      // The boss object is cleared before the defeat hook, so remember the
+      // type at encounter time for the collection entry and the title. Read
+      // the active run so solo, room and trusted runs all report their own.
+      const activeGame = this._activeGame() || game;
+      if (active) this._bossType = activeGame.bossType || (activeGame.boss && activeGame.boss.type) || 'shadow-serpent';
+      const hawk = this._bossType === 'storm-hawk';
+      $('.boss-title').textContent = hawk ? 'BOSS: STORM HAWK' : 'BOSS: SHADOW SERPENT';
+      $('#bossBar').setAttribute('aria-label', hawk ? 'Storm Hawk health' : 'Shadow Serpent health');
+      LocalProgress.recordBoss(this.save, active ? 'encounter' : 'defeat', this._bossType);
       this.persist();
       AudioSys.playMusic(active ? 'boss' : 'game');
     };
@@ -541,6 +597,7 @@ const UI = {
       this.toast(message || 'Connection to the room was lost');
     };
     if (this.onlineGame) Object.assign(this.onlineGame.hooks, game.hooks);
+    if (this.trustedGame) Object.assign(this.trustedGame.hooks, game.hooks);
 
     // Apply saved settings
     AudioSys.sfxOn = this.save.sfx;
@@ -590,6 +647,7 @@ const UI = {
   },
 
   _activeGame() {
+    if (this._lastMode === 'trusted' && this.trustedGame) return this.trustedGame;
     return this._lastMode === 'online' && this.onlineGame ? this.onlineGame : this.game;
   },
 
@@ -647,6 +705,7 @@ const UI = {
   _leaveMatch() {
     this.game.stop();
     if (this.onlineGame) this.onlineGame.stop();
+    if (this.trustedGame) this.trustedGame.stop();
     NetClient.disconnect();
   },
 
@@ -763,6 +822,48 @@ const UI = {
     }
   },
 
+  /* Server-authoritative solo run, gated by the onlineAdventure feature. */
+  async startTrustedAdventure() {
+    this._lastMode = 'trusted';
+    this._currentTrialSkin = null;
+    closeModal('modalPause');
+    closeModal('modalEnd');
+    $('#rankTitle').textContent = 'TRUSTED RUN';
+    $('#rankList').textContent = '';
+    $('#btnInvite').hidden = true;
+    $('#challengeHud').hidden = true;
+    this._shownScore = 0;
+    this._resetBossHud();
+    const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    const regionIndex = Math.max(0, REGIONS.findIndex((r) => r.id === region.id));
+    // Same world-driven boss alternation as the solo client.
+    const bossType = regionIndex % 2 === 1 ? 'storm-hawk' : 'shadow-serpent';
+    this.showPage('game');
+    this._applyLandscapeLock();
+    AudioSys.playMusic('game');
+    try {
+      await this.trustedGame.startOnlineAdventure({
+        skin: this.save.skin, name: this.save.playerName, region, bossType,
+      });
+      $('#adventureHud').hidden = false;
+      this._effectSignature = null;
+      this._hudUpdateAt = 0;
+      this.renderAdventureHud(this.trustedGame);
+    } catch (e) {
+      this.trustedGame.stop();
+      NetClient.disconnectAdventure();
+      this.showPage('home');
+      this.toast((e && e.message) || 'Connection failed - play solo instead');
+    }
+  },
+
+  /* The trusted-run entry appears only when remote config enables it. */
+  refreshLaunch() {
+    const btn = $('#btnTrusted');
+    if (!btn) return;
+    btn.hidden = !(window.RemoteConfig && RemoteConfig.feature('onlineAdventure'));
+  },
+
   openInvite() {
     if (!NetClient.privateCode || !this.onlineGame.running) return;
     const url = new URL(location.href);
@@ -789,7 +890,8 @@ const UI = {
   },
 
   restartMatch() {
-    if (this._lastMode === 'online') this.startOnline(this._lastOnlineOptions);
+    if (this._lastMode === 'trusted') this.startTrustedAdventure();
+    else if (this._lastMode === 'online') this.startOnline(this._lastOnlineOptions);
     else if (this._lastMode === 'challenge') this.startDailyChallenge();
     else this.startGame(this._currentTrialSkin);
   },
@@ -845,6 +947,7 @@ const UI = {
     this._resetBossHud();
     const region = challenge ? REGIONS[0] : REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     this.showPage('game');
+    this._applyLandscapeLock();
     AudioSys.playMusic('game');
     const purchased = challenge ? [] : this.save.supplies.slice();
     // Gifts wait safely in the inbox if both purchased slots are occupied.
@@ -920,10 +1023,15 @@ const UI = {
       $('#bossBar').setAttribute('aria-valuenow', String(hp));
       $('#bossHpText').textContent = `${hp} / ${maxHp}`;
       $('#bossHud').dataset.phase = B.phase;
-      const msg = B.phase === 'warning' ? 'DASH WARNING!'
-        : B.phase === 'dash' ? 'BOSS DASH!'
-        : B.phase === 'recover' ? 'BOSS RECOVERING'
-        : 'Make it crash into your body!';
+      const hawk = B.type === 'storm-hawk';
+      const msg = hawk
+        ? (B.phase === 'swoop' ? 'DIVE INCOMING - MOVE!'
+          : B.phase === 'stun' ? 'STUNNED - HIT IT NOW!'
+            : 'It circles overhead - wait for the dive!')
+        : (B.phase === 'warning' ? 'DASH WARNING!'
+          : B.phase === 'dash' ? 'BOSS DASH!'
+            : B.phase === 'recover' ? 'BOSS RECOVERING'
+              : 'Make it crash into your body!');
       if ($('#bossMessage').textContent !== msg) $('#bossMessage').textContent = msg;
     }
   },
@@ -1088,12 +1196,15 @@ const UI = {
 
   /* ---------------- Gene evolution ---------------- */
   showUpgrade(fromBoss) {
-    const s = this.game.player;
+    // Operate on the active run: solo, classic room or the trusted run.
+    const g = this._activeGame() || this.game;
+    const s = g.player;
+    const levelOf = (u) => (g.geneLevel ? g.geneLevel(u.id)
+      : u.id === 'shield' ? s.up.shield : u.id === 'growth' ? 0 : (s.up[u.id] || 0));
     // Pick 3 random upgrades, respecting level caps
     let pool = UPGRADE_POOL.filter((u) => {
       if (u.id === 'growth') return true;
-      const lvl = u.id === 'shield' ? s.up.shield : s.up[u.id] || 0;
-      return lvl < u.max;
+      return levelOf(u) < u.max;
     });
     const picks = [];
     while (picks.length < 3 && pool.length) {
@@ -1103,7 +1214,7 @@ const UI = {
     }
 
     $('#upgradeCards').innerHTML = picks.map((u, i) => {
-      const lvl = u.id === 'shield' ? s.up.shield : u.id === 'growth' ? '' : (s.up[u.id] || 0);
+      const lvl = u.id === 'growth' ? '' : levelOf(u);
       const lvlText = u.id === 'growth' ? 'Instant' : `Lv ${lvl} / ${u.max}`;
       return `<div class="upgrade-card" data-idx="${i}">
         <img src="assets/ui/${u.icon}.png" alt="${u.name}">
@@ -1118,13 +1229,16 @@ const UI = {
         const u = picks[Number(card.dataset.idx)];
         if (!u) return;
         AudioSys.select();
-        u.apply(this.game.player);
-        this.game.evolutions = (this.game.evolutions || 0) + 1;
+        u.apply(g.player);
+        // The trusted run sends the pick to the server, which owns the real
+        // gene level and may refuse it at the gate.
+        if (g.onlineEvolve) g.onlineEvolve(u.id);
+        g.evolutions = (g.evolutions || 0) + 1;
         if (window.Quests) Quests.event('evolve', 1);
         Analytics.evolutionPick(u.id);
         closeModal('modalUpgrade');
         if (fromBoss) this.toast(`${u.name} acquired!`);
-        this.game.resume();
+        g.resume();
       }, { once: true });
     });
 
@@ -1324,6 +1438,10 @@ const UI = {
 
   /* ---------------- End of match ---------------- */
   showEnd(summary) {
+    // A trusted run can end while the pause menu or a bonus evolution dialog
+    // is open (the server keeps ticking); the result screen wins.
+    closeModal('modalPause');
+    closeModal('modalUpgrade');
     const s = this.save;
     const E = GameConfig.economy;
     const num = (n) => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
@@ -1377,6 +1495,19 @@ const UI = {
     });
     s.history = s.history.slice(0, 20);
     this.persist();
+    // Best-effort leaderboard submission (feature-gated). The server replays
+    // the run's recorded input trace and rejects summaries the trace cannot
+    // earn, so a fabricated score never reaches the daily board.
+    if (mode === 'solo' && summary.trace && window.CloudSync) {
+      CloudSync.submitScore({
+        score,
+        durationMs: Math.max(0, Math.round(((time || 0) + 1) * 1000)),
+        evolutions: evolutions || 0,
+        bossKills: bossKills || 0,
+        kills,
+        trace: summary.trace,
+      }, 'solo');
+    }
     // A saved online result must neither hold a room slot nor be paid again
     // after a reload. Play Again retains the room code, not the old token.
     if (mode === 'online') NetClient.disconnect();
@@ -1697,7 +1828,15 @@ const UI = {
     const shadow = s.collection.bosses.shadow || {};
     const encounters = Number.isFinite(shadow.encountered) ? Math.max(0, Math.floor(shadow.encountered)) : 0;
     const defeats = Number.isFinite(shadow.defeated) ? Math.max(0, Math.floor(shadow.defeated)) : 0;
-    $('#collectionBoss').textContent = `SHADOW SERPENT  |  Encounters ${encounters}  |  Defeated ${defeats}`;
+    let bossLine = `SHADOW SERPENT  |  Encounters ${encounters}  |  Defeated ${defeats}`;
+    const hawk = s.collection.bosses.hawk;
+    if (hawk && ((Number.isFinite(hawk.encountered) && hawk.encountered > 0) ||
+                 (Number.isFinite(hawk.defeated) && hawk.defeated > 0))) {
+      const hawkEncounters = Number.isFinite(hawk.encountered) ? Math.max(0, Math.floor(hawk.encountered)) : 0;
+      const hawkDefeats = Number.isFinite(hawk.defeated) ? Math.max(0, Math.floor(hawk.defeated)) : 0;
+      bossLine += `  //  STORM HAWK  |  Encounters ${hawkEncounters}  |  Defeated ${hawkDefeats}`;
+    }
+    $('#collectionBoss').textContent = bossLine;
     const runs = s.history.filter((run) => run && typeof run === 'object').slice(0, 20);
     $('#profileRunCount').textContent = `${runs.length} RECORDED`;
     $('#historyList').innerHTML = runs.length ? runs.map((run) => {
@@ -1732,6 +1871,43 @@ const UI = {
     $('#controlToggle').setAttribute('aria-label', `On-screen steering: ${this.save.controlStyle}`);
     $('#handToggle').textContent = this.save.steerSide.toUpperCase();
     $('#handToggle').setAttribute('aria-label', `Steering side: ${this.save.steerSide}`);
+    const landscape = $('#landscapeToggle');
+    if (landscape) {
+      landscape.textContent = this.save.landscapeLock ? 'ON' : 'OFF';
+      landscape.classList.toggle('off', !this.save.landscapeLock);
+      landscape.setAttribute('aria-pressed', String(!!this.save.landscapeLock));
+    }
+    this.refreshSafety();
+  },
+
+  /* Device matrix: optional landscape lock on phones. Browsers only honor
+   * orientation locks in fullscreen; failures are silent by design. */
+  _applyLandscapeLock() {
+    if (!this.save.landscapeLock) return;
+    try {
+      const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      const orientation = typeof screen !== 'undefined' && screen.orientation;
+      if (coarse && orientation && typeof orientation.lock === 'function') {
+        const result = orientation.lock('landscape');
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+      }
+    } catch (e) { /* unsupported browser: play in whatever orientation we have */ }
+  },
+
+  /* Online safety rows: cloud status text + cached block list. */
+  refreshSafety() {
+    const status = $('#cloudStatus');
+    if (status) {
+      const cloud = window.CloudSync;
+      const on = cloud && cloud.status === 'signed-in' && window.RemoteConfig && RemoteConfig.feature('cloudSync');
+      status.textContent = on ? 'ON' : (cloud && cloud.status === 'signed-in' ? 'FEATURE OFF' : (cloud ? String(cloud.status).toUpperCase() : 'OFF'));
+      status.dataset.state = on ? 'on' : 'offline';
+    }
+    const list = $('#blockList');
+    if (list) {
+      const blocks = Array.isArray(this._blocks) ? this._blocks : [];
+      list.textContent = blocks.length ? blocks.join(', ') : 'EMPTY';
+    }
   },
 };
 

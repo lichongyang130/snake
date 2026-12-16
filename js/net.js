@@ -138,7 +138,121 @@ window.NetClient = {
     }
   },
 
-  /* Hooks (assigned by OnlineGame) */
+  /* ---------------- Authoritative adventure runs (/adventure) --------------
+   * A separate Socket.IO namespace with its own socket: the classic room
+   * connection above and the trusted solo run never share listeners. The
+   * server owns the whole simulation; this side only streams inputs and
+   * receives snapshots/events (see server/PROTOCOL.md). */
+  advSocket: null,
+  advJoined: false,
+  _advJoinInfo: null,
+
+  connectAdventure({ name, seed, bossAt, bossType } = {}, timeoutMs = 6000) {
+    return new Promise((resolve, reject) => {
+      if (!this.available()) {
+        reject(new Error('socket.io client not loaded'));
+        return;
+      }
+      this._advJoinInfo = { name, seed, bossAt, bossType };
+      if (!this.advSocket) {
+        this.advSocket = io('/adventure', { autoConnect: true, reconnection: false });
+        this._bindAdventure();
+      }
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        if (this.advSocket) {
+          this.advSocket.off('adv_welcome', onWelcome);
+          this.advSocket.off('adv_error', onError);
+        }
+      };
+      const onWelcome = (data) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.advJoined = true;
+        resolve(data);
+      };
+      const onError = (data) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error((data && data.message) || 'Could not start the run'));
+      };
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('connection timeout'));
+      }, timeoutMs);
+      this.advSocket.once('adv_welcome', onWelcome);
+      this.advSocket.once('adv_error', onError);
+      if (this.advSocket.connected) this.advSocket.emit('join', this._advJoinInfo);
+      else this.advSocket.once('connect', () => this.advSocket.emit('join', this._advJoinInfo));
+    });
+  },
+
+  _bindAdventure() {
+    const s = this.advSocket;
+    s.on('adv_welcome', (data) => {
+      this.advJoined = true;
+      if (this.onAdvWelcome) this.onAdvWelcome(data);
+    });
+    s.on('adv_snapshot', (data) => { if (this.onAdvSnapshot) this.onAdvSnapshot(data); });
+    s.on('adv_event', (data) => { if (this.onAdvEvent) this.onAdvEvent(data); });
+    s.on('adv_end', (data) => { if (this.onAdvEnd) this.onAdvEnd(data); });
+    s.on('adv_error', (data) => { if (this.onAdvError) this.onAdvError(data); });
+    s.on('disconnect', () => {
+      const wasJoined = this.advJoined;
+      this.advJoined = false;
+      if (wasJoined && this.onAdvDisconnect) this.onAdvDisconnect();
+    });
+    s.on('connect_error', () => { if (this.onAdvConnectError) this.onAdvConnectError(); });
+  },
+
+  sendAdventureInput(angle, boost) {
+    if (!this.advSocket || !this.advJoined) return;
+    this.advSocket.emit('input', {
+      a: Math.round(angle * 1000) / 1000,
+      b: boost ? 1 : 0,
+    });
+  },
+
+  sendAdventureSkill(slot) {
+    if (!this.advSocket || !this.advJoined) return;
+    this.advSocket.emit('skill', { slot: Number(slot) === 1 ? 1 : 0 });
+  },
+
+  sendAdventureEvolve(choice) {
+    if (!this.advSocket || !this.advJoined) return;
+    this.advSocket.emit('evolve', { choice: String(choice) });
+  },
+
+  leaveAdventure() {
+    if (this.advSocket) {
+      try { this.advSocket.emit('leave'); } catch (e) { /* socket already gone */ }
+    }
+    this.disconnectAdventure();
+  },
+
+  disconnectAdventure() {
+    this.advJoined = false;
+    this._advJoinInfo = null;
+    if (this.advSocket) {
+      this.advSocket.removeAllListeners();
+      this.advSocket.disconnect();
+      this.advSocket = null;
+    }
+    this.onAdvWelcome = null;
+    this.onAdvSnapshot = null;
+    this.onAdvEvent = null;
+    this.onAdvEnd = null;
+    this.onAdvError = null;
+    this.onAdvDisconnect = null;
+    this.onAdvConnectError = null;
+  },
+
+  /* Hooks (assigned by OnlineGame / OnlineAdventureGame) */
   onWelcome: null,
   onSnapshot: null,
   onFood: null,
@@ -147,4 +261,11 @@ window.NetClient = {
   onDisconnect: null,
   onConnectError: null,
   onJoinError: null,
+  onAdvWelcome: null,
+  onAdvSnapshot: null,
+  onAdvEvent: null,
+  onAdvEnd: null,
+  onAdvError: null,
+  onAdvDisconnect: null,
+  onAdvConnectError: null,
 };

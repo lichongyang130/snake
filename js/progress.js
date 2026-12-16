@@ -49,12 +49,14 @@ window.LocalProgress = {
     if (action === 'use') entry.used++;
   },
 
-  recordBoss(save, action) {
+  recordBoss(save, action, type = 'shadow-serpent') {
     this.ensure(save);
-    const old = save.collection.bosses.shadow && typeof save.collection.bosses.shadow === 'object'
-      ? save.collection.bosses.shadow : {};
+    // One collection bucket per boss; unknown types stay on the original.
+    const key = type === 'storm-hawk' ? 'hawk' : 'shadow';
+    const old = save.collection.bosses[key] && typeof save.collection.bosses[key] === 'object'
+      ? save.collection.bosses[key] : {};
     const count = (value) => Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-    const boss = save.collection.bosses.shadow = { ...old, encountered: count(old.encountered), defeated: count(old.defeated) };
+    const boss = save.collection.bosses[key] = { ...old, encountered: count(old.encountered), defeated: count(old.defeated) };
     if (action === 'encounter') boss.encountered++;
     if (action === 'defeat') boss.defeated++;
   },

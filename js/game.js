@@ -54,6 +54,9 @@ class Game {
     this._dying = 0;
     this._deathSummary = null;
 
+    // Input trace for server-side replay validation of score submissions.
+    this.trace = null;
+
     this._bindInput();
   }
 
@@ -69,6 +72,7 @@ class Game {
     this.world.boss = null;
     this.bossSpawned = false;
     this.elapsed = 0;
+    this.trace = { seed: Math.random().toString(36).slice(2, 10), events: [], partial: false };
     this.evolutions = 0;
     this.bossKills = 0;
     this.rivalKills = 0;
@@ -363,12 +367,33 @@ class Game {
     if (Math.hypot(dx, dy) / worldPerCss > 24) p.targetAngle = Math.atan2(dy, dx);
   }
 
+  /* Record the run's input trace for server-side replay validation.
+   * Change-based with a 0.25 s floor (boost flips record immediately) so
+   * continuous mouse aim cannot flood the payload; capped at 13000 events
+   * to stay inside the API body limit — an over-cap trace is marked
+   * partial and the server validates it as-is. */
+  _recordTrace() {
+    const trace = this.trace;
+    if (!trace || !this.player || !this.player.alive) return;
+    // The first frame can land a hair before the loop's start timestamp.
+    const t = Math.max(0, Math.round(this.elapsed * 100) / 100);
+    const a = Math.round(this.player.targetAngle * 1000) / 1000;
+    const b = this.player.boosting ? 1 : 0;
+    const last = trace.events[trace.events.length - 1];
+    if (last && last[2] === b) {
+      if (last[1] === a || t - last[0] < 0.25) return;
+    }
+    if (trace.events.length >= 13000) { trace.partial = true; return; }
+    trace.events.push([t, a, b]);
+  }
+
   /* ---------------- Update ---------------- */
   _update(dt) {
     if (this.adventure) this.adventure.update(dt);
     // A projectile can defeat the boss and open an evolution modal mid-tick.
     if (this.paused) return;
     this._steerPlayer(dt);
+    this._recordTrace();
 
     for (const s of this.snakes) {
       if (s.isPlayer) continue;
@@ -413,7 +438,13 @@ class Game {
       const a = Math.random() * Math.PI * 2;
       const bx = Math.max(120, Math.min(this.world.size - 120, this.player.x + Math.cos(a) * 560));
       const by = Math.max(120, Math.min(this.world.size - 120, this.player.y + Math.sin(a) * 560));
-      this.boss = new Boss(bx, by);
+      // Alternate bosses per world: odd worlds (Candy Garden, Enchanted
+      // Forest) field the Storm Hawk; the shadow challenge always summons
+      // the Shadow Serpent.
+      const regionIndex = Math.max(0, REGIONS.findIndex((r) => r.id === this.region.id));
+      const useHawk = !(this.challenge && this.challenge.id === 'shadow') && regionIndex % 2 === 1;
+      this.bossType = useHawk ? 'storm-hawk' : 'shadow-serpent';
+      this.boss = useHawk ? new HawkBoss(bx, by) : new Boss(bx, by);
       this.world.boss = this.boss;
       // The live boss meter announces the encounter without a large toast
       // covering the player during the first moments of the fight.
@@ -592,10 +623,13 @@ class Game {
       }
     }
 
-    // Out of bounds
+    // Out of bounds (moving-wall modifier slides these edges when enabled)
+    const wall = window.Arena
+      ? Arena.bounds(GameConfig, this.elapsed, this.world.size)
+      : { minX: 30, minY: 30, maxX: this.world.size - 30, maxY: this.world.size - 30 };
     for (const s of this.snakes) {
       if (!s.alive) continue;
-      if (s.x < 30 || s.y < 30 || s.x > this.world.size - 30 || s.y > this.world.size - 30) {
+      if (s.x < wall.minX || s.y < wall.minY || s.x > wall.maxX || s.y > wall.maxY) {
         this._kill(s, null, 'wall');
       }
     }
@@ -606,8 +640,10 @@ class Game {
       // Ghost and golden protection are defensive, not an offensive KO.
       const canDamageBoss = P.spawnGuard <= 0 &&
         (!this.adventure || (!this.adventure.has('ghost') && !this.adventure.has('evolution')));
+      // A Storm Hawk dive commits to the kill: no body-slam trade during it.
+      const hawkDive = B.type === 'storm-hawk' && B.phase === 'swoop';
       // Boss head crashes into the player's body -> boss takes damage.
-      for (let j = 7; canDamageBoss && j < P.trail.length; j += 3) {
+      for (let j = 7; canDamageBoss && !hawkDive && j < P.trail.length; j += 3) {
         const p = P.trail[j];
         if (Math.hypot(B.x - p.x, B.y - p.y) < B.radius + P.radius * 0.6) {
           if (B.takeHit()) {
@@ -625,12 +661,18 @@ class Game {
         }
       }
       // Boss body hits the player's head; shields can absorb the collision.
+      // The hawk only kills with the dive itself — its soaring trail is a
+      // flight path, not a body.
       if (B.alive && P.alive && P.spawnGuard <= 0 && !(this.adventure && this.adventure.has('ghost'))) {
-        for (let j = 3; j < B.trail.length; j += 4) {
-          const p = B.trail[j];
-          if (Math.hypot(P.x - p.x, P.y - p.y) < P.radius + B.radius * 0.8) {
-            this._kill(P, null, 'boss');
-            break;
+        if (hawkDive) {
+          if (Math.hypot(P.x - B.x, P.y - B.y) < P.radius + B.radius) this._kill(P, null, 'boss');
+        } else {
+          for (let j = 3; j < B.trail.length; j += 4) {
+            const p = B.trail[j];
+            if (Math.hypot(P.x - p.x, P.y - p.y) < P.radius + B.radius * 0.8) {
+              this._kill(P, null, 'boss');
+              break;
+            }
           }
         }
       }
@@ -703,6 +745,7 @@ class Game {
     cancelAnimationFrame(this.raf);
     this._draw();
     const summary = this._deathSummary || this._summary();
+    summary.trace = this.trace;
     if (window.Analytics) Analytics.gameEnd(summary);
     if (this.hooks.showEnd) this.hooks.showEnd(summary);
   }
@@ -907,10 +950,25 @@ class Game {
     }
     if (this.adventure) this.adventure.drawFloor(ctx);
 
-    // Arena border
+    // Arena border (moving walls draw danger bands + a live inset frame)
+    const movingWalls = window.Arena && Arena.isEnabled(GameConfig);
+    const wallBounds = movingWalls ? Arena.bounds(GameConfig, this.elapsed, this.world.size) : null;
     ctx.strokeStyle = this.region.vignette;
     ctx.lineWidth = 26;
-    ctx.strokeRect(13, 13, this.world.size - 26, this.world.size - 26);
+    if (wallBounds) {
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#ff5a4f';
+      ctx.fillRect(0, 0, this.world.size, wallBounds.minY);
+      ctx.fillRect(0, wallBounds.maxY, this.world.size, this.world.size - wallBounds.maxY);
+      ctx.fillRect(0, wallBounds.minY, wallBounds.minX, wallBounds.maxY - wallBounds.minY);
+      ctx.fillRect(wallBounds.maxX, wallBounds.minY, this.world.size - wallBounds.maxX, wallBounds.maxY - wallBounds.minY);
+      ctx.restore();
+      ctx.strokeRect(wallBounds.minX - 13, wallBounds.minY - 13,
+        (wallBounds.maxX - wallBounds.minX) + 26, (wallBounds.maxY - wallBounds.minY) + 26);
+    } else {
+      ctx.strokeRect(13, 13, this.world.size - 26, this.world.size - 26);
+    }
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#ffffff66';
     ctx.strokeRect(24, 24, this.world.size - 48, this.world.size - 48);
@@ -1217,8 +1275,128 @@ class Game {
     }
   }
 
+  /* Storm Hawk: procedural raptor (no sprite sheet), phases readable at a
+   * glance — spread flapping wings while soaring, tucked wings and a dive
+   * line during the swoop, a wobbling downed body while stunned. */
+  _drawHawk(ctx, B) {
+    if (B.phase === 'swoop') {
+      ctx.save();
+      ctx.setLineDash([14, 10]);
+      ctx.strokeStyle = '#ff3a71';
+      ctx.lineWidth = 6;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(B.x, B.y);
+      ctx.lineTo(B.x + Math.cos(B.dashAngle) * 460, B.y + Math.sin(B.dashAngle) * 460);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Storm ribbon underlay follows the same path as the hit test.
+    if (B.trail.length) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#3e5f8f';
+      ctx.globalAlpha = 0.75;
+      ctx.lineWidth = B.radius * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(B.x, B.y);
+      for (const point of B.trail) ctx.lineTo(point.x, point.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    if (B.invuln > 0 && Math.floor(B.invuln * 10) % 2 === 0) ctx.globalAlpha = 0.5;
+    ctx.translate(B.x, B.y);
+    ctx.rotate(B.angle);
+    if (B.phase === 'stun') ctx.rotate(Math.sin(this.elapsed * 18) * 0.12);
+
+    const r = B.radius;
+    const flap = B.phase === 'soar' ? Math.sin(this.elapsed * 11) * r * 0.45 : 0;
+
+    // Wings (drawn before the body so the torso overlaps the roots).
+    ctx.fillStyle = '#33507c';
+    const wing = (side) => {
+      ctx.beginPath();
+      ctx.moveTo(r * 0.5, side * r * 0.35);
+      if (B.phase === 'swoop') {
+        ctx.lineTo(-r * 2.5, side * r * 0.3);      // tucked for the dive
+        ctx.lineTo(-r * 1.5, side * r * 0.9);
+      } else if (B.phase === 'stun') {
+        ctx.lineTo(r * 0.4, side * (r * 2.7));      // splayed while downed
+        ctx.lineTo(-r * 1.8, side * r * 1.4);
+      } else {
+        ctx.lineTo(-r * 0.3, side * (r * 2.3 + flap)); // spread + flapping
+        ctx.lineTo(-r * 1.9, side * r * 0.8);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+    wing(-1);
+    wing(1);
+
+    // Tail feathers.
+    ctx.fillStyle = '#2b4066';
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.2, 0);
+    ctx.lineTo(-r * 2.7, -r * 0.6);
+    ctx.lineTo(-r * 2.7, r * 0.6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Torso + belly.
+    ctx.fillStyle = '#4a6fa5';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.5, r * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#dfe9f5';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.15, r * 0.2, r * 1.0, r * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head, beak and eyes.
+    ctx.fillStyle = '#4a6fa5';
+    ctx.beginPath();
+    ctx.arc(r * 1.35, 0, r * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(r * 2.2, 0);
+    ctx.lineTo(r * 1.55, -r * 0.28);
+    ctx.lineTo(r * 1.55, r * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(r * 1.6, side * r * 0.3, r * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = B.phase === 'stun' ? '#8899aa' : '#1d2a3a';
+      ctx.beginPath();
+      ctx.arc(r * 1.66, side * r * 0.3, r * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Dizzy rings while stunned.
+    if (B.phase === 'stun') {
+      ctx.strokeStyle = '#ffe9a9';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 2; i++) {
+        const a = this.elapsed * 6 + i * Math.PI;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r * 0.9, -r * 1.7 + Math.sin(a) * r * 0.25, r * 0.22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
   _drawBoss(ctx) {
     const B = this.boss;
+    if (B.type === 'storm-hawk') { this._drawHawk(ctx, B); return; }
     const bodyImg = Sprites.img('boss-body');
     const headImg = Sprites.img('boss-head');
     const tailImg = Sprites.img('boss-tail');

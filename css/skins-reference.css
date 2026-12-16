@@ -152,7 +152,7 @@
 #page-shop .collection-separator, #page-shop #skinCount { display: none; }
 #page-shop #skinGrid {
   position: absolute; inset: 15.5% 7.5% 8.9%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr)); align-content: stretch; gap: 2.2% 3%;
+  grid-template-rows: repeat(4, minmax(0, 1fr)); align-content: stretch; gap: 2.2% 3%;
   min-height: 0; margin: 0; padding: 0; overflow: visible; background: #a96e48;
   border-radius: 1.3cqw; box-shadow: 0 0 0 1.5cqw #a96e48, inset 0 .35cqw .6cqw #60351e66;
 }

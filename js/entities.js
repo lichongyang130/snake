@@ -265,3 +265,93 @@ class Boss {
     return true;
   }
 }
+
+/* ---------------- Boss 2: Storm Hawk ----------------
+ * Unique phase loop: soar (orbit the player at range), swoop (a committed
+ * dive that kills on contact), stun (knocked down after a hit or a finished
+ * dive). Shares the Boss interface (step/takeHit) so the HUD, collisions
+ * and the authoritative server sim stay in step. */
+class HawkBoss {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.type = 'storm-hawk';
+    this.angle = Math.random() * Math.PI * 2;
+    this.dashAngle = 0;
+    const B = GameConfig.boss;
+    this.hp = B.hp;
+    this.maxHp = B.hp;
+    this.invuln = 0;
+    this.phase = 'soar';          // soar -> swoop -> stun
+    this.phaseTime = 0;
+    this.radius = B.radius * 0.85;
+    this.alive = true;
+    this.slowTime = 0;
+    this.orbitDir = Math.random() < 0.5 ? -1 : 1;
+    this.trail = [];
+  }
+
+  step(dt, player) {
+    if (!this.alive) return;
+    const slowed = this.slowTime > 0;
+    this.slowTime = Math.max(0, this.slowTime - dt);
+    if (slowed) dt *= 0.45;
+    this.phaseTime += dt;
+    this.invuln = Math.max(0, this.invuln - dt);
+
+    let speed;
+    if (this.phase === 'soar') {
+      // Circle the player at a standoff range of ~460px.
+      const standoff = Math.atan2(this.y - player.y, this.x - player.x) + 0.9 * this.orbitDir * dt;
+      const goalX = player.x + Math.cos(standoff) * 460;
+      const goalY = player.y + Math.sin(standoff) * 460;
+      const aim = Math.atan2(goalY - this.y, goalX - this.x);
+      const diff = Math.atan2(Math.sin(aim - this.angle), Math.cos(aim - this.angle));
+      this.angle += Math.max(-3 * dt, Math.min(3 * dt, diff));
+      speed = 115;
+      if (this.phaseTime >= 4) {
+        this.phase = 'swoop';
+        this.phaseTime = 0;
+        this.dashAngle = Math.atan2(player.y - this.y, player.x - this.x);
+        this.angle = this.dashAngle;
+        if (window.AudioSys) AudioSys.boss();
+        if (window.Effects) Effects.haptic([30, 40, 60]);
+      }
+    } else if (this.phase === 'swoop') {
+      speed = 420;
+      this.angle = this.dashAngle;
+      if (this.phaseTime >= 0.85) {
+        this.phase = 'stun';
+        this.phaseTime = 0;
+        speed = 0;
+      }
+    } else {
+      speed = 0;
+      if (this.phaseTime >= 1.5) {
+        this.phase = 'soar';
+        this.phaseTime = 0;
+        this.orbitDir *= -1;
+      }
+    }
+
+    this.x += Math.cos(this.angle) * speed * dt;
+    this.y += Math.sin(this.angle) * speed * dt;
+    this.x = Math.max(60, Math.min(GameConfig.world.size - 60, this.x));
+    this.y = Math.max(60, Math.min(GameConfig.world.size - 60, this.y));
+
+    const head = this.trail[0];
+    if (!head || Math.hypot(this.x - head.x, this.y - head.y) >= 13) {
+      this.trail.unshift({ x: this.x, y: this.y });
+    }
+    while (this.trail.length > 80) this.trail.pop();
+  }
+
+  takeHit() {
+    if (this.invuln > 0) return false;
+    this.hp -= 1;
+    this.invuln = GameConfig.boss.invuln;
+    this.phase = 'stun';          // every hit knocks it out of the sky
+    this.phaseTime = 0;
+    return true;
+  }
+}

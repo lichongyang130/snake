@@ -9,9 +9,9 @@ const chromiumPkg = require('@sparticuz/chromium').default;
 
 const BASE = process.env.SNAKE_TEST_URL || 'http://localhost:8000/';
 const SCREENSHOTS = process.env.SKINS_SCREENSHOTS_DIR;
-const IDS = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox', 'emerald-viper', 'golden-king',
-  'crimson-shark', 'frost-dragon', 'galaxy-worm', 'lava-serpent'];
-const PRICES = [0, 300, 600, 900, 1200, 1500, 1800, 2100, 2400, 2700];
+const IDS = ['blue-snake', 'pink-cat', 'tiger', 'snow-fox', 'shadow-lynx', 'emerald-viper', 'golden-king',
+  'crimson-shark', 'frost-dragon', 'galaxy-worm', 'lava-serpent', 'aurora-phoenix'];
+const PRICES = [0, 300, 600, 900, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300];
 const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
   a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -82,10 +82,10 @@ async function checkLayouts(browser) {
     try {
       assert.equal(await page.textContent('#skinName'), 'Pink Cat');
       assert.equal(await page.evaluate(() => __UI.save.skin), 'blue-snake');
-      assert.equal(await page.locator('#skinGrid .skin-card').count(), 10);
+      assert.equal(await page.locator('#skinGrid .skin-card').count(), 12);
       assert.equal(await page.getAttribute('[data-preview-skin="pink-cat"]', 'aria-pressed'), 'true');
       assert.equal(await page.getAttribute('[data-preview-skin="blue-snake"]', 'aria-pressed'), 'false');
-      assert.equal(await page.textContent('#skinCount'), '1 / 10 OWNED');
+      assert.equal(await page.textContent('#skinCount'), '1 / 12 OWNED');
       assert(await page.evaluate(() => [...document.querySelectorAll('#skinGrid img')]
         .every((img) => img.complete && img.naturalWidth > 0)));
       assert(await page.evaluate(() => {
@@ -100,7 +100,7 @@ async function checkLayouts(browser) {
         const anchors = label === 'reference' ? {
           '.collection-panel': [765, 44, 571, 700], '.skin-actions': [67, 615, 627, 124],
           '[data-preview-skin="blue-snake"]': [609, 364, 134, 173],
-          '[data-preview-skin="pink-cat"]': [810, 154, 150, 167],
+          '[data-preview-skin="pink-cat"]': [810, 154, 150, 122],
         } : {
           '.shop-layout': [31, 120, 707, 1222], '.skin-scene': [56, 155, 337, 327],
           '[data-preview-skin="blue-snake"]': [66, 570, 194, 163],
@@ -177,14 +177,14 @@ async function checkPurchaseAndSave(browser, touch) {
     assert.deepEqual(await page.evaluate(() => ({ coins: __UI.save.coins, skin: __UI.save.skin, bought: __UI.save.bought })),
       { coins: 300, skin: 'blue-snake', bought: ['blue-snake'] });
     assert.equal(await page.getAttribute('#skinAction', 'data-state'), 'buy');
-    assert.equal(await page.textContent('#skinCount'), '1 / 10 OWNED');
+    assert.equal(await page.textContent('#skinCount'), '1 / 12 OWNED');
     await restoreStorage(page);
     if (!touch) { await page.focus('#skinAction'); await page.keyboard.press('Enter'); }
     else await activate('#skinAction');
     assert.deepEqual(await page.evaluate(() => ({ coins: __UI.save.coins, skin: __UI.save.skin, bought: __UI.save.bought })),
       { coins: 0, skin: 'pink-cat', bought: ['blue-snake', 'pink-cat'] });
     assert.equal(await page.textContent('#page-shop .coins'), '0');
-    assert.equal(await page.textContent('#skinCount'), '2 / 10 OWNED');
+    assert.equal(await page.textContent('#skinCount'), '2 / 12 OWNED');
     assert.equal(await page.getAttribute('#skinAction', 'data-state'), 'equipped');
     assert.equal(await page.textContent('#toast'), 'Pink Cat purchased and equipped');
     assert.equal((await page.textContent('#skinAction')).trim(), 'EQUIPPED');
@@ -258,7 +258,7 @@ async function checkOwnedAndSelection(browser) {
     assert(await page.isHidden('#modalSupplies'));
     assert.equal(await page.evaluate(() => document.activeElement.id), 'btnSupplies');
     assert.deepEqual(errors, []);
-    console.log('Skin collection: owned/equipped states, ten previews, keyboard focus and supplies passed');
+    console.log('Skin collection: owned/equipped states, twelve previews, keyboard focus and supplies passed');
   } finally { await context.close(); }
 }
 
@@ -276,13 +276,13 @@ async function checkEveryPrice(browser) {
         owned: __UI.save.bought.includes(id) }), IDS[i]), { coins: 0, skin: IDS[i], owned: true });
       assert.equal(await page.getAttribute('#skinAction', 'data-state'), 'equipped');
     }
-    assert.equal(await page.textContent('#skinCount'), '10 / 10 OWNED');
+    assert.equal(await page.textContent('#skinCount'), '12 / 12 OWNED');
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForFunction(() => window.__UI && __UI.save && Sprites.ready);
     assert.deepEqual(await page.evaluate(() => ({ coins: __UI.save.coins, skin: __UI.save.skin,
-      bought: __UI.save.bought })), { coins: 0, skin: 'lava-serpent', bought: IDS });
+      bought: __UI.save.bought })), { coins: 0, skin: 'aurora-phoenix', bought: IDS });
     assert.deepEqual(errors, []);
-    console.log('Skin prices: all nine purchases use their real exact prices and persist');
+    console.log('Skin prices: all eleven purchases use their real exact prices and persist');
   } finally { await context.close(); }
 }
 

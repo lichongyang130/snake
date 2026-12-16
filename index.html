@@ -65,6 +65,7 @@
       <div class="launch-heading"><div><span class="eyebrow">READY WHEN YOU ARE</span><h2>YOUR NEXT RUN</h2></div></div>
       <button class="btn gold big play-button" id="btnStart"><span>PLAY ADVENTURE</span><span aria-hidden="true">&#9654;</span></button>
       <button class="btn online-button" id="btnOnline"><span id="onlineLabel">PLAY ONLINE</span></button>
+      <button class="btn online-button" id="btnTrusted" hidden><span>PLAY ADVENTURE (TRUSTED)</span></button>
       <button class="private-button" id="btnPrivate" aria-label="Create private room">PRIVATE ROOM</button>
       <div class="home-nav">
         <button class="home-nav-button" id="btnQuests"><svg class="nav-symbol" viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="5" width="20" height="24" rx="4"/><path d="M11 5.5h10V4a2 2 0 0 0-2-2h-6a2 2 0 0 0-2 2zM10 17l4 4 8-9"/></svg><span>MISSIONS</span></button>
@@ -167,18 +168,24 @@
   <section id="page-settings" class="page">
     <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>SETTINGS<small>MAKE THE ZONE YOURS</small></span></div>
     <div class="panel settings-panel">
-      <div class="settings-intro"><span class="eyebrow">A LITTLE MORE YOU</span><h2>GAME SETTINGS</h2><p>Make your adventure feel just right.</p></div>
-      <h3 class="settings-section-title">YOUR CONTROLS</h3>
-      <div class="setting-row"><label for="nameInput">Player Name</label><input class="name-input" id="nameInput" type="text" maxlength="14" autocomplete="nickname" aria-label="Player name"></div>
-      <div class="setting-row"><span class="setting-label">On-screen Steering</span><button class="toggle" id="controlToggle" aria-label="On-screen steering">ARROWS</button></div>
-      <div class="setting-row"><span class="setting-label">Steering Side</span><button class="toggle" id="handToggle" aria-label="Steering side">LEFT</button></div>
-      <h3 class="settings-section-title">SOUND &amp; COMFORT</h3>
-      <div class="setting-row"><span class="setting-label">Music</span><button class="toggle" id="musicToggle" aria-label="Music" aria-pressed="false">OFF</button></div>
-      <div class="setting-row volume-row"><label for="musicVol">Music Volume</label><div class="volume-control"><input type="range" id="musicVol" min="0" max="100" value="55" aria-label="Music volume"><output id="musicVolValue" for="musicVol">55%</output></div></div>
-      <div class="setting-row"><span class="setting-label">Sound FX</span><button class="toggle" id="soundToggle" aria-label="Sound effects" aria-pressed="true">ON</button></div>
-      <div class="setting-row volume-row"><label for="sfxVol">SFX Volume</label><div class="volume-control"><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"><output id="sfxVolValue" for="sfxVol">80%</output></div></div>
-      <div class="setting-row"><span class="setting-label">Performance Mode<small id="perfHint">Stops home motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
-      <div class="setting-row"><span class="setting-label">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
+      <div class="settings-intro"><span class="eyebrow" data-i18n="A LITTLE MORE YOU">A LITTLE MORE YOU</span><h2 data-i18n="GAME SETTINGS">GAME SETTINGS</h2><p data-i18n="Make your adventure feel just right.">Make your adventure feel just right.</p></div>
+      <h3 class="settings-section-title" data-i18n="YOUR CONTROLS">YOUR CONTROLS</h3>
+      <div class="setting-row"><label for="nameInput" data-i18n="Player Name">Player Name</label><input class="name-input" id="nameInput" type="text" maxlength="14" autocomplete="nickname" aria-label="Player name"></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="On-screen Steering">On-screen Steering</span><button class="toggle" id="controlToggle" aria-label="On-screen steering">ARROWS</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Steering Side">Steering Side</span><button class="toggle" id="handToggle" aria-label="Steering side">LEFT</button></div>
+      <h3 class="settings-section-title" data-i18n="SOUND &amp; COMFORT">SOUND &amp; COMFORT</h3>
+      <div class="setting-row"><span class="setting-label" data-i18n="Music">Music</span><button class="toggle" id="musicToggle" aria-label="Music" aria-pressed="false">OFF</button></div>
+      <div class="setting-row volume-row"><label for="musicVol" data-i18n="Music Volume">Music Volume</label><div class="volume-control"><input type="range" id="musicVol" min="0" max="100" value="55" aria-label="Music volume"><output id="musicVolValue" for="musicVol">55%</output></div></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Sound FX">Sound FX</span><button class="toggle" id="soundToggle" aria-label="Sound effects" aria-pressed="true">ON</button></div>
+      <div class="setting-row volume-row"><label for="sfxVol" data-i18n="SFX Volume">SFX Volume</label><div class="volume-control"><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"><output id="sfxVolValue" for="sfxVol">80%</output></div></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Performance Mode">Performance Mode<small id="perfHint">Stops home motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Rookie Guide">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Landscape Lock">Landscape Lock<small id="landscapeHint">Ask phones to rotate landscape when a match starts.</small></span><button class="toggle" id="landscapeToggle" type="button" aria-label="Landscape lock" aria-describedby="landscapeHint" aria-pressed="false">OFF</button></div>
+      <h3 class="settings-section-title" data-i18n="ONLINE SAFETY">ONLINE SAFETY</h3>
+      <div class="setting-row"><label for="blockInput" data-i18n="Block Player">Block Player</label><div class="inline-controls"><input id="blockInput" type="text" maxlength="14" placeholder="Nickname" autocomplete="off"><button class="btn" id="btnBlockAdd" type="button">ADD</button></div></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Blocked List">Blocked List</span><span id="blockList" class="safety-list">EMPTY</span></div>
+      <div class="setting-row"><label for="reportInput" data-i18n="Report Player">Report Player</label><div class="inline-controls"><input id="reportInput" type="text" maxlength="14" placeholder="Nickname" autocomplete="off"><select id="reportReason" aria-label="Report reason"><option value="cheating">Cheating</option><option value="abuse">Abuse</option><option value="spam">Spam</option><option value="other">Other</option></select><button class="btn" id="btnReport" type="button">REPORT</button></div></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Cloud Sync">Cloud Sync</span><span id="cloudStatus" class="safety-status" role="status" data-state="offline">OFF</span></div>
       <div class="controls-reminder"><b>HOW TO PLAY</b><span>Steer: mouse, touch, arrow keys or WASD</span><span>Boost: Space or bolt button &bull; Skills: 1 / 2 or tap</span></div>
       <div class="settings-actions"><button class="btn" id="btnResetSave">RESET LOCAL SAVE</button><button class="btn" data-page="home">BACK TO HOME</button></div>
     </div>
@@ -342,14 +349,22 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="js/config.js?v=3.0"></script>
+<script src="js/moderation.js?v=3.2"></script>
+<script src="js/i18n.js?v=3.2"></script>
+<script src="js/save-merge.js?v=3.2"></script>
+<script src="js/remote-config.js?v=3.2"></script>
+<script src="js/cloud-sync.js?v=3.2"></script>
+<script src="js/shop.js?v=3.2"></script>
 <script src="js/audio.js"></script>
 <script src="js/sprites.js?v=3.2-gameplay"></script>
 <script src="js/effects.js?v=2.0"></script>
 <script src="js/analytics.js"></script>
 <script src="js/entities.js?v=3.0"></script>
+<script src="js/arena.js?v=3.2"></script>
 <script src="js/powerups.js?v=3.1"></script>
 <script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
+<script src="js/online-adventure.js?v=1.0"></script>
 <script src="js/net.js"></script>
 <script src="js/quests.js?v=3.1"></script>
 <script src="js/retention.js?v=3.1"></script>

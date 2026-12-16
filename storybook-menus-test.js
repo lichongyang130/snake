@@ -138,7 +138,7 @@ async function testMenus(browser, { label, viewport, touch }) {
     assert(!overlap(shopHeading, shopWallet), `shop header and a long balance should not overlap at ${label}`);
     assert.equal(await page.textContent('#page-shop .coins'), '9999999999999');
     await page.evaluate(() => { __UI.save.coins = 1000; __UI.refreshCoins(); });
-    assert.equal(await page.locator('#skinGrid .skin-card').count(), 10);
+    assert.equal(await page.locator('#skinGrid .skin-card').count(), 12);
     assert(await page.evaluate(() => [...document.querySelectorAll('#skinGrid img')].every((img) => img.complete && img.naturalWidth > 0)));
     await activate('[data-preview-skin="pink-cat"]');
     assert.equal(await page.textContent('#skinName'), 'Pink Cat');

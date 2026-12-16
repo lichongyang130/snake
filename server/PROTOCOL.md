@@ -60,3 +60,37 @@ production. `upgrade-test.js` exercises real client joins, invite isolation, ful
 slot release, malformed input, reconnects including a death during a transport
 loss, and a short local 12-client snapshot exercise. That exercise is not a
 distributed load test or capacity guarantee.
+
+## Adventure namespace (`/adventure`) — authoritative solo runs
+
+The solo adventure layer (pickups, slow-zone hazards, Gene Evolution, the
+Shadow Serpent boss) is ported to the server in `server/adventure-sim.js` and
+exposed through the `/adventure` Socket.IO namespace (`server/adventure.js`).
+It exists so adventure results can become trusted: the client never reports
+item counts, boss kills or evolution choices — the server derives them.
+
+Client → server:
+
+| Message | Payload | Notes |
+| --- | --- | --- |
+| `join` | `{name?, seed?, bossAt?, bossType?}` | creates the socket's solo run; `bossType` picks the regional boss |
+| `input` | `{a, b}` | steering angle + boost flag; flood-guarded (60/s) |
+| `skill` | `{slot: 0\|1}` | activates a carried skill; server consumes it |
+| `evolve` | `{choice}` | Gene Evolution pick; rejected unless score gate and caps pass |
+| `leave` | — | drops the run immediately |
+
+Server → client:
+
+| Message | Payload | Notes |
+| --- | --- | --- |
+| `adv_welcome` | `{world, summary}` | initial snapshot + zeroed run summary |
+| `adv_snapshot` | snapshot | 15 Hz: player/rivals/food/items/hazards/puddles/boss |
+| `adv_event` | event | `pickup`, `skill`, `evolve`, `evolve_rejected`, `boss_spawn`, `boss_hit`, `boss_block`, `boss_defeat`, `shield_block`, `treasure`, `ko`, `end` |
+| `adv_end` | summary | authoritative run summary (`trusted: true`) |
+| `adv_error` | `{message}` | malformed join |
+
+Server authority: item spawns and weights, effect durations, hazard slowdown,
+skill consumption, evolution gates/caps, boss phases and hits, rival AI,
+every death. The run summary uses the same metric names as the client
+(`score`, `peakLength`, `itemsCollected`, `bossKills`, `evolutions`, …) so
+mission/challenge validation and score submission consume it directly.

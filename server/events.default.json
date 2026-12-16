@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "id": "launch-week",
+      "title": "Launch Week Coins",
+      "description": "Server-scheduled example event: double seasonal XP window.",
+      "start": 1767225600000,
+      "end": 1767830400000,
+      "features": { "seasonXpMultiplier": 2 }
+    },
+    {
+      "id": "winter-freeze",
+      "title": "Winter Freeze Arena",
+      "description": "Example future window: reserved for a limited-time mode.",
+      "start": 1798761600000,
+      "end": 1799366400000,
+      "features": { "arenaModifier": "moving-walls" }
+    }
+  ]
+}

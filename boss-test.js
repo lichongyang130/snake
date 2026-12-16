@@ -9,9 +9,9 @@ const BASE = process.env.SNAKE_TEST_URL || 'http://localhost:8000/';
 const SCREENSHOTS = process.env.BOSS_SCREENSHOTS_DIR;
 const overlaps = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-async function start(browser, viewport, touch) {
+async function start(browser, viewport, touch, region = 'meadow') {
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
-  await context.addInitScript(() => localStorage.setItem('snake-evo-save-v1', JSON.stringify({ tutorialSeen: true })));
+  await context.addInitScript((r) => localStorage.setItem('snake-evo-save-v1', JSON.stringify({ tutorialSeen: true, region: r })), region);
   const page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -124,9 +124,128 @@ async function testBattle(browser) {
     console.log('Boss battle: threshold spawn, real body collisions, invulnerability, defeat, reward and upgrade passed');
   } finally { await context.close(); }
 }
+/* ---- Storm Hawk: the odd worlds field it (Candy Garden, ...) ---- */
+async function testHawkBattle(browser) {
+  const { context, page, errors } = await start(browser, { width: 1024, height: 768 }, false, 'neon-city');
+  try {
+    const spawn = await page.evaluate(() => ({
+      type: __game.boss.type,
+      title: document.querySelector('.boss-title').textContent,
+      aria: document.querySelector('#bossBar').getAttribute('aria-label'),
+      phase: __game.boss.phase,
+      hud: document.querySelector('#bossHud').classList.contains('show'),
+      message: document.querySelector('#bossMessage').textContent,
+    }));
+    assert.equal(spawn.type, 'storm-hawk', 'candy world fields the Storm Hawk');
+    assert.equal(spawn.title, 'BOSS: STORM HAWK', 'HUD titles the hawk');
+    assert.equal(spawn.aria, 'Storm Hawk health', 'boss bar names the hawk');
+    assert.equal(spawn.phase, 'soar');
+    assert.equal(spawn.hud, true, 'boss meter shown');
+    assert.equal(spawn.message, 'It circles overhead - wait for the dive!');
+
+    const result = await page.evaluate(() => {
+      const g = __game, b = g.boss, p = g.player;
+      g.paused = false; p.spawnGuard = 0; g.adventure.effects = {};
+      const stepTo = (phase) => { let i = 0; while (b.phase !== phase && i++ < 400) b.step(0.05, p); };
+      const hudMsg = () => { __UI.updateHud(g); return document.querySelector('#bossMessage').textContent; };
+
+      // soar -> swoop -> stun -> soar, each with its own live message
+      stepTo('swoop');
+      const swoopMsg = hudMsg();
+      const swoopAttr = document.querySelector('#bossHud').dataset.phase;
+      stepTo('stun');
+      const stunMsg = hudMsg();
+      stepTo('soar');
+      const soarMsg = hudMsg();
+
+      // Body slam: HP drops and the hawk is knocked into the stun phase.
+      p.trail = Array.from({ length: 20 }, (_, i) => ({ x: p.x - i * 25, y: p.y }));
+      const positionBoss = () => {
+        b.x = p.trail[7].x; b.y = p.trail[7].y; b.angle = 0; b.trail = [];
+        b.phase = 'soar'; b.phaseTime = 0;   // never a dive while we trade hits
+      };
+      b.invuln = 0;
+      positionBoss(); g._collide(0);
+      const afterFirst = b.hp;
+      const afterHitPhase = b.phase;
+      positionBoss(); g._collide(0);
+      const afterImmune = b.hp;
+
+      // Defeat it the same way the serpent falls.
+      while (b.alive) { b.invuln = 0; positionBoss(); g._collide(0); }
+      __UI.updateHud(g);
+      return {
+        swoopMsg, swoopAttr, stunMsg, soarMsg, afterFirst, afterHitPhase, afterImmune,
+        score: p.score, kills: g.bossKills,
+        hawk: __UI.save.collection.bosses.hawk,
+        boss: !!g.boss, shown: document.querySelector('#bossHud').classList.contains('show'),
+        evolution: document.querySelector('#modalUpgrade').classList.contains('show'),
+        title: document.querySelector('.boss-title').textContent,
+      };
+    });
+    assert.equal(result.swoopMsg, 'DIVE INCOMING - MOVE!');
+    assert.equal(result.swoopAttr, 'swoop');
+    assert.equal(result.stunMsg, 'STUNNED - HIT IT NOW!');
+    assert.equal(result.soarMsg, 'It circles overhead - wait for the dive!');
+    assert.equal(result.afterFirst, 7, 'body slam damages the hawk');
+    assert.equal(result.afterHitPhase, 'stun', 'a hit knocks the hawk out of the sky');
+    assert.equal(result.afterImmune, 7, 'invulnerability blocks repeated collisions');
+    assert.equal(result.kills, 1);
+    assert.equal(result.score, 2200, 'boss reward credited in the candy world');
+    assert.equal(result.boss, false, 'hawk defeated');
+    assert.equal(result.shown, false, 'boss meter hidden');
+    assert.equal(result.evolution, true, 'evolution choice after the kill');
+    assert.equal(result.title, 'BOSS: STORM HAWK', 'title survives the fight');
+    assert(result.hawk, 'hawk collection entry exists');
+    assert.equal(result.hawk.encountered, 1, 'encounter recorded');
+    assert.equal(result.hawk.defeated, 1, 'defeat recorded');
+    assert.deepEqual(errors, []);
+    console.log('Storm hawk: spawn in an odd world, live phases, damage, defeat, reward and collection passed');
+  } finally { await context.close(); }
+}
+
+/* ---- Storm Hawk: the dive is lethal, a shield eats exactly one ---- */
+async function testHawkDive(browser) {
+  const { context, page, errors } = await start(browser, { width: 1024, height: 768 }, false, 'neon-city');
+  try {
+    const res = await page.evaluate(() => {
+      const g = __game, b = g.boss, p = g.player;
+      g.paused = false; p.spawnGuard = 0; g.adventure.effects = {};
+      const forceDive = () => {
+        b.phase = 'swoop';
+        b.phaseTime = 0.2;
+        b.invuln = 0;
+        b.dashAngle = Math.atan2(p.y - b.y, p.x - b.x);
+        b.x = p.x;
+        b.y = p.y;
+      };
+
+      // A shield gene absorbs the first dive without harm.
+      p.up = p.up || {};
+      p.up.shield = 1;
+      forceDive();
+      g._collide(0);
+      const shieldedAlive = p.alive;
+      const shieldLeft = p.up.shield;
+      p.spawnGuard = 0;
+
+      // Without a shield the same contact is fatal.
+      forceDive();
+      g._collide(0);
+      return { shieldedAlive, shieldLeft, killed: !p.alive, type: b.type };
+    });
+    assert.equal(res.type, 'storm-hawk');
+    assert.equal(res.shieldedAlive, true, 'shield blocks the first dive');
+    assert.equal(res.shieldLeft, 0, 'shield consumed by the dive');
+    assert.equal(res.killed, true, 'an unblocked dive kills');
+    assert.deepEqual(errors, []);
+    console.log('Storm hawk: dive lethality and shield counter passed');
+  } finally { await context.close(); }
+}
+
 (async () => {
   const args = chromiumPkg.args.filter((a) => !['--use-gl=angle', '--use-angle=swiftshader', '--in-process-gpu', '--enable-unsafe-swiftshader'].includes(a));
   args.push('--disable-gpu');
   const browser = await chromium.launch({ executablePath: await chromiumPkg.executablePath(), args, headless: true });
-  try { await testLayouts(browser); await testBattle(browser); } finally { await browser.close(); }
+  try { await testLayouts(browser); await testBattle(browser); await testHawkBattle(browser); await testHawkDive(browser); } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });
