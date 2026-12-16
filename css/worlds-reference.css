@@ -1,0 +1,208 @@
+/* Reconstructed world map: separate illustrated islands and live controls.
+   The desktop composition follows 03/77; the compact card layout follows 85. */
+#page-regions {
+  background: #eee5d9 url('../assets/cute/world-map-clouds.webp') center / cover no-repeat;
+  color: #713d2c;
+  font-family: 'Fredoka Game', system-ui, sans-serif;
+  font-weight: 700;
+}
+.world-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+#page-regions .world-map-stage {
+  position: absolute; width: min(100%, 179.167dvh); aspect-ratio: 1376 / 768;
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  container-type: size;
+}
+#page-regions .heading {
+  position: absolute; z-index: 5; left: 2.05%; top: 2.7%;
+  max-width: none; width: 6.7%; margin: 0; display: block;
+}
+#page-regions .heading .world-back {
+  display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 1;
+  padding: 20%; border-radius: 50%; border: 2px solid #cda681;
+  background: linear-gradient(#fffbed, #f9e4c8);
+  box-shadow: inset 0 2px #fff, 0 4px 0 #b58d67, 0 6px 7px #77593f55;
+}
+#page-regions .world-back svg { width: 100%; height: 100%; overflow: visible; }
+#page-regions .world-back svg path { fill: #eaa4b0; stroke: #965865; stroke-width: 2.5; stroke-linejoin: round; }
+#page-regions .world-title {
+  position: absolute; z-index: 3; left: 38.5%; top: 3.7%; width: 23%;
+  margin: 0; line-height: 1;
+}
+#page-regions .world-title img { display: block; width: 100%; height: auto; }
+#page-regions .world-title span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+#page-regions .topbar {
+  z-index: 5; top: 3%; right: 2.2%; max-width: 27%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  padding: .35em .7em; font-family: system-ui, sans-serif; font-size: clamp(10px, 1.15cqw, 16px);
+}
+#page-regions .world-best {
+  position: absolute; z-index: 4; top: 9.7%; right: 2.2%;
+  display: flex; align-items: center; gap: .45em; padding: .34em .65em;
+  max-width: 27%; overflow: hidden; white-space: nowrap;
+  border: 1px solid #d8b58e; border-radius: 9px; color: #916442;
+  background: #fff9e9e8; font-size: clamp(9px, .85cqw, 12px); letter-spacing: .02em;
+  box-shadow: 0 2px 5px #866e4a20;
+}
+#page-regions .world-best b { display: inline; color: #714329; font-size: 1.15em; letter-spacing: 0; }
+#page-regions .world-route {
+  position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  fill: none; stroke: #a56f60; stroke-width: 9; stroke-linecap: round; stroke-dasharray: .1 20;
+}
+#page-regions .world-board { position: absolute; z-index: 1; inset: 0; display: block; min-height: 0; }
+#page-regions #regionGrid { position: absolute; display: block; inset: 0; padding: 0; overflow: visible; }
+#page-regions #regionGrid .tile {
+  position: absolute; display: block; overflow: visible; min-width: 0; min-height: 0;
+  padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; filter: none;
+}
+#page-regions #regionGrid .tile[data-world='meadow'] { left: 3.49%; top: 15.63%; width: 26.31%; height: 38.41%; }
+#page-regions #regionGrid .tile[data-world='neon-city'] { left: 36.99%; top: 17.58%; width: 21.3%; height: 36.85%; }
+#page-regions #regionGrid .tile[data-world='desert'] { left: 60.68%; top: 40.36%; width: 20.93%; height: 36.2%; }
+#page-regions #regionGrid .tile[data-world='factory'] { left: 9.96%; top: 55.34%; width: 22.1%; height: 34.5%; }
+#page-regions #regionGrid .tile[data-world='abyss'] { left: 73.55%; top: 11.85%; width: 22.1%; height: 31.1%; }
+#page-regions #regionGrid .region-art {
+  position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto;
+  overflow: visible; border-radius: 0; background: transparent;
+}
+#page-regions #regionGrid .tile .thumb {
+  display: block; width: 100%; height: 100%; min-height: 0; max-height: none;
+  margin: 0; border-radius: 0; object-fit: contain; filter: none; pointer-events: none;
+}
+#page-regions #regionGrid .tile.selected:not([data-world='meadow']) .thumb {
+  filter: drop-shadow(0 0 2px #a96b29) drop-shadow(0 0 5px #ffc640);
+}
+#page-regions .world-lock {
+  position: absolute; z-index: 1; left: 50%; top: 53%; width: 14%; height: auto;
+  transform: translate(-50%, -50%); overflow: visible; pointer-events: none;
+  filter: drop-shadow(0 2px 2px #654a3777);
+}
+#page-regions .world-lock path:first-child { fill: #fae2ae; stroke: #77401f; stroke-width: 3; stroke-linejoin: round; }
+#page-regions .world-lock rect { fill: #ffda91; stroke: #77401f; stroke-width: 3; }
+#page-regions .world-lock circle, #page-regions .world-lock path:last-child { fill: #77401f; }
+#page-regions #regionGrid .region-details { position: absolute; inset: 0; display: block; width: 100%; padding: 0; pointer-events: none; }
+#page-regions .region-caption {
+  position: absolute; left: 50%; top: 68%; width: 67%; transform: translateX(-50%);
+  padding: .35cqw .45cqw; text-align: center; border: 2px solid #c28d5e; border-radius: .8cqw;
+  background: linear-gradient(#fffbee, #ffefd9); box-shadow: inset 0 1px #fff, 0 2px 0 #ab795a;
+}
+#page-regions #regionGrid .region-caption h3 {
+  margin: 0; color: #713a26; font-size: 1.03cqw; line-height: 1.1; text-transform: uppercase;
+}
+#page-regions #regionGrid .region-unlock { min-height: 0; margin: .25cqw 0 0; color: #744126; font-size: .87cqw; line-height: 1.1; }
+#page-regions #regionGrid [data-world='meadow'] .region-caption { display: none; }
+#page-regions #regionGrid [data-world='factory'] .region-caption { top: 67%; width: 74%; }
+#page-regions #regionGrid [data-world='desert'] .region-caption { top: 79%; width: 72%; }
+#page-regions #regionGrid [data-world='abyss'] .region-caption { top: 87%; width: 62%; }
+#page-regions #regionGrid .tile .world-select,
+#page-regions #regionGrid .tile .world-select:disabled {
+  position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; min-height: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 18%; background: transparent;
+  box-shadow: none; color: transparent; font-size: 0; pointer-events: auto;
+}
+#page-regions #regionGrid .tile .world-select:not(:disabled):hover { filter: brightness(1.03); }
+#page-regions #regionGrid .tile .world-select:focus-visible { outline: 4px solid #8a4838; outline-offset: 3px; }
+#page-regions .world-mobile-footer { display: none; }
+#page-regions .world-current {
+  position: absolute; z-index: 3; left: 35.05%; top: 70%; width: 29.8%; height: 22.6%;
+  border: 3px solid #72b8a0; border-radius: 3cqw;
+  background: linear-gradient(#a8e7c8 0 35%, #d6f4e1 35% 100%);
+  box-shadow: inset 0 3px #eefff0, 0 5px 0 #8ab39b, 0 8px 8px #765b4855;
+  text-align: center; pointer-events: none;
+}
+#page-regions .world-current strong {
+  position: absolute; left: 4%; right: 4%; top: 10%; color: #fffdf1;
+  font-size: 2.15cqw; line-height: 1; -webkit-text-stroke: .12cqw #549780;
+  paint-order: stroke fill; text-shadow: 0 2px 1px #579a81;
+}
+#page-regions .world-current > span {
+  position: absolute; left: 7%; right: 7%; top: 39%; height: 31%;
+  display: grid; place-items: center; border: 2px solid #85c6a5; border-radius: .8cqw;
+  background: #e4f9e6; color: #75402b; font-size: 1.03cqw; line-height: 1.1;
+}
+#page-regions #worldConfirm {
+  position: absolute; left: 20%; bottom: -20%; width: 60%; height: 49%;
+  border: 3px solid #d49d49; border-radius: 999px; background: linear-gradient(#ffefaa, #ffc759);
+  color: #96501c; font-family: inherit; font-size: 2.8cqw; line-height: 1; text-shadow: 0 1px #ffeab3;
+  box-shadow: inset 0 3px #fff8c8, 0 4px 0 #b7792f, 0 7px 8px #76502f55; pointer-events: auto;
+}
+#page-regions #worldConfirm:hover { filter: brightness(1.04); }
+#page-regions #worldConfirm:focus-visible, #page-regions .world-back:focus-visible { outline: 4px solid #8a4838; outline-offset: 3px; }
+#page-regions .world-mascot {
+  position: absolute; z-index: 0; left: 82.2%; top: 64%; width: 16.8%; height: 31%;
+  object-fit: contain; pointer-events: none;
+}
+
+/* On touch-sized or short screens, use the matching 85 card layout and let
+   the card area scroll; never shrink selectable targets out of reach. */
+@media (max-width: 899px), (max-height: 500px), (max-aspect-ratio: 1/1) {
+  #page-regions { background: #a5ddd4 url('../assets/cute/world-map-mobile.webp') center / cover no-repeat; }
+  #page-regions .world-map-stage { inset: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; }
+  #page-regions .heading { left: 4%; top: max(12px, env(safe-area-inset-top, 0px)); width: clamp(44px, 9vw, 68px); }
+  #page-regions .heading .world-back { border-radius: 15px; padding: 22%; background: linear-gradient(#ffe7e6, #f6b7c0); }
+  #page-regions .world-title { left: calc(4% + clamp(44px, 9vw, 68px) + 12px); top: max(23px, env(safe-area-inset-top, 0px)); width: auto; max-width: 48%; color: #793a24; }
+  #page-regions .world-title img { display: none; }
+  #page-regions .world-title span { position: static; display: block; width: auto; height: auto; overflow: visible; clip: auto; white-space: nowrap; font-size: clamp(16px, 3.7vw, 29px); line-height: 1; }
+  #page-regions .topbar { top: max(14px, env(safe-area-inset-top, 0px)); right: 4%; max-width: 30%; font-size: clamp(10px, 2.3vw, 14px); }
+  #page-regions .world-best { top: max(48px, calc(env(safe-area-inset-top, 0px) + 37px)); right: 4%; font-size: 9px; }
+  #page-regions .world-route, #page-regions .world-current, #page-regions .world-mascot { display: none; }
+  #page-regions .world-board {
+    inset: max(78px, 9%) 4% max(12px, env(safe-area-inset-bottom, 0px));
+    display: block; padding: clamp(10px, 3.2vw, 25px); overflow-y: auto; overscroll-behavior: contain;
+    border: 2px solid #bc8c66; border-radius: clamp(18px, 4vw, 38px);
+    background: linear-gradient(#fff9e7, #ffecd6); box-shadow: inset 0 0 0 3px #fff9ed, 0 5px 0 #a9765c, 0 8px 15px #62958355;
+  }
+  #page-regions #regionGrid {
+    position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(9px, 2.7vw, 20px); padding: 0; overflow: visible; align-content: start;
+  }
+  #page-regions #regionGrid .tile,
+  #page-regions #regionGrid .tile[data-world] {
+    position: relative; inset: auto; display: flex; flex-direction: column; width: auto; height: auto; min-height: 0;
+    padding: clamp(5px, 1.2vw, 9px); border: 2px solid #d7ae89; border-radius: clamp(12px, 2.6vw, 21px);
+    background: #fff8e8; box-shadow: inset 0 1px #fff;
+  }
+  #page-regions #regionGrid .tile.selected { border-color: #daa366; box-shadow: inset 0 0 0 2px #fff3d0; }
+  #page-regions #regionGrid .region-art {
+    position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 1.5;
+    overflow: hidden; border-radius: clamp(8px, 1.8vw, 15px); background: linear-gradient(135deg, #f5e4d4, #efc8bb);
+  }
+  #page-regions #regionGrid .tile:nth-child(3n + 1) .region-art { background: linear-gradient(135deg, #f7e6c9, #e3e6c3); }
+  #page-regions #regionGrid .tile .thumb { width: 100%; height: 100%; object-fit: cover; }
+  #page-regions #regionGrid .tile.selected:not([data-world='meadow']) .thumb { filter: none; }
+  #page-regions .world-lock { width: clamp(30px, 13%, 48px); top: 62%; }
+  #page-regions #regionGrid .region-details { position: static; display: flex; flex: 1; flex-direction: column; align-items: center; width: 100%; padding: 0; pointer-events: auto; }
+  #page-regions #regionGrid .region-caption,
+  #page-regions #regionGrid [data-world] .region-caption {
+    position: static; display: block; width: 100%; transform: none; padding: 0;
+    border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  #page-regions #regionGrid .region-caption h3 { margin: clamp(6px, 1.3vw, 12px) 0 0; font-size: clamp(10px, 1.9vw, 15px); line-height: 1.15; }
+  #page-regions #regionGrid .region-unlock { margin: clamp(4px, .9vw, 8px) 0 0; font-size: clamp(9px, 1.6vw, 13px); line-height: 1.1; }
+  #page-regions #regionGrid .tile .world-select,
+  #page-regions #regionGrid .tile .world-select:disabled {
+    position: static; inset: auto; width: 90%; height: auto; min-height: 44px; margin: auto 0 0; padding: 7px 4px;
+    border: 2px solid #a981c3; border-radius: 12px; color: #683d66;
+    background: linear-gradient(#f3e3ff, #cda8eb); box-shadow: inset 0 2px #fff9, 0 3px 0 #9770b2;
+    font-family: inherit; font-size: clamp(10px, 1.8vw, 14px); line-height: 1.1;
+  }
+  #page-regions #regionGrid .tile:not(.locked):not(.selected) .world-select { color: #815326; border-color: #d2a258; background: linear-gradient(#fff2b9, #ffd778); box-shadow: inset 0 2px #fff9, 0 3px 0 #b18443; }
+  #page-regions #regionGrid .tile.selected .world-select { color: #3e765e; border-color: #6cae92; background: linear-gradient(#dbffea, #9edfc1); box-shadow: inset 0 2px #fff9, 0 3px 0 #639b83; }
+  #page-regions .world-mobile-footer { display: block; margin: clamp(18px, 4vw, 35px) 0 2px; color: #804a31; font-size: clamp(9px, 1.6vw, 13px); text-align: center; }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 1/1) {
+  #page-regions #regionGrid { gap: 26px; }
+  #page-regions #regionGrid .region-caption h3 { margin-top: 23px; }
+  #page-regions #regionGrid .region-unlock { margin-top: 14px; }
+  #page-regions #regionGrid .tile .world-select, #page-regions #regionGrid .tile .world-select:disabled { margin-top: 12px; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  #page-regions .heading { top: max(8px, env(safe-area-inset-top, 0px)); width: 44px; }
+  #page-regions .world-title { left: calc(4% + 54px); top: max(19px, env(safe-area-inset-top, 0px)); }
+  #page-regions .topbar { top: max(9px, env(safe-area-inset-top, 0px)); }
+  #page-regions .world-best { top: max(37px, calc(env(safe-area-inset-top, 0px) + 30px)); }
+  #page-regions .world-board { inset: 59px 4% 10px; padding: 9px; border-radius: 18px; }
+  #page-regions #regionGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #page-regions #regionGrid .region-art { aspect-ratio: 1.8; }
+  #page-regions #regionGrid .tile .world-select, #page-regions #regionGrid .tile .world-select:disabled { min-height: 44px; }
+}

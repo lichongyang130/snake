@@ -19,7 +19,7 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in js/*.js server/*.js smoke-test.js steering-test.js upgrade-test.js adventure-test.js v2-test.js cute-ui-test.js storybook-menus-test.js; do
+          for f in js/*.js server/*.js smoke-test.js steering-test.js upgrade-test.js adventure-test.js v2-test.js cute-ui-test.js storybook-menus-test.js tutorial-test.js gameplay-test.js worlds-test.js skins-test.js items-test.js missions-test.js challenge-test.js profile-test.js boss-test.js results-test.js; do
             node --check "$f"
           done
 

@@ -18,16 +18,34 @@ window.Sprites = {
     { id: 'lava-serpent', name: 'Lava Serpent', price: 2700, hue: '#ff8c3a', rarity: 'Legendary', description: 'Bring the heat to every arena.', effect: 'Lava-orange aura' },
   ],
 
+  // The approved Blue Snake art is split into moving parts, not a static
+  // character pasted over the arena. Other equipped skins keep their own art.
+  skinAsset(skinId, part) {
+    if (skinId === 'blue-snake') {
+      return `assets/cute/adventure-blue-${part === 'tail' ? 'body' : part}.webp`;
+    }
+    return `assets/skins/${skinId}-${part}.png`;
+  },
+
   manifest() {
     const m = {};
     for (const s of this.skinDefs) {
-      m[`${s.id}-head`] = `assets/skins/${s.id}-head.png`;
-      m[`${s.id}-body`] = `assets/skins/${s.id}-body.png`;
-      m[`${s.id}-tail`] = `assets/skins/${s.id}-tail.png`;
+      for (const part of ['head', 'body', 'tail']) {
+        m[`${s.id}-${part}`] = this.skinAsset(s.id, part);
+      }
     }
-    for (const p of ['head', 'body', 'tail', 'projectile']) {
-      m[`boss-${p}`] = `assets/boss/boss-${p}.png`;
+    m['meadow-floor'] = 'assets/cute/adventure-meadow-floor.webp';
+    m['meadow-frame'] = 'assets/cute/adventure-meadow-frame.webp';
+    m['meadow-daisy'] = 'assets/cute/adventure-daisy.webp';
+    for (const color of ['pink', 'yellow', 'purple']) {
+      for (const part of ['head', 'body']) {
+        m[`rival-${color}-${part}`] = `assets/cute/adventure-rival-${color}-${part}.webp`;
+      }
     }
+    m['boss-head'] = 'assets/cute/adventure-boss-head.webp';
+    m['boss-body'] = 'assets/cute/adventure-boss-body.webp';
+    m['boss-tail'] = 'assets/cute/adventure-boss-body.webp';
+    m['boss-projectile'] = 'assets/boss/boss-projectile.png';
     for (const p of ['speed', 'defense', 'magnet', 'pause', 'lock', 'back', 'settings']) {
       m[`icon-${p}`] = `assets/ui/icon-${p}.png`;
     }
@@ -69,6 +87,29 @@ window.Sprites = {
     if (!head || !body || !tail) return;
     const hx = w * 0.73, hy = h * 0.47;
     const phase = time * 0.0016;
+    if (skinId === 'blue-snake') {
+      // Match the parts used in play, including the softly tapered tail.
+      const size = 205;
+      const position = (i) => ({
+        x: hx - 45 - i * 23,
+        y: hy + Math.sin(i * 0.32 + phase) * 20 + i * 0.4,
+      });
+      for (let i = 11; i >= 0; i--) {
+        const p = position(i), next = position(Math.max(0, i - 1));
+        const taper = i > 8 ? Math.max(0.57, 1 - (i - 8) * 0.14) : 1;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(i ? Math.atan2(next.y - p.y, next.x - p.x) : 0);
+        ctx.drawImage(body, -size * taper / 2, -size * taper / 2, size * taper, size * taper);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(Math.sin(phase) * 0.035);
+      ctx.drawImage(head, -size / 2, -size / 2, size, size);
+      ctx.restore();
+      return;
+    }
     const position = (i) => ({
       x: hx - 53 - i * 14.5,
       y: hy + Math.sin(i * 0.23 + phase) * 22 + i * 0.65,

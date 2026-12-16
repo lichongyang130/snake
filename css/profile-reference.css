@@ -1,0 +1,97 @@
+/* Player profile: separate decorative night garden and a live local-data panel.
+   All progress, achievements, collection entries and history come from save. */
+#page-stats { background: #423d79 url('../assets/cute/profile-night.webp') center / cover no-repeat; color: #75412d; }
+#page-stats button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#page-stats .heading { z-index: 3; top: 4%; left: 3%; gap: 12px; color: #75412d; text-shadow: none; }
+#page-stats .heading > span { display: none; }
+#page-stats .heading .btn {
+  width: clamp(48px, 7vw, 76px); height: clamp(48px, 7vw, 76px); padding: 0;
+  border: 3px solid #bb7186; border-radius: 22px; background: linear-gradient(#fff2f2, #f6adbd);
+  color: #8b4a3b; box-shadow: inset 0 3px #fff9, 0 4px 0 #a66b78, 0 6px 10px #47334266;
+  font: 900 clamp(30px, 4vw, 48px)/1 system-ui, sans-serif; text-shadow: none;
+}
+#page-stats .profile-illustration { position: absolute; z-index: 1; left: 3%; bottom: 8%; width: 38%; height: 65%; pointer-events: none; }
+#page-stats .profile-illustration img { position: absolute; z-index: 2; left: 4%; bottom: 15%; width: 92%; height: 88%; object-fit: contain; filter: drop-shadow(0 8px 6px #3b30494d); }
+#page-stats .profile-cloud { position: absolute; z-index: 1; bottom: 0; left: 0; width: 100%; height: 32%; background: radial-gradient(ellipse 18% 42% at 17% 54%, #fffdf0 0, #f9e8cc 83%, transparent 100%), radial-gradient(ellipse 23% 52% at 36% 40%, #fffdf0 0, #f9e8cc 83%, transparent 100%), radial-gradient(ellipse 24% 52% at 63% 39%, #fffdf0 0, #f9e8cc 83%, transparent 100%), radial-gradient(ellipse 18% 43% at 83% 55%, #fffdf0 0, #f9e8cc 83%, transparent 100%), radial-gradient(ellipse 49% 40% at 50% 70%, #fff9e6 0, #ebd1b0 90%, transparent 100%); filter: drop-shadow(0 7px 5px #45354266); }
+#page-stats .profile-panel {
+  position: absolute; left: auto; right: 5%; top: 6%; bottom: 6%; width: 47%; height: auto; transform: none;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: clamp(18px, 2.4vw, 32px); border: 3px solid #c4956d; border-radius: 38px;
+  background: linear-gradient(#fffaf0, #ffecd4); color: #75412d;
+  box-shadow: inset 0 0 0 3px #fffaf0, 0 4px 0 #a67859, 0 12px 28px #33294b70;
+  scrollbar-color: #d0a17d #fff1df; scrollbar-width: thin; text-align: left;
+}
+#page-stats .profile-panel h2 { margin: 0 0 16px; color: #75412d; text-align: center; text-shadow: none; font: 900 clamp(20px, 2vw, 27px)/1.1 system-ui, sans-serif; }
+#page-stats .player-level-card { display: flex; align-items: center; gap: 14px; margin: 0; padding: 12px; border: 2px solid #dfbd96; border-radius: 15px; background: linear-gradient(#fff8e8, #ffe9c8); }
+#page-stats .profile-avatar { display: none; }
+#page-stats .profile-identity { min-width: 0; flex: 1; }
+#page-stats .profile-identity .eyebrow { color: #ad805e; font: 900 10px/1 system-ui, sans-serif; }
+#page-stats .profile-identity strong { display: block; margin: 5px 0; color: #75412d; font: 900 clamp(17px, 1.7vw, 23px)/1 system-ui, sans-serif; }
+#page-stats .profile-identity small, #page-stats .profile-identity b { display: block; margin-top: 5px; color: #946a4e; overflow-wrap: anywhere; font: 800 11px/1.2 system-ui, sans-serif; }
+#page-stats .player-level-progress { flex: 1; width: auto; min-width: 0; }
+#page-stats .player-level-progress b, #page-stats .player-level-progress small { display: block; margin: 4px 0; color: #91654b; text-align: right; font: 800 10px/1.25 system-ui, sans-serif; }
+#page-stats .player-level-progress .quest-bar { height: 14px; border: 1px solid #d5aa87; border-radius: 12px; background: #e6d1bb; }
+#page-stats #profileXpFill { background: linear-gradient(90deg, #ffe27c, #f5a6c5); }
+#page-stats .profile-art-note { margin: 6px 2px 10px; color: #a17c63; font: 700 10px/1.2 system-ui, sans-serif; }
+#page-stats .profile-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#page-stats .profile-stats .setting-row { display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0; min-height: 52px; gap: 3px; margin: 0; padding: 6px; border: 1px solid #e1c4a6; border-radius: 10px; background: #fff9ed; color: #986e54; font: 800 10px/1.2 system-ui, sans-serif; text-align: center; }
+#page-stats .profile-stats .setting-row b { max-width: 100%; color: #75412d; overflow-wrap: anywhere; font: 900 13px/1.15 system-ui, sans-serif; }
+#page-stats .profile-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; }
+#page-stats .profile-shortcuts button { min-width: 0; min-height: 52px; padding: 6px; border: 2px solid #d9b898; border-radius: 11px; background: linear-gradient(#fffdf4, #f8e8d1); color: #78452f; box-shadow: inset 0 2px #fff, 0 2px 0 #c7a489; font: 900 10px/1.15 system-ui, sans-serif; }
+#page-stats .profile-shortcuts button:hover { border-color: #b87d83; }
+#page-stats .profile-shortcuts small { display: block; margin-top: 4px; color: #a37b60; font: 800 9px/1.2 system-ui, sans-serif; }
+#page-stats .profile-section { outline: none; }
+#page-stats .profile-section-title { margin: 19px 0 8px; color: #75412d; font: 900 16px/1.15 system-ui, sans-serif; letter-spacing: 0; }
+#page-stats .profile-section-title small { display: block; margin-top: 4px; color: #a17b60; font: 700 10px/1.2 system-ui, sans-serif; }
+#page-stats .achievement-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#page-stats .achievement-row, #page-stats .history-row { display: flex; justify-content: space-between; align-items: center; min-width: 0; gap: 8px; padding: 8px 10px; border: 2px solid #d7aaa7; border-radius: 11px; background: #fae5e3; color: #78442f; font: 800 11px/1.2 system-ui, sans-serif; }
+#page-stats .achievement-row.is-earned { border-color: #91caa7; background: #e2f5df; }
+#page-stats .achievement-row b, #page-stats .achievement-row.is-earned b, #page-stats .history-row b { color: #75412d; overflow-wrap: anywhere; }
+#page-stats .achievement-row span, #page-stats .history-row small { color: #a07a62; font: 700 10px/1.2 system-ui, sans-serif; }
+#page-stats .achievement-row > span { flex: none; font-weight: 900; }
+#page-stats .history-list { display: grid; gap: 6px; }
+#page-stats .history-row { border-color: #dfc3a2; background: #fff9ec; }
+#page-stats .collection-summary, #page-stats .collection-boss { padding: 10px; border: 1px solid #e2c29d; border-radius: 10px; background: #fff3d9; color: #885a3e; font: 800 11px/1.3 system-ui, sans-serif; }
+#page-stats .item-collection { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 8px 0; }
+#page-stats .collection-item { min-width: 0; min-height: 61px; padding: 7px; border: 2px solid #e3c6a7; border-radius: 11px; background: #fff9ed; }
+#page-stats .collection-item img { width: 40px; height: 40px; }
+#page-stats .collection-item b { color: #75412d; font: 900 10px/1.2 system-ui, sans-serif; }
+#page-stats .collection-item small { color: #a17b60; font: 800 9px/1.2 system-ui, sans-serif; }
+#page-stats .profile-local-note { margin: 18px 0 0; color: #a48267; font: 900 10px/1.2 system-ui, sans-serif; text-align: center; }
+#page-stats .profile-back { display: block; min-width: 160px; min-height: 44px; margin: 10px auto 3px; padding: 8px 18px; border: 2px solid #70ae91; border-radius: 12px; background: linear-gradient(#e6fff0, #a5e3c4); color: #5c6647; box-shadow: inset 0 2px #fff9, 0 3px 0 #6da589; font: 900 12px/1 system-ui, sans-serif; text-shadow: none; }
+#page-stats :focus-visible { outline: 3px solid #ad635f; outline-offset: 2px; }
+
+@media (max-aspect-ratio: 1/1) {
+  #page-stats { background: #9ddfdd url('../assets/cute/home-meadow.webp') center / cover no-repeat; }
+  #page-stats .heading { left: 4%; top: max(10px, env(safe-area-inset-top, 0px)); }
+  #page-stats .heading > span { display: block; color: #75412d; font: 900 clamp(17px, 4vw, 28px)/1 system-ui, sans-serif; }
+  #page-stats .heading > span small { display: block; margin-top: 5px; color: #99725a; font: 900 9px/1 system-ui, sans-serif; }
+  #page-stats .heading .btn { width: 48px; height: 48px; border-radius: 14px; font-size: 30px; }
+  #page-stats .profile-illustration { display: none; }
+  #page-stats .profile-panel { left: 50%; right: auto; top: max(72px, calc(60px + env(safe-area-inset-top, 0px))); bottom: 2%; width: 92%; transform: translateX(-50%); padding: clamp(14px, 3vw, 25px); border-radius: 30px; }
+  #page-stats .profile-avatar { display: grid; place-items: center; flex: 0 0 clamp(70px, 25vw, 180px); aspect-ratio: 1; overflow: hidden; border-radius: 14px; background: #534981 url('../assets/cute/profile-night.webp') 25% 45% / auto 100% no-repeat; }
+  #page-stats .profile-avatar img { width: 96%; height: 96%; object-fit: contain; }
+  #page-stats .player-level-card { flex-wrap: wrap; }
+  #page-stats .player-level-progress { flex-basis: 100%; }
+}
+@media (max-width: 420px) and (max-aspect-ratio: 1/1) {
+  #page-stats .profile-panel { width: calc(100% - 16px); padding: 13px; border-radius: 22px; }
+  #page-stats .profile-panel h2 { font-size: 18px; }
+  #page-stats .profile-identity strong { font-size: 17px; }
+  #page-stats .profile-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #page-stats .profile-shortcuts { grid-template-columns: 1fr; }
+  #page-stats .profile-shortcuts button { text-align: left; padding: 7px 10px; }
+  #page-stats .achievement-list { grid-template-columns: 1fr; }
+  #page-stats .collection-item img { width: 29px; height: 29px; }
+  #page-stats .collection-item { gap: 4px; padding: 5px; }
+  #page-stats .profile-back { width: 70%; }
+}
+@media (max-height: 400px) and (min-aspect-ratio: 1/1) {
+  #page-stats .heading { top: 4px; left: 2%; }
+  #page-stats .heading .btn { width: 44px; height: 44px; border-radius: 12px; font-size: 26px; }
+  #page-stats .profile-illustration { display: none; }
+  #page-stats .profile-panel { left: 2%; right: 2%; top: 52px; bottom: 6px; width: 96%; padding: 12px; border-radius: 18px; }
+  #page-stats .profile-panel h2 { font-size: 17px; margin-bottom: 8px; }
+  #page-stats .player-level-card { padding: 8px; }
+  #page-stats .profile-shortcuts button { min-height: 44px; }
+}

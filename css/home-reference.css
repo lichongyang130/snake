@@ -8,13 +8,15 @@
 #page-home .home-header {
   position: absolute; inset: 4% 4% auto; z-index: 5;
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  /* The transparent header must not block the play button on short screens. */
+  pointer-events: none;
 }
 #page-home .brand { width: min(25vw, 410px); min-width: 0; line-height: 0; }
 #page-home .brand img {
   display: block; width: 100%; height: auto;
   filter: drop-shadow(0 2px 0 #fff9e7) drop-shadow(0 3px 2px #66422d55);
 }
-#page-home .home-header-actions { display: flex; align-items: center; flex: none; gap: 7px; }
+#page-home .home-header-actions { display: flex; align-items: center; flex: none; gap: 7px; pointer-events: auto; }
 #page-home .home-icon {
   width: 36px; height: 36px; flex: none; border-radius: 12px; font-size: 15px;
   background: #fff8e7ed; color: #815739;

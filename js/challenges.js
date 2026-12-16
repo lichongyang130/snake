@@ -57,7 +57,8 @@ window.DailyChallenge = {
     const value = this.progress(status.rule, summary);
     status.state.best = Math.max(status.state.best, value);
     if (status.state.best >= status.rule.target) status.state.completed = true;
-    return { expired: false, completed: status.state.completed, progress: value };
+    return { expired: false, completed: status.state.completed, claimed: !!status.state.claimed,
+      progress: value, target: status.rule.target, title: status.rule.title };
   },
 
   claim(save, now = Date.now()) {

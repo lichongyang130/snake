@@ -1,0 +1,62 @@
+/* The daily rule is a live tab, not a baked-in screen. On wide screens it
+   uses the meadow composition; compact layouts retain the same controls. */
+#modalQuests .challenge-mascot { display: none; }
+#modalQuests .is-challenge .daily-challenge-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 0;
+  border: 0; background: transparent; color: #75412d; text-align: center;
+}
+#modalQuests .challenge-heading h3 { margin: 0; color: #75412d; font: 900 clamp(18px, 2vw, 28px)/1.1 system-ui, sans-serif; }
+#modalQuests .challenge-heading p { margin: 7px 0 0; color: #8b5940; font: 900 clamp(10px, .9vw, 13px)/1.2 system-ui, sans-serif; }
+#modalQuests .challenge-objective { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 22px; border: 2px solid #dfbd99; border-radius: 18px; background: linear-gradient(#fffdf5, #fff1de); }
+#modalQuests .challenge-topline { display: flex; justify-content: space-between; gap: 8px; color: #a97654; font: 900 10px/1.2 system-ui, sans-serif; }
+#modalQuests .challenge-objective #challengeTitle { margin: 0; color: #75412d; font: 900 clamp(19px, 2vw, 28px)/1.1 system-ui, sans-serif; text-transform: uppercase; }
+#modalQuests .challenge-objective #challengeRule { margin: 0; color: #805039; font: 800 clamp(12px, 1.25vw, 17px)/1.25 system-ui, sans-serif; }
+#modalQuests .challenge-goal { display: block; margin: 0; color: #75412d; font: 900 clamp(12px, 1.25vw, 17px)/1.2 system-ui, sans-serif; text-transform: uppercase; }
+#modalQuests #challengeProgress { position: relative; width: 100%; height: 27px; border: 0; border-radius: 100px; background: #dfc9b4; }
+#modalQuests #challengeFill { background: linear-gradient(#c3f7d9, #8bdab3); }
+#modalQuests #challengeBest { position: absolute; inset: 0; display: grid; place-items: center; color: #74422f; font: 900 12px/1 system-ui, sans-serif; text-transform: uppercase; }
+#modalQuests .challenge-objective #challengeReward { margin: 0; color: #75412d; font: 900 clamp(12px, 1.2vw, 17px)/1.2 system-ui, sans-serif; }
+#modalQuests .challenge-actions { display: flex; flex-wrap: nowrap; gap: 12px; width: 100%; }
+#modalQuests .challenge-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 6px; font-size: clamp(11px, 1.05vw, 15px); }
+#modalQuests .challenge-actions #btnChallengeStart { border-color: #d49c4d; background: linear-gradient(#fff3bc, #ffd275); }
+#modalQuests .challenge-actions #btnChallengeClaim:disabled { color: #714c70; border-color: #ae8bc5; background: linear-gradient(#fbf0ff, #dbbdf1); }
+#modalQuests [data-challenge-state='claimed'] .challenge-actions #btnChallengeClaim:disabled { color: #4b785f; border-color: #74b395; background: linear-gradient(#e9fff0, #a6e5c8); }
+#modalQuests [data-challenge-state='blocked'] .challenge-actions :is(#btnChallengeStart, #btnChallengeClaim):disabled,
+#modalQuests [data-challenge-state='save-failed'] .challenge-actions :is(#btnChallengeStart, #btnChallengeClaim):disabled { color: #8a7a6f; border-color: #baaea3; background: linear-gradient(#eeeae5, #ddd5ce); box-shadow: inset 0 2px #fff9, 0 3px 0 #b4a69b; }
+#modalQuests .daily-challenge-card .challenge-disclaimer { margin: 0; color: #9a765c; font: 800 clamp(9px, .8vw, 11px)/1.4 system-ui, sans-serif; text-align: center; }
+#modalQuests .daily-challenge-card .challenge-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 7px; border: 1px solid #d1a780; border-radius: 9px; background: #fff2e4; color: #835139; font: 900 11px/1.3 system-ui, sans-serif; }
+#modalQuests .daily-challenge-card .challenge-warning[hidden], #modalQuests #btnChallengeRetry[hidden] { display: none; }
+#modalQuests #btnChallengeRetry { min-height: 44px; padding: 7px 14px; border: 2px solid #d49c4d; border-radius: 9px; background: linear-gradient(#fff3bc, #ffd275); box-shadow: inset 0 2px #fff9, 0 2px 0 #b9894e; }
+
+@media (min-aspect-ratio: 11/10) and (min-height: 401px) {
+  #modalQuests .quest-stage.is-challenge { background: url('../assets/cute/home-meadow.webp') center / cover no-repeat; }
+  #modalQuests .is-challenge .quest-logo { left: 3%; top: 5%; width: 29%; max-width: 400px; }
+  #modalQuests .is-challenge .quest-wallet, #modalQuests .is-challenge .quest-mascot { display: none; }
+  #modalQuests .is-challenge .challenge-mascot { display: block; position: absolute; left: 2%; bottom: 9%; width: 37%; height: 58%; object-fit: contain; object-position: center bottom; pointer-events: none; }
+  #modalQuests .is-challenge .quest-dialog { left: 42%; top: 6%; width: 54%; height: 79%; padding: 22px 3.5% 28px; border: 3px solid #bf8e69; border-radius: 38px; background: linear-gradient(#fffaf0, #ffecd4); box-shadow: inset 0 0 0 3px #fffaf0, 0 4px 0 #a67759, 0 12px 25px #74524266; }
+  #modalQuests .is-challenge .mission-tabs { margin-right: 46px; }
+  #modalQuests .is-challenge .choices { top: 22px; right: 3.5%; }
+  #modalQuests .is-challenge .mission-content { padding: 2px 3px 6px; }
+  #modalQuests .is-challenge .daily-challenge-card { gap: clamp(8px, 1.5vh, 13px); }
+  #modalQuests .is-challenge .challenge-objective { gap: clamp(8px, 1.5vh, 13px); }
+}
+@media (max-aspect-ratio: 1/1) {
+  #modalQuests .is-challenge .daily-challenge-card { gap: 10px; }
+  #modalQuests .is-challenge .challenge-objective { gap: 10px; padding: 12px; }
+  #modalQuests .challenge-actions .btn { min-height: 44px; }
+}
+@media (max-height: 400px) and (min-aspect-ratio: 1/1) {
+  #modalQuests .is-challenge .daily-challenge-card { gap: 4px; }
+  #modalQuests .is-challenge .challenge-heading h3 { font-size: 14px; }
+  #modalQuests .is-challenge .challenge-heading p { margin: 2px 0 0; font-size: 9px; }
+  #modalQuests .is-challenge .challenge-objective { gap: 4px; padding: 5px 10px; border-radius: 9px; }
+  #modalQuests .is-challenge .challenge-topline { font-size: 9px; }
+  #modalQuests .is-challenge .challenge-objective #challengeTitle { font-size: 14px; }
+  #modalQuests .is-challenge .challenge-objective #challengeRule, #modalQuests .is-challenge .challenge-goal,
+  #modalQuests .is-challenge .challenge-objective #challengeReward { font-size: 10px; }
+  #modalQuests .is-challenge #challengeProgress { height: 18px; }
+  #modalQuests .is-challenge #challengeBest { font-size: 9px; }
+  #modalQuests .is-challenge .challenge-actions .btn { min-height: 44px; }
+  #modalQuests .is-challenge .challenge-disclaimer { font-size: 9px; line-height: 1.15; }
+  #modalQuests .is-challenge .challenge-warning { padding: 3px; font-size: 9px; }
+}

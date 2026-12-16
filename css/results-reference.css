@@ -1,0 +1,69 @@
+/* End-of-run screen: decorative meadow, mascot and live settlement details. */
+#modalEnd {
+  background: #f5dfce url('../assets/cute/home-meadow.webp') center / cover no-repeat;
+  backdrop-filter: none; padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  color: #75412d;
+}
+#modalEnd .result-stage { display: flex; flex-direction: column; align-items: center; width: min(660px, 94%); max-height: 100%; min-height: 0; }
+#modalEnd .result-mascot { position: relative; z-index: 1; display: block; flex: none; width: auto; height: clamp(88px, 24vh, 200px); max-width: 55%; margin-bottom: -14px; object-fit: contain; filter: drop-shadow(0 5px 4px #815b4940); pointer-events: none; }
+#modalEnd .result-dialog {
+  position: relative; z-index: 2; flex: 0 1 auto; min-height: 0; width: 100%; max-height: none;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-color: #d5b392 #fff5e4; scrollbar-width: thin;
+  padding: 18px 24px; border: 3px solid #c99870; border-radius: 29px; background: linear-gradient(#fffaf0, #ffecd5); color: #75412d;
+  box-shadow: inset 0 0 0 3px #fffdf1, 0 5px 0 #a8795e, 0 9px 18px #76604540;
+}
+#modalEnd .confetti { overflow: hidden; }
+#modalEnd .result-celebration { display: block; min-height: 0; }
+#modalEnd h2 { margin: 0; color: #79412d; font: 900 clamp(21px, 2.1vw, 29px)/1.1 system-ui, sans-serif; }
+#modalEnd .result-kicker { display: block; margin: 5px 0; color: #7fa57a; letter-spacing: .06em; font: 900 11px/1.1 system-ui, sans-serif; }
+#modalEnd .result-kicker span { color: #7fa57a; }
+#modalEnd .result-score { margin: 7px 0 3px; color: #79412d; font: 900 clamp(26px, 2.7vw, 38px)/1 system-ui, sans-serif; text-shadow: none; }
+#modalEnd .result-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
+#modalEnd .result-stat { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-width: 0; min-height: 30px; gap: 6px; padding: 5px 8px; border: 2px solid #e1c3a0; border-radius: 9px; background: #fff9edf5; color: #78442f; }
+#modalEnd .result-stat b { min-width: 0; color: #75412d; overflow-wrap: anywhere; font: 900 12px/1.1 system-ui, sans-serif; text-align: right; }
+#modalEnd .result-stat small { margin: 0; color: #926850; font: 900 10px/1.1 system-ui, sans-serif; text-align: left; }
+#modalEnd .result-reward { grid-column: 1 / -1; padding: 8px 10px; border: 2px solid #d5a35a; border-radius: 10px; background: linear-gradient(#fff1ca, #ffe7aa); color: #805434; font: 700 11px/1.35 system-ui, sans-serif; }
+#modalEnd .result-reward b { color: #75412d; font-size: 12px; }
+#modalEnd .unlock-note, #modalEnd .share-result { margin: 6px 0 0; color: #8a5d39; font: 800 11px/1.3 system-ui, sans-serif !important; overflow-wrap: anywhere; }
+#modalEnd .unlock-note:empty, #modalEnd .share-result:empty { display: none; }
+#modalEnd .result-scroll-hint { flex: none; margin: 5px 0 -5px; padding: 2px 8px; border-radius: 9px; background: #fff6e6e8; color: #80533a; font: 900 9px/1.2 system-ui, sans-serif; }
+#modalEnd .choices { flex: none; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px; width: 100%; margin: 14px 0 5px; }
+#modalEnd .choices .btn { min-width: 0; min-height: 52px; padding: 8px 12px; border: 2px solid #80b45c; border-radius: 18px; background: linear-gradient(#d2f69c, #96d55f); color: #527c37; box-shadow: inset 0 2px #fff9, 0 4px 0 #75a64e, 0 6px 10px #78624440; font: 900 clamp(12px, 1.3vw, 17px)/1.05 system-ui, sans-serif; text-shadow: 0 1px #fff8; }
+#modalEnd .choices #btnShare { border-color: #83b9cf; background: linear-gradient(#d5f3ff, #9fd7ed); color: #4f8298; box-shadow: inset 0 2px #fff9, 0 4px 0 #70a8c2, 0 6px 10px #78624440; }
+#modalEnd .choices #btnHome { border-color: #6eb9a3; background: linear-gradient(#cbf9e8, #8edfc8); color: #4b8f7b; box-shadow: inset 0 2px #fff9, 0 4px 0 #5da994, 0 6px 10px #78624440; }
+#modalEnd button:focus-visible { outline: 3px solid #9c5e57; outline-offset: 2px; }
+@media (max-aspect-ratio: 1/1) {
+  #modalEnd .result-stage { width: min(704px, 96%); }
+  #modalEnd .result-mascot { height: clamp(95px, 21vh, 220px); max-width: 70%; }
+  #modalEnd .result-dialog { width: 100%; padding: 20px clamp(14px, 4vw, 32px); }
+  #modalEnd .result-stat { flex-direction: column; justify-content: center; min-height: 60px; }
+  #modalEnd .result-stat b, #modalEnd .result-stat small { text-align: center; }
+  #modalEnd .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  #modalEnd #btnRestart { grid-column: 1 / -1; }
+  #modalEnd .choices .btn { min-height: 48px; }
+}
+@media (max-width: 420px) and (max-aspect-ratio: 1/1) {
+  #modalEnd .result-stage { width: 100%; }
+  #modalEnd .result-mascot { height: clamp(70px, 15vh, 120px); margin-bottom: -9px; }
+  #modalEnd .result-dialog { padding: 14px 12px; border-radius: 20px; }
+  #modalEnd h2 { font-size: 20px; }
+  #modalEnd .result-score { font-size: 26px; }
+  #modalEnd .result-stat { min-height: 46px; padding: 4px; }
+  #modalEnd .result-reward { font-size: 10px; }
+  #modalEnd .choices { margin: 9px 0 4px; gap: 6px; }
+  #modalEnd .choices .btn { min-height: 44px; border-radius: 12px; font-size: 12px; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  #modalEnd .result-stage { width: min(660px, 96%); }
+  #modalEnd .result-mascot { display: none; }
+  #modalEnd .result-dialog { padding: 9px 14px; border-radius: 16px; }
+  #modalEnd h2 { font-size: 18px; }
+  #modalEnd .result-kicker { margin: 2px 0; font-size: 9px; }
+  #modalEnd .result-score { margin: 2px 0; font-size: 24px; }
+  #modalEnd .result-stats { margin-top: 5px; gap: 3px; }
+  #modalEnd .result-stat { min-height: 24px; padding: 3px 6px; }
+  #modalEnd .result-stat b, #modalEnd .result-stat small { font-size: 9px; }
+  #modalEnd .result-reward { padding: 4px; font-size: 10px; }
+  #modalEnd .choices { margin: 7px 0 4px; gap: 6px; }
+  #modalEnd .choices .btn { min-height: 44px; border-radius: 12px; font-size: 11px; }
+}

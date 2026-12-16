@@ -1,0 +1,191 @@
+/* The candy-garden scene and frame are decoration. All rewards, status labels,
+   progress bars and controls are rendered from the real device-local save. */
+#btnQuests, #modalQuests button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#modalQuests {
+  padding: 0; outline: none; backdrop-filter: none;
+  background: #c59fe2 url('../assets/cute/missions-scene.webp') center / cover no-repeat;
+}
+#modalQuests .quest-stage { position: relative; width: 100%; height: 100%; color: #713d29; }
+#modalQuests .quest-logo { position: absolute; z-index: 1; left: 4%; top: 6%; width: 18%; max-width: 260px; height: auto; }
+#modalQuests .quest-mascot { position: absolute; z-index: 1; right: 1%; bottom: 2%; width: 19%; max-height: 43%; object-fit: contain; object-position: right bottom; pointer-events: none; }
+#modalQuests .quest-wallet {
+  position: absolute; z-index: 2; right: 4%; top: 6%; max-width: 22%; min-height: 40px;
+  display: flex; align-items: center; justify-content: center; gap: .4em; padding: 4px 9px;
+  border: 2px solid #d29a62; border-radius: 100px; background: #fff4df; color: #7b3e24;
+  box-shadow: inset 0 2px #fff, 0 3px 0 #ad7755, 0 5px 8px #714e4255;
+  font: 900 clamp(12px, 1.2vw, 18px)/1 system-ui, sans-serif;
+}
+#modalQuests .quest-wallet .coins { overflow-wrap: anywhere; min-width: 0; }
+#modalQuests .quest-wallet .coin-icon { flex: none; width: 1.5em; height: 1.5em; box-shadow: inset 0 0 0 .13em #ffd65b; }
+#modalQuests .quest-local { flex: none; padding-left: .45em; border-left: 1px solid #dfb98e; }
+#modalQuests .quest-dialog {
+  position: absolute; left: 23%; top: 9%; width: 54%; height: 82%; max-height: none;
+  display: flex; flex-direction: column; margin: 0; padding: 5.6% 5% 5%;
+  overflow: visible; border: 0; border-radius: 0; box-shadow: none;
+  background: url('../assets/cute/missions-frame.webp') center / 100% 100% no-repeat; color: #713d29;
+}
+#modalQuests .quest-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+#modalQuests .mission-tabs { flex: none; display: flex; gap: 7px; padding: 0; margin: 0 46px 9px 0; background: transparent; }
+#modalQuests .mission-tabs button {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 5px 4px;
+  border: 2px solid #d7b495; border-radius: 13px; background: linear-gradient(#fff9ef, #eed6bd);
+  color: #77402b; box-shadow: inset 0 2px #fff9, 0 2px 0 #c19b80;
+  font: 900 clamp(10px, 1.05vw, 15px)/1.1 system-ui, sans-serif;
+}
+#modalQuests .mission-tabs button[aria-selected='true'] { border-color: #cc8292; background: linear-gradient(#fff1f3, #f8b8c8); box-shadow: inset 0 2px #fff, 0 3px 0 #b97685, 0 3px 10px #d896a577; color: #773b2d; }
+#modalQuests .mission-tabs button:nth-child(2)[aria-selected='true'] { border-color: #6cab91; background: linear-gradient(#e4fff0, #a5e9ca); box-shadow: inset 0 2px #fff, 0 3px 0 #6da58d; }
+#modalQuests .mission-tabs button:nth-child(3)[aria-selected='true'] { border-color: #a984c0; background: linear-gradient(#fbf0ff, #dcbdf3); box-shadow: inset 0 2px #fff, 0 3px 0 #a17bb9; }
+#modalQuests .mission-content {
+  flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 1px 3px 4px; text-align: left; scrollbar-color: #d4a37d #fff1dd; scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+#modalQuests #missionToday:not([hidden]) { display: flex; flex-direction: column; }
+#modalQuests .checkin-card {
+  order: 2; display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 8px 0 2px; padding: 7px 10px; border: 2px solid #dbad74; border-radius: 12px;
+  background: linear-gradient(#fff6d9, #ffe4a5); color: #79412a;
+}
+#modalQuests .checkin-card > div { min-width: 0; }
+#modalQuests .checkin-card .eyebrow { color: #ad754a; font: 900 10px/1 system-ui, sans-serif; }
+#modalQuests .checkin-card strong { display: block; margin: 3px 0; color: #75412b; font: 900 13px/1.15 system-ui, sans-serif; }
+#modalQuests .checkin-card small { display: block; color: #8e5e43; font: 700 10px/1.2 system-ui, sans-serif; }
+#modalQuests .checkin-card .btn { flex: none; min-width: 108px; min-height: 44px; padding: 6px 10px; }
+#modalQuests .checkin-days { order: 1; display: grid; flex: none; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0; }
+#modalQuests .checkin-day {
+  position: relative; min-width: 0; padding: 3px 1px; border: 2px solid #ddc0a1; border-radius: 11px;
+  background: linear-gradient(#fff9e9, #f8e3c7); color: #824c31; text-align: center;
+}
+#modalQuests .checkin-day.is-done { border-color: #9fc79f; background: linear-gradient(#eff9e8, #caeacb); color: #51815e; }
+#modalQuests .checkin-day.is-next { border-color: #e1ad4b; background: linear-gradient(#fffbea, #ffe5a5); box-shadow: 0 0 0 2px #fff5a5, 0 2px 8px #e3bb6c88; }
+#modalQuests .checkin-gift-art { position: relative; display: block; width: 100%; height: clamp(34px, 5vh, 47px); }
+#modalQuests .checkin-gift-art svg { width: 100%; height: 100%; }
+#modalQuests .checkin-gift-art img { position: absolute; inset: 0; margin: auto; width: 55%; height: 80%; object-fit: contain; filter: drop-shadow(0 1px 2px #76533d66); }
+#modalQuests .checkin-day b, #modalQuests .checkin-day small { display: block; overflow: hidden; white-space: nowrap; line-height: 1.1; }
+#modalQuests .checkin-day b { font: 900 clamp(8px, .72vw, 10px)/1.1 system-ui, sans-serif; }
+#modalQuests .checkin-day small { margin-top: 2px; font: 800 clamp(8px, .7vw, 10px)/1.1 system-ui, sans-serif; }
+#modalQuests .checkin-tick { position: absolute; top: 1px; right: 2px; color: #338c53; font: 1000 20px/1 system-ui, sans-serif; text-shadow: 0 1px #fff, 1px 0 #fff; }
+#modalQuests .mission-section-title { order: 3; flex: none; margin: 8px 2px 3px; color: #875139; font: 900 11px/1.2 system-ui, sans-serif; letter-spacing: .04em; }
+#modalQuests .mission-section-title small { float: right; color: #a8795b; font: 800 10px/1.2 system-ui, sans-serif; letter-spacing: 0; }
+#modalQuests #questList { order: 4; }
+#modalQuests .quest-row {
+  display: flex; flex-direction: row; align-items: center; gap: 9px; min-width: 0; min-height: clamp(68px, 9.6vh, 82px);
+  margin: 6px 0 0; padding: 6px 8px; border: 2px solid #8ac2a9; border-radius: 13px;
+  background: linear-gradient(#e7fff0, #a8e5ce); color: #76422f; text-align: left;
+  box-shadow: inset 0 2px #ffffffa8, 0 2px 0 #79af98;
+}
+#modalQuests .quest-row:nth-child(3n + 2) { border-color: #cd8e9e; background: linear-gradient(#fff0f3, #f8c6d0); box-shadow: inset 0 2px #ffffffa8, 0 2px 0 #c48492; }
+#modalQuests .quest-row:nth-child(3n) { border-color: #d0a95d; background: linear-gradient(#fff8d9, #ffe3a1); box-shadow: inset 0 2px #ffffffa8, 0 2px 0 #c99d58; }
+#modalQuests .quest-row::before { content: none; }
+#modalQuests .quest-icon { flex: none; width: 42px; height: 42px; object-fit: contain; filter: drop-shadow(0 2px 2px #8c64443b); }
+#modalQuests .quest-info { flex: 1 1 auto; min-width: 0; }
+#modalQuests .quest-info h3 { margin: 0; color: #76402a; font: 900 clamp(13px, 1.05vw, 15px)/1.13 system-ui, sans-serif; text-transform: uppercase; }
+#modalQuests .quest-info p { margin: 2px 0 3px; color: #8a5840; font: 700 clamp(10px, .8vw, 12px)/1.18 system-ui, sans-serif; }
+#modalQuests .quest-bar { width: 100%; height: 8px; overflow: hidden; border: 1px solid #b98d75; border-radius: 8px; background: #d8bea9; }
+#modalQuests .quest-fill { height: 100%; border-radius: inherit; background: linear-gradient(#fff6b6, #f7be7f); }
+#modalQuests .quest-count { display: block; margin-top: 2px; color: #805038; font: 900 10px/1 system-ui, sans-serif; }
+#modalQuests .quest-reward { flex: none; color: #874524; font: 900 14px/1 system-ui, sans-serif; }
+#modalQuests .quest-reward::before { content: '\u25cf'; display: inline-grid; place-items: center; width: 1.2em; height: 1.2em; margin-right: .2em; border: 1px solid #bf811c; border-radius: 50%; background: #ffcb55; color: #f5a521; font-size: .85em; }
+#modalQuests .btn { color: #74402b; text-shadow: none; font: 900 11px/1.1 system-ui, sans-serif; }
+#modalQuests .quest-claim, #modalQuests #btnCheckin, #modalQuests .challenge-actions .btn, #modalQuests #btnQuestsClose {
+  min-height: 44px; border: 2px solid #d79f49; border-radius: 11px;
+  background: linear-gradient(#fff2bc, #ffd472); box-shadow: inset 0 2px #fff9, 0 3px 0 #b9894e, 0 4px 6px #7e5a4140;
+}
+#modalQuests .quest-claim { flex: none; min-width: 80px; padding: 6px; }
+#modalQuests .quest-amount { display: none; }
+#modalQuests .is-weekly .quest-row { min-height: clamp(80px, 12vh, 110px); }
+#modalQuests .quest-claim.is-ready, #modalQuests .quest-row.is-ready .quest-claim { border-color: #c37c8c; background: linear-gradient(#fff1f4, #f6acc0); box-shadow: inset 0 2px #fff9, 0 3px 0 #b87486; }
+#modalQuests .quest-row.is-done .quest-claim { border-color: #78b798; background: linear-gradient(#e9fff0, #a4e4c5); box-shadow: inset 0 2px #fff9, 0 3px 0 #7ab195; }
+#modalQuests button:disabled { opacity: 1; cursor: not-allowed; filter: saturate(.65); }
+#modalQuests .quest-row.is-progress .quest-claim, #modalQuests .quest-row.is-blocked .quest-claim { color: #82634b; border-color: #d0b48f; background: #f3e5d0; box-shadow: inset 0 2px #fff8, 0 2px 0 #cfb69b; }
+#modalQuests .mission-intro { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; padding: 9px 11px; border: 2px solid #dec09a; border-radius: 11px; background: #fff4db; color: #805038; text-align: left; font: 900 12px/1.15 system-ui, sans-serif; }
+#modalQuests .mission-intro span { font-size: 10px; }
+#modalQuests .mission-intro small { flex-basis: 100%; color: #9b6d51; font: 700 10px/1.2 system-ui, sans-serif; }
+#modalQuests .daily-challenge-card { padding: 14px; border: 2px solid #e0bd94; border-radius: 14px; background: linear-gradient(#fffaf0, #ffefd9); color: #75412d; }
+#modalQuests .daily-challenge-card h3 { margin: 8px 0 5px; color: #75412d; font: 900 22px/1.15 system-ui, sans-serif; }
+#modalQuests .daily-challenge-card p { color: #8c5d43; font: 700 12px/1.35 system-ui, sans-serif; }
+#modalQuests .challenge-topline, #modalQuests .challenge-goal { color: #9a6847; }
+#modalQuests .challenge-actions { display: flex; gap: 8px; }
+#modalQuests .challenge-actions .btn { flex: 1 1 120px; padding: 6px 8px; }
+#modalQuests .challenge-actions .btn:disabled { border-color: #bea0cf; background: linear-gradient(#f8eeff, #dec7ef); box-shadow: inset 0 2px #fff9, 0 3px 0 #a888be; }
+#modalQuests .choices { position: absolute; z-index: 3; right: 6.5%; top: 8%; display: block; margin: 0; }
+#modalQuests #btnQuestsClose { width: 44px; height: 44px; padding: 0; border-color: #cc8991; background: linear-gradient(#fff5f2, #ffd4dd); font-size: 25px; }
+#modalQuests .quest-close-text { display: none; }
+#modalQuests :focus-visible { outline: 3px solid #a35249; outline-offset: 2px; }
+.app:has(#modalQuests.show) > #toast { top: 2%; max-width: 60%; padding: 7px 12px; font-size: clamp(10px, 1.1vw, 15px); }
+
+/* Portrait uses a scrollable live dialog, with the close action outside its
+   scroll area. The seven-day cycle and all three tabs remain available. */
+@media (max-aspect-ratio: 1/1) {
+  #modalQuests { background: #244639b3; backdrop-filter: blur(2px); }
+  #modalQuests .quest-logo, #modalQuests .quest-wallet, #modalQuests .quest-mascot { display: none; }
+  #modalQuests .quest-dialog {
+    left: 50%; top: 50%; width: min(92%, 710px); height: min(82%, 1120px); max-height: calc(100% - 24px);
+    transform: translate(-50%, -50%); padding: clamp(14px, 3.2vw, 26px);
+    overflow: hidden; border: 3px solid #c4956c; border-radius: clamp(20px, 5vw, 38px);
+    background: linear-gradient(#fffaf0, #ffecd3); box-shadow: inset 0 0 0 2px #fff8e8, 0 5px 0 #9f7257, 0 10px 26px #4d3d3080;
+  }
+  #modalQuests .quest-heading { position: static; flex: none; width: auto; height: auto; overflow: visible; clip: auto; text-align: center; }
+  #modalQuests .quest-heading h2 { margin: 0; color: #75412d; font: 900 clamp(17px, 3vw, 25px)/1.15 system-ui, sans-serif; }
+  #modalQuests .quest-heading p { margin: 8px 0 12px; color: #8e6046; font: 900 clamp(9px, 1.5vw, 12px)/1.2 system-ui, sans-serif; }
+  #modalQuests .mission-tabs { margin: 0 0 10px; }
+  #modalQuests .mission-tabs button { font-size: clamp(9px, 1.8vw, 14px); }
+  #modalQuests .checkin-card { order: 1; margin: 2px 0 8px; }
+  #modalQuests .checkin-days { order: 2; gap: 3px; }
+  #modalQuests .mission-section-title { order: 3; }
+  #modalQuests .checkin-gift-art { height: clamp(23px, 8vw, 45px); }
+  #modalQuests .quest-row, #modalQuests .is-weekly .quest-row { min-height: clamp(76px, 10vh, 125px); margin-top: 8px; }
+  #modalQuests .quest-info h3 { font-size: clamp(13px, 2.1vw, 18px); }
+  #modalQuests .quest-info p { font-size: clamp(10px, 1.6vw, 14px); }
+  #modalQuests .quest-count { font-size: clamp(10px, 1.5vw, 13px); }
+  #modalQuests .choices { position: static; flex: none; display: flex; justify-content: center; margin: 12px 0 0; }
+  #modalQuests #btnQuestsClose { flex: 0 0 auto; width: min(46%, 285px); height: auto; min-height: 44px; padding: 8px; border-color: #6cab91; background: linear-gradient(#e6fff0, #a6e6c7); box-shadow: inset 0 2px #fff9, 0 3px 0 #6da58d, 0 4px 6px #7e5a4140; font-size: 13px; }
+  #modalQuests .quest-close-x { display: none; }
+  #modalQuests .quest-close-text { display: inline; }
+  .app:has(#modalQuests.show) > #toast { top: 1%; max-width: 94%; }
+}
+@media (max-width: 420px) and (max-aspect-ratio: 1/1) {
+  #modalQuests .quest-dialog { width: calc(100% - 16px); height: min(92%, 760px); padding: 13px 11px; }
+  #modalQuests .quest-heading p { margin: 5px 0 8px; }
+  #modalQuests .mission-tabs { gap: 4px; margin-bottom: 8px; }
+  #modalQuests .checkin-card { padding: 6px 7px; }
+  #modalQuests .checkin-card .eyebrow { font-size: 9px; }
+  #modalQuests .checkin-card strong { font-size: 12px; }
+  #modalQuests .checkin-card small { font-size: 9px; }
+  #modalQuests .checkin-card .btn { min-width: 86px; }
+  #modalQuests .quest-row { gap: 5px; padding: 6px; }
+  #modalQuests .quest-icon { width: 33px; height: 33px; }
+  #modalQuests .quest-reward { display: none; }
+  #modalQuests .quest-claim { min-width: 70px; }
+  #modalQuests .quest-lock-label { display: none; }
+  #modalQuests .quest-amount { display: inline; }
+  #modalQuests .mission-section-title small { font-size: 9px; }
+}
+/* Keep the first ready reward and close visible in very short landscape. */
+@media (max-height: 400px) and (min-aspect-ratio: 1/1) {
+  #modalQuests .quest-logo, #modalQuests .quest-wallet, #modalQuests .quest-mascot { display: none; }
+  #modalQuests .quest-dialog { left: 2%; top: 2%; width: 96%; height: 96%; padding: 8px 10px; border: 2px solid #c4956c; border-radius: 17px; background: linear-gradient(#fffaf0, #ffecd3); box-shadow: inset 0 0 0 2px #fff8e8; }
+  #modalQuests .mission-tabs { gap: 4px; margin: 0 80px 4px 0; }
+  #modalQuests .mission-tabs button { min-height: 44px; font-size: 10px; }
+  #modalQuests .checkin-days { display: grid; gap: 3px; margin: 1px 0 3px; }
+  #modalQuests .checkin-day { padding: 3px 1px; }
+  #modalQuests .checkin-gift-art, #modalQuests .checkin-tick { display: none; }
+  #modalQuests .checkin-day b, #modalQuests .checkin-day small { display: inline; font-size: 8px; }
+  #modalQuests .checkin-card { margin: 0 0 3px; padding: 3px 6px; }
+  #modalQuests .checkin-card .eyebrow { display: none; }
+  #modalQuests .checkin-card strong { margin: 1px 0; font-size: 11px; }
+  #modalQuests .checkin-card small { font-size: 9px; }
+  #modalQuests .checkin-card .btn { min-height: 44px; }
+  #modalQuests .mission-section-title { margin: 3px 2px; font-size: 10px; }
+  #modalQuests #questList, #modalQuests #weeklyList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  #modalQuests .quest-row, #modalQuests .is-weekly .quest-row { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 3px; min-height: 0; margin: 0; padding: 5px; }
+  #modalQuests .quest-icon, #modalQuests .quest-reward, #modalQuests .quest-lock-label { display: none; }
+  #modalQuests .quest-amount { display: inline; }
+  #modalQuests .quest-info h3 { font-size: 10px; }
+  #modalQuests .quest-info p { font-size: 9px; }
+  #modalQuests .quest-bar { height: 6px; }
+  #modalQuests .quest-claim { min-width: 0; min-height: 44px; }
+  #modalQuests .choices { right: 10px; top: 8px; }
+  #modalQuests #btnQuestsClose { width: 72px; height: 44px; min-height: 44px; font-size: 22px; }
+  .app:has(#modalQuests.show) > #toast { top: 1px; max-width: 70%; font-size: 10px; padding: 4px 8px; }
+}

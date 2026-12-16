@@ -1,0 +1,69 @@
+/* Live Shadow Serpent HUD. The artwork is decorative; health and phase follow
+   the actual simulation rather than the numbers in the concept paintings. */
+#gameHud .boss-hud {
+  top: 17%; width: clamp(260px, 38%, 530px); color: #75412d; text-shadow: none;
+  pointer-events: none; font-family: 'Fredoka Game', system-ui, sans-serif;
+}
+#gameHud .boss-title {
+  display: table; max-width: 100%; margin: 0 auto -2px; padding: 3px 14px;
+  border: 2px solid #d3a47e; border-radius: 12px 12px 0 0; background: #fff2d9;
+  color: #75412d; font-size: clamp(11px, 1.3vw, 18px); line-height: 1.1;
+}
+#gameHud .boss-meter { display: flex; align-items: center; }
+#gameHud .boss-badge {
+  position: relative; z-index: 1; display: grid; place-items: center; flex: none;
+  width: 43px; height: 43px; margin-right: -16px; overflow: hidden;
+  border: 3px solid #ebc9ae; border-radius: 50%; background: #83538e;
+  box-shadow: inset 0 0 0 2px #624077, 0 3px 0 #a77760;
+}
+#gameHud .boss-badge img { width: 115%; height: 115%; object-fit: contain; }
+#gameHud .boss-bar {
+  position: relative; flex: 1; height: 27px; padding: 3px; border: 3px solid #e8c8a5;
+  border-radius: 999px; background: #613257; box-shadow: 0 3px 0 #a77760, inset 0 1px 4px #3a203c;
+  overflow: hidden;
+}
+#gameHud .boss-hp { height: 100%; border-radius: inherit; background: linear-gradient(#e997eb, #b24db4 55%, #963f9d); box-shadow: inset 0 2px #f6c2f2aa; }
+#gameHud #bossHpText { position: absolute; inset: 0 8px 0 25px; display: grid; place-items: center; color: #fffbed; font: 700 11px/1 system-ui, sans-serif; text-shadow: 0 1px 3px #4d2545; }
+#gameHud .boss-msg {
+  display: table; max-width: 95%; min-width: 45%; margin: 3px auto 0; padding: 4px 12px;
+  border: 2px solid #d4af91; border-radius: 10px; background: #fff5e7;
+  box-shadow: inset 0 1px #fff, 0 3px 0 #b38b74; color: #75412d;
+  font-size: clamp(10px, 1.1vw, 15px); line-height: 1.1;
+}
+#gameHud .boss-hud[data-phase='warning'] .boss-msg,
+#gameHud .boss-hud[data-phase='dash'] .boss-msg { border-color: #df9a86; background: #ffe0d9; }
+#gameHud .boss-hud[data-phase='recover'] .boss-msg { border-color: #b5a4d7; background: #ede5ff; }
+/* Reposition immediately when a boss arrives; do not animate across the meter. */
+#gameHud .active-effects { transition: none; }
+#gameHud .boss-hud.show ~ .adventure-hud .active-effects { top: calc(17% + 110px); }
+.app:has(#bossHud.show) > #toast {
+  top: 30%; left: 2%; max-width: 25%; padding: 5px 8px;
+  transform: translateY(-8px); font-size: clamp(9px, 1vw, 14px);
+}
+.app:has(#bossHud.show) > #toast.show { transform: translateY(0); }
+
+@media (max-aspect-ratio: 1/1) {
+  #gameHud .boss-hud { top: max(145px, calc(5% + 100px)); width: min(72%, 420px); }
+  #gameHud .boss-hud.show ~ .adventure-hud .active-effects { top: max(250px, calc(5% + 205px)); }
+}
+@media (max-width: 420px) and (max-aspect-ratio: 1/1) {
+  #gameHud .boss-hud { top: 138px; width: 72%; }
+  #gameHud .boss-title { font-size: 10px; }
+  #gameHud .boss-badge { width: 34px; height: 34px; margin-right: -13px; }
+  #gameHud .boss-bar { height: 22px; }
+  #gameHud .boss-msg { font-size: 10px; padding: 3px 8px; }
+  #gameHud .boss-hud.show ~ .adventure-hud .active-effects { top: 224px; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  #gameHud .boss-hud { top: 16%; width: min(43%, 330px); }
+  #gameHud .boss-title { font-size: 10px; padding: 2px 8px; }
+  #gameHud .boss-badge { width: 31px; height: 31px; margin-right: -12px; }
+  #gameHud .boss-bar { height: 20px; }
+  #gameHud #bossHpText { font-size: 9px; }
+  #gameHud .boss-msg { font-size: 9px; padding: 2px 7px; }
+  #gameHud .boss-hud.show ~ .adventure-hud .active-effects { top: calc(16% + 80px); }
+  #gameHud .boss-hud.show ~ .adventure-hud .effect-chip { width: 68px; padding: 2px 3px; }
+  #gameHud .boss-hud.show ~ .adventure-hud .effect-chip img { width: 18px; height: 18px; }
+  #gameHud .boss-hud.show ~ .adventure-hud .effect-chip b { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { #gameHud .boss-hp { transition: none; } }

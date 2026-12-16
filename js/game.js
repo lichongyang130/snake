@@ -415,8 +415,9 @@ class Game {
       const by = Math.max(120, Math.min(this.world.size - 120, this.player.y + Math.sin(a) * 560));
       this.boss = new Boss(bx, by);
       this.world.boss = this.boss;
+      // The live boss meter announces the encounter without a large toast
+      // covering the player during the first moments of the fight.
       if (this.hooks.onBoss) this.hooks.onBoss(true);
-      if (this.hooks.toast) this.hooks.toast('BOSS Shadow Serpent has appeared!');
       if (window.AudioSys) { AudioSys.boss(); AudioSys.duck(0.35, 1.2); }
       if (window.Analytics) Analytics.bossSpawn(this.region.id);
       if (window.Quests) Quests.event('boss', 1);
@@ -790,13 +791,34 @@ class Game {
       pw / 2, ph / 2, Math.min(pw, ph) * 0.42,
       pw / 2, ph / 2, Math.max(pw, ph) * 0.72);
     vig.addColorStop(0, '#00000000');
-    vig.addColorStop(1, '#00102644');
+    vig.addColorStop(1, this.region && this.region.id === 'meadow' ? '#58632c30' : '#00102644');
     this._vigGrad = vig;
   }
 
   /* Small, deterministic motifs enrich each world without obscuring pickups. */
   _drawFloorDetails(ctx) {
-    const step = 200, size = this.world.size;
+    const size = this.world.size;
+    const daisy = this.region.id === 'meadow' && Sprites.img('meadow-daisy');
+    if (daisy) {
+      // These are ground decoration only: their locations follow the world,
+      // unlike the foreground trim and unlike collectible food or items.
+      const step = 330;
+      const minX = Math.max(0, Math.floor((this.cam.x - this._viewHalf.w) / step));
+      const maxX = Math.min(Math.ceil(size / step), Math.ceil((this.cam.x + this._viewHalf.w) / step));
+      const minY = Math.max(0, Math.floor((this.cam.y - this._viewHalf.h) / step));
+      const maxY = Math.min(Math.ceil(size / step), Math.ceil((this.cam.y + this._viewHalf.h) / step));
+      for (let ix = minX; ix <= maxX; ix++) for (let iy = minY; iy <= maxY; iy++) {
+        const hash = (Math.imul(ix + 31, 73856093) ^ Math.imul(iy + 47, 19349663)) >>> 0;
+        if (hash % 4 === 0) continue;
+        const x = ix * step + 30 + hash % 260;
+        const y = iy * step + 30 + (hash >>> 8) % 260;
+        if (x >= size || y >= size) continue;
+        const diameter = 24 + (hash >>> 16) % 10;
+        ctx.drawImage(daisy, x - diameter / 2, y - diameter / 2, diameter, diameter);
+      }
+      return;
+    }
+    const step = 200;
     const theme = Math.max(0, REGIONS.findIndex((region) => region.id === this.region.id));
     const minX = Math.max(0, Math.floor((this.cam.x - this._viewHalf.w) / step));
     const maxX = Math.min(Math.ceil(size / step), Math.ceil((this.cam.x + this._viewHalf.w) / step));
@@ -860,14 +882,29 @@ class Game {
       h: h / scale * 0.62 + 140,
     };
 
-    // One illustrated floor covers the whole world: no repeating hard seams.
+    // The approved meadow uses a seamless world-space texture: it moves with
+    // the camera, rather than freezing the reference screenshot under play.
+    const meadow = this.region.id === 'meadow' && Sprites.img('meadow-floor');
     const floor = Sprites.img(this.region.floor);
-    if (floor) ctx.drawImage(floor, 0, 0, this.world.size, this.world.size);
+    if (meadow) {
+      if (!this._meadowPattern) this._meadowPattern = ctx.createPattern(meadow, 'repeat');
+      ctx.fillStyle = this._meadowPattern;
+      ctx.fillRect(0, 0, this.world.size, this.world.size);
+    } else if (floor) ctx.drawImage(floor, 0, 0, this.world.size, this.world.size);
     else if (this.hexPattern) {
       ctx.fillStyle = this.hexPattern;
       ctx.fillRect(0, 0, this.world.size, this.world.size);
     }
     this._drawFloorDetails(ctx);
+    // Illustrated foliage is just screen-edge trim; draw it behind hazards,
+    // pickups and snakes so it never conceals the real game or acts as a wall.
+    const frame = meadow && Sprites.img('meadow-frame');
+    if (frame && w / h > 1.2) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(frame, 0, 0, w, h);
+      ctx.restore();
+    }
     if (this.adventure) this.adventure.drawFloor(ctx);
 
     // Arena border
@@ -880,7 +917,7 @@ class Game {
 
     // Food orbs
     const glows = Sprites.foodGlows;
-    const glowMul = this.lowQuality ? 3.4 : 4.6;
+    const glowMul = this.lowQuality ? 3.1 : 4;
     const pulseT = this.elapsed * 2.3;
     for (const f of this.foods) {
       if (Math.abs(f.x - this.cam.x) > w / scale || Math.abs(f.y - this.cam.y) > h / scale) continue;
@@ -960,12 +997,22 @@ class Game {
         Math.abs(s.y - this.cam.y) > VH.h + reach) return;
 
     const skin = s.skin;
-    const bodyImg = Sprites.img(`${skin}-body`);
-    const headImg = Sprites.img(`${skin}-head`);
+    // Local AI uses the three little reference-art palettes. A player's
+    // equipped skin, and every online player's actual skin, remain their own.
+    const skinIndex = Sprites.skinDefs.findIndex((def) => def.id === skin);
+    const rivalColor = !this.online && !s.isPlayer
+      ? ['pink', 'yellow', 'purple'][(Math.max(1, skinIndex) - 1) % 3] : null;
+    const rivalHead = rivalColor && Sprites.img(`rival-${rivalColor}-head`);
+    const rivalBody = rivalColor && Sprites.img(`rival-${rivalColor}-body`);
+    const storybookRival = !!rivalHead && !!rivalBody;
+    const bodyImg = storybookRival ? rivalBody : Sprites.img(`${skin}-body`);
+    const headImg = storybookRival ? rivalHead : Sprites.img(`${skin}-head`);
     const tailImg = Sprites.img(`${skin}-tail`);
     const segN = Math.min(s.trail.length, Math.ceil(s.lengthSegs));
     const path = this._smoothTrail(s, segN);
     if (!path) return;
+    const storybookBlue = !storybookRival && skin === 'blue-snake' && !!headImg && !!bodyImg;
+    const storybookParts = storybookBlue || storybookRival;
 
     ctx.save();
     if (s.spawnGuard > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(performance.now() / 90);
@@ -973,9 +1020,10 @@ class Game {
     if (powers && powers.has('ghost')) ctx.globalAlpha *= 0.48;
 
     // Soft glow halo along the body (brighter while boosting or evolved).
-    const hue = powers && powers.has('evolution') ? '#ffd74e' :
-      (Sprites.skinDefs.find((d) => d.id === skin) || {}).hue || s.color;
-    if (!this.lowQuality) {
+    const hue = powers && powers.has('evolution') ? '#ffd74e' : storybookRival
+      ? { pink: '#f48bad', yellow: '#ffd56c', purple: '#c18af2' }[rivalColor]
+      : (Sprites.skinDefs.find((d) => d.id === skin) || {}).hue || s.color;
+    if (!this.lowQuality && (!storybookParts || s.boostSmooth > 0.1)) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -990,25 +1038,78 @@ class Game {
       ctx.restore();
     }
 
-    // Body sprites (tail -> head along the smoothed path), off-screen skipped
-    for (let i = path.length - 1; i >= 1; i--) {
-      const p = path[i];
-      if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
-      const isTail = i >= path.length - 3;
-      const img = isTail ? tailImg : bodyImg;
-      const size = s.radius * (isTail ? 2.5 : 2.35);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.ang);
-      if (img) {
-        ctx.drawImage(img, -size / 2, -size / 2, size, size);
-      } else {
-        ctx.fillStyle = s.color;
-        ctx.beginPath();
-        ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
-        ctx.fill();
+    if (storybookParts) {
+      // The rounded reference-art segments are spaced by distance along the
+      // actual trail, so they continue to bend, grow and shrink with gameplay.
+      if (!this.lowQuality) {
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#31521c15'; ctx.lineWidth = s.radius * (storybookRival ? 1.65 : 2.25);
+        ctx.shadowColor = '#314d1c77'; ctx.shadowBlur = s.radius * 0.8;
+        ctx.shadowOffsetY = s.radius * 0.6;
+        ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+        for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+        ctx.stroke(); ctx.restore();
       }
-      ctx.restore();
+      if (storybookBlue) {
+        // A warm underside joins the individually shaded segments while they
+        // follow the real curved path, including in reduced-quality mode.
+        ctx.save(); ctx.translate(0, s.radius * 0.65);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#e9d8a3'; ctx.lineWidth = s.radius * 2.25;
+        ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+        for (let i = 1; i < Math.max(2, Math.floor(path.length * 0.94)); i++) {
+          ctx.lineTo(path[i].x, path[i].y);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+      const beads = [];
+      const interval = s.spacing * (storybookRival ? 1.4 : 2.05);
+      let distance = 0, next = 0;
+      for (let i = 1; i < path.length; i++) {
+        const before = path[i - 1], after = path[i];
+        const length = Math.hypot(after.x - before.x, after.y - before.y);
+        if (length < 0.001) continue;
+        while (next <= distance + length) {
+          const t = (next - distance) / length;
+          beads.push({ x: before.x + (after.x - before.x) * t,
+            y: before.y + (after.y - before.y) * t,
+            ang: Math.atan2(before.y - after.y, before.x - after.x) });
+          next += interval;
+        }
+        distance += length;
+      }
+      for (let i = beads.length - 1; i >= 0; i--) {
+        const p = beads[i];
+        if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
+        const fromTail = beads.length - 1 - i;
+        const taper = Math.min(1, 0.75 + fromTail * 0.15);
+        const size = s.radius * 9.85 * taper;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
+        ctx.drawImage(bodyImg, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      }
+    } else {
+      // Preserve each other skin's own head, body and tail art.
+      for (let i = path.length - 1; i >= 1; i--) {
+        const p = path[i];
+        if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
+        const isTail = i >= path.length - 3;
+        const img = isTail ? tailImg : bodyImg;
+        const size = s.radius * (isTail ? 2.5 : 2.35);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.ang);
+        if (img) {
+          ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        } else {
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, s.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     if (powers && powers.has('evolution')) {
@@ -1043,7 +1144,7 @@ class Game {
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(s.angle);
-    const hs = s.radius * 4.2;
+    const hs = s.radius * (storybookParts ? 9.85 : 4.2);
     if (headImg) {
       ctx.drawImage(headImg, -hs / 2, -hs / 2, hs, hs);
     } else {
@@ -1100,16 +1201,20 @@ class Game {
     }
     ctx.restore();
 
-    // Name label
-    ctx.save();
-    ctx.font = 'bold 13px system-ui';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#0a2c3aaa';
-    ctx.strokeText(s.name, s.x, s.y - s.radius * 2.2);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(s.name, s.x, s.y - s.radius * 2.2);
-    ctx.restore();
+    // Keep player identities visible in the online room. The solo reference
+    // has no floating name tags; its AI names remain in the live ranking.
+    if (this.online) {
+      ctx.save();
+      ctx.font = 'bold 13px system-ui';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0a2c3aaa';
+      const labelY = s.y - s.radius * (storybookBlue ? 5.3 : 2.2);
+      ctx.strokeText(s.name, s.x, labelY);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(s.name, s.x, labelY);
+      ctx.restore();
+    }
   }
 
   _drawBoss(ctx) {
@@ -1135,7 +1240,17 @@ class Game {
     ctx.save();
     if (B.invuln > 0 && Math.floor(B.invuln * 10) % 2 === 0) ctx.globalAlpha = 0.5;
 
-    for (let i = B.trail.length - 1; i >= 1; i -= 1) {
+    // A continuous underlay follows the same world-space trail as the hit
+    // test; shaded sprites on top give it depth without exposing gaps.
+    if (B.trail.length) {
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#895297'; ctx.lineWidth = B.radius * 1.9;
+      ctx.beginPath(); ctx.moveTo(B.x, B.y);
+      for (const point of B.trail) ctx.lineTo(point.x, point.y);
+      ctx.stroke(); ctx.restore();
+    }
+    for (let i = B.trail.length - 1; i >= 1; i -= 3) {
       const p = B.trail[i];
       const n = B.trail[Math.max(0, i - 1)];
       const ang = Math.atan2(n.y - p.y, n.x - p.x);
@@ -1143,7 +1258,9 @@ class Game {
       ctx.translate(p.x, p.y);
       ctx.rotate(ang);
       const img = i >= B.trail.length - 3 ? tailImg : bodyImg;
-      const size = B.radius * 3.1;
+      // Taper the decorative tail without changing the collision path or radius.
+      const taper = Math.min(1, Math.max(0.45, (B.trail.length - i) / 7));
+      const size = B.radius * 3.1 * taper;
       if (img) ctx.drawImage(img, -size / 2, -size / 2, size, size);
       else {
         ctx.fillStyle = '#8d28ad';

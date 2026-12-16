@@ -1,0 +1,204 @@
+/* Match HUD based on the approved Sunny Meadow gameplay screen.
+   All numbers, controls, skill contents and ranking rows remain live DOM. */
+@font-face {
+  font-family: 'Fredoka Game';
+  src: url('../assets/fonts/fredoka-latin-700.woff2') format('woff2');
+  font-style: normal; font-weight: 700; font-display: swap;
+}
+#gameHud {
+  container-type: size;
+  font-family: 'Fredoka Game', system-ui, sans-serif;
+  font-weight: 700;
+  color: #5c321d;
+  font-variant-numeric: tabular-nums;
+}
+#gameHud .center-score, #gameHud .hud-metrics, #gameHud .rank,
+#gameHud .ability-slot, #gameHud .boost-control span {
+  border: 2px solid #d6ae80;
+  background: linear-gradient(#fff8e7, #faedd5);
+  color: #5c321c;
+  box-shadow: inset 0 2px 0 #fffdf3, 0 4px 0 #ad8054, 0 6px 9px #506e2e55;
+  text-shadow: none;
+}
+#gameHud .center-score small { color: #744b31; letter-spacing: 0; font-weight: 700; }
+#gameHud .hud-metrics b { color: inherit; }
+#gameHud .rank strong { color: #5a301b; letter-spacing: 0; }
+#gameHud .rank div.row { padding: 0 .25em; line-height: 1.22; }
+#gameHud .rank div.row.you { background: #ffe17a; color: #5c321c; border-radius: 999px; }
+#gameHud #btnPause {
+  display: grid; place-items: center; position: relative;
+  background: linear-gradient(#eed4ff, #d1a7ef);
+  color: #784999; border: 2px solid #9871b5;
+  box-shadow: inset 0 2px 0 #fff8, inset 0 -3px 0 #b78ada99,
+    0 4px 0 #845ca0, 0 6px 8px #58723266;
+  font-size: 0;
+}
+#gameHud #btnPause::before, #gameHud #btnPause::after {
+  content: ''; position: absolute; top: 29%; bottom: 27%; width: 11%;
+  border-radius: 3px; background: #754792; box-shadow: 0 1px #f3ddff88;
+}
+#gameHud #btnPause::before { left: 34%; }
+#gameHud #btnPause::after { right: 34%; }
+/* Only the four actual arrows capture input; empty grid cells must not block
+   nearby skills when the steering side is changed on a narrow screen. */
+#gameHud .steer-pad { pointer-events: none; }
+#gameHud .steer-pad button {
+  border: 2px solid #73b99d; border-radius: 24%; color: #257b5e;
+  background: linear-gradient(#d3ffe8, #a9e8c6);
+  box-shadow: inset 0 2px #fff9, inset 0 -3px #75c9a77a,
+    0 4px 0 #5ba786, 0 6px 8px #50712960;
+  text-shadow: none; line-height: 1;
+}
+#gameHud .steer-pad button:hover { background: linear-gradient(#e2fff0, #baf3d3); }
+#gameHud .steer-pad button.is-selected {
+  background: linear-gradient(#fff3ac, #ffdc7f); border-color: #d0a653; color: #865d29;
+}
+#gameHud .joystick {
+  background: #b8f0d4db; border-color: #73b99d;
+  box-shadow: inset 0 0 18px #629a7066, 0 3px 8px #395c3744;
+}
+#gameHud .joystick-knob { background: linear-gradient(#fff2c2, #ffdc83); }
+#gameHud .game-actions .boost {
+  display: grid; place-items: center; position: relative;
+  color: #7b430d; font-size: 0; border: 2px solid #d39a47;
+  background: linear-gradient(#fff1a7 3%, #ffdf6b 48%, #ffc146);
+  box-shadow: inset 0 3px #fff8cc, inset 0 -4px #e8a12d99,
+    0 4px 0 #b97a28, 0 6px 9px #55712e66;
+}
+#gameHud .game-actions .boost::before {
+  content: ''; position: absolute; left: 30.5%; top: 21.5%;
+  width: 39%; height: 57%; background: #87460f;
+  clip-path: polygon(71% 0, 14% 53%, 47% 53%, 28% 100%, 85% 39%, 53% 39%);
+  filter: drop-shadow(0 1px #fff6a5);
+}
+#gameHud .game-actions .boost.low-fuel { border-color: #d46f4f; }
+#gameHud .boost-control span { font-weight: 700; border-radius: 999px; }
+#gameHud.steer-on-right .boost-control span { left: 0; right: auto; }
+#gameHud .ability-heading { color: #70431f; letter-spacing: 0; }
+#gameHud .ability-heading button {
+  color: #fffbed; background: linear-gradient(#72bcad, #4b9f8f);
+  border: 2px solid #fff9e7; box-shadow: 0 2px 0 #3a8277, 0 3px 5px #56723666;
+}
+#gameHud .ability-slot { border-radius: 16px; }
+#gameHud .ability-slot:not(.filled) span { visibility: hidden; }
+#gameHud .ability-slot.filled { background: linear-gradient(#fff9e8, #ffedc8); color: #6b4227; }
+#gameHud .ability-slot kbd {
+  display: grid; place-items: center; background: linear-gradient(#ffe887, #ffc74f);
+  border: 2px solid #d5a242; color: #6b3b16; box-shadow: inset 0 1px #fff9, 0 2px 0 #b27a2c;
+  font-family: 'Fredoka Game', system-ui, sans-serif; font-weight: 700;
+}
+#gameHud button:focus-visible { outline: 3px solid #653e2a; outline-offset: 3px; }
+
+/* At the reference's 16:9 desktop size, align the plates and controls to the
+   artwork. cqw is relative to the HUD rather than the outer browser window. */
+@media (min-width: 900px) and (min-height: 501px) and (min-aspect-ratio: 1/1) {
+  #gameHud .hudtop {
+    left: calc(2.05% + env(safe-area-inset-left, 0px));
+    top: calc(2.75% + env(safe-area-inset-top, 0px));
+    gap: 1.4cqw; font-size: 1.85cqw;
+  }
+  #gameHud #btnPause { width: 5.5cqw; }
+  #gameHud .hud-metrics {
+    display: flex; flex-direction: column; justify-content: center;
+    width: 13.4cqw; height: 6.2cqw; padding: .55cqw 1.25cqw;
+    border-radius: 1.4cqw; line-height: 1.1;
+  }
+  #gameHud .center-score {
+    top: calc(1.9% + env(safe-area-inset-top, 0px));
+    width: 11.8cqw; height: 6.7cqw; padding: .35cqw .7cqw .55cqw;
+    display: flex; justify-content: center; border-radius: 1.4cqw;
+    font-size: 4.25cqw; line-height: .96;
+  }
+  #gameHud .center-score small { margin: 0 0 .12cqw; font-size: 1.52cqw; line-height: 1; }
+  #gameHud .rank {
+    top: calc(2.75% + env(safe-area-inset-top, 0px));
+    right: calc(1.5% + env(safe-area-inset-right, 0px));
+    width: 23cqw; padding: .7cqw .9cqw .8cqw; border-radius: 1.5cqw;
+    font-size: 1.52cqw; line-height: 1.15;
+  }
+  #gameHud .rank strong { margin-bottom: .25cqw; font-size: 1.72cqw; line-height: 1.15; white-space: nowrap; }
+  #gameHud .rank div.row { line-height: 1.22; }
+  #gameHud .steer-pad {
+    left: calc(3.25% + env(safe-area-inset-left, 0px));
+    bottom: calc(7.6% + env(safe-area-inset-bottom, 0px));
+    grid-template: repeat(3, 5.1cqw) / repeat(3, 5.1cqw); gap: .05cqw;
+  }
+  #gameHud .steer-pad button { font-size: 2.85cqw; }
+  #gameHud .steer-on-right .steer-pad { left: auto; }
+  #gameHud.steer-on-right .steer-pad {
+    left: auto; right: calc(3.25% + env(safe-area-inset-right, 0px));
+  }
+  #gameHud .control-hint {
+    left: calc(3.25% + env(safe-area-inset-left, 0px));
+    bottom: calc(1.2% + env(safe-area-inset-bottom, 0px));
+    padding: 2px 6px; font: 700 9px/1.1 system-ui, sans-serif;
+    background: #fff8dfdb; opacity: .86;
+  }
+  #gameHud.steer-on-right .control-hint {
+    left: auto; right: calc(3.25% + env(safe-area-inset-right, 0px));
+  }
+  #gameHud .game-actions {
+    right: calc(4.15% + env(safe-area-inset-right, 0px));
+    bottom: calc(10.6% + env(safe-area-inset-bottom, 0px));
+  }
+  #gameHud.steer-on-right .game-actions {
+    right: auto; left: calc(4.15% + env(safe-area-inset-left, 0px));
+  }
+  #gameHud .boost-control, #gameHud .game-actions .boost { width: 7.8cqw; }
+  #gameHud .boost-control span {
+    left: 50%; right: auto; top: calc(100% + .4cqw); transform: translateX(-50%);
+    min-width: 13.6cqw; padding: .34cqw .7cqw; text-align: center;
+    font-size: 1.35cqw; line-height: 1.05; white-space: nowrap;
+  }
+  #gameHud .boost-control .is-boosting + span { font-size: 1cqw; }
+  #gameHud.steer-on-right .boost-control span { left: 50%; }
+  #gameHud .ability-deck {
+    bottom: calc(4.5% + env(safe-area-inset-bottom, 0px)); width: 23.4cqw;
+  }
+  #gameHud .ability-heading {
+    margin-bottom: .45cqw; gap: .5cqw; font-size: 1.55cqw; line-height: 1;
+    -webkit-text-stroke: .32cqw #fff8de; paint-order: stroke fill;
+    text-shadow: 0 2px 2px #69803f99;
+  }
+  #gameHud .ability-heading button {
+    width: 2.8cqw; height: 2.8cqw; flex: none; font-size: 1.8cqw;
+    -webkit-text-stroke: 0; text-shadow: none;
+  }
+  #gameHud .ability-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2cqw; }
+  #gameHud .ability-slot { width: 100%; height: 6.8cqw; padding: .5cqw; border-radius: 1.3cqw; }
+  #gameHud .ability-slot img { width: 2.8cqw; height: 2.8cqw; }
+  #gameHud .ability-slot span { font-size: 1cqw; }
+  #gameHud .ability-slot kbd {
+    top: -.5cqw; left: -.15cqw; width: 2.6cqw; height: 2.6cqw;
+    border-radius: .65cqw; font-size: 1.9cqw;
+  }
+  #gameHud .chest-hint { bottom: calc(4.5% + 12.5cqw + env(safe-area-inset-bottom, 0px)); }
+  #gameHud .active-effects { top: 16%; }
+  #gameHud .boss-hud { top: 17%; }
+  #gameHud .boss-hud.show ~ .adventure-hud .active-effects { top: calc(17% + 55px); }
+}
+
+/* A short landscape screen still needs room for the changing boost label. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  #gameHud .game-actions { bottom: calc(14% + env(safe-area-inset-bottom, 0px)); }
+}
+@media (pointer: coarse) {
+  #gameHud .ability-heading button { width: 44px; height: 44px; flex: none; font-size: 20px; }
+}
+@media (pointer: coarse) and (max-aspect-ratio: 1/1) {
+  /* Leave room around the centered skill buttons in the optional stick mode. */
+  #gameHud.use-joystick .joystick { bottom: calc(8% + 65px + env(safe-area-inset-bottom, 0px)); }
+  #gameHud.use-joystick .control-hint {
+    bottom: calc(8% + 65px + clamp(90px, 13vw, 145px) + 7px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (pointer: coarse) and (max-width: 899px),
+       (pointer: coarse) and (max-height: 500px),
+       (pointer: coarse) and (max-aspect-ratio: 1/1) {
+  #gameHud .ability-heading { font-size: 10px; }
+  #gameHud .chest-hint {
+    left: calc(50% + 24px); bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    padding: 3px 6px; font-size: 9px; line-height: 1.1;
+  }
+  #gameHud.steer-on-right .chest-hint { left: calc(50% - 24px); }
+}
