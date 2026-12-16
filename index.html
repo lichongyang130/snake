@@ -6,7 +6,17 @@
 <meta name="theme-color" content="#ffe9d1">
 <title>SNAKE: Evolution Adventure</title>
 <link rel="stylesheet" href="css/style.css?v=3.1-cute3">
-<link rel="stylesheet" href="css/home-reference.css?v=3">
+<link rel="stylesheet" href="css/home-reference.css?v=4">
+<link rel="stylesheet" href="css/tutorial-reference.css?v=1">
+<link rel="stylesheet" href="css/gameplay-reference.css?v=1">
+<link rel="stylesheet" href="css/worlds-reference.css?v=1">
+<link rel="stylesheet" href="css/skins-reference.css?v=1">
+<link rel="stylesheet" href="css/items-reference.css?v=1">
+<link rel="stylesheet" href="css/missions-reference.css?v=1">
+<link rel="stylesheet" href="css/challenge-reference.css?v=1">
+<link rel="stylesheet" href="css/profile-reference.css?v=1">
+<link rel="stylesheet" href="css/boss-reference.css?v=1">
+<link rel="stylesheet" href="css/results-reference.css?v=1">
 </head>
 <body>
 <div id="app" class="app">
@@ -69,49 +79,86 @@
   </section>
 
   <!-- ========== ARENAS ========== -->
-  <section id="page-regions" class="page">
-    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>WORLD SELECT<small>FIVE BRIGHT WORLDS. ONE SHADOW SERPENT.</small></span></div>
-    <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
-    <div class="world-board">
-      <div class="world-intro"><div><span class="eyebrow">PICK A LITTLE ADVENTURE</span><h2>Where will you wander?</h2><p>Unlock new worlds with your personal best.</p></div><div class="world-best"><span>YOUR BEST SCORE</span><b id="worldBest">0</b></div></div>
-      <div class="grid" id="regionGrid" aria-label="Available worlds"></div>
+  <section id="page-regions" class="page" aria-labelledby="worldTitle">
+    <div class="world-map-stage">
+      <div class="heading"><button class="btn round world-back" type="button" data-page="home" aria-label="Back to home"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 9 11 21c-2 2-2 4 0 6l16 12c3 2 6 0 6-3v-6h5c4 0 6-2 6-6s-2-6-6-6h-5v-6c0-3-3-5-6-3Z"/></svg></button></div>
+      <h1 class="world-title" id="worldTitle"><img src="assets/cute/world-map-title.webp" alt="" aria-hidden="true"><span>WORLD SELECT</span></h1>
+      <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
+      <div class="world-best"><span>BEST</span> <b id="worldBest">0</b></div>
+      <svg class="world-route" viewBox="0 0 1376 768" preserveAspectRatio="none" aria-hidden="true"><path d="M 169 370 C 36 413, 60 550, 185 609 M 369 277 C 514 285, 406 422, 505 476 S 766 502, 816 397 S 861 208, 1018 216 M 1100 486 C 1196 491, 1261 442, 1232 354"/></svg>
+      <div class="world-board">
+        <div class="grid" id="regionGrid" aria-label="Available worlds"></div>
+        <p class="world-mobile-footer">BEST SCORE UNLOCKS NEW WORLDS</p>
+      </div>
+      <div class="world-current" aria-live="polite">
+        <strong id="worldCurrentName">SUNNY MEADOW</strong>
+        <span id="worldCurrentInfo">UNLOCKED FROM THE START</span>
+        <button id="worldConfirm" type="button" aria-label="Use selected world and return home">SELECT</button>
+      </div>
+      <img class="world-mascot" src="assets/cute/world-map-mascot.webp" alt="" aria-hidden="true">
     </div>
   </section>
 
   <!-- ========== SHOP ========== -->
-  <section id="page-shop" class="page">
-    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>SKIN COLLECTION<small>YOUR LOOK. YOUR LEGEND.</small></span></div>
-    <div class="topbar"><span class="coin-icon"></span> <span class="coins">0</span></div>
-    <div class="shop-layout">
-      <div class="skin-showcase">
-        <div class="showcase-top"><span class="eyebrow">SKIN SPOTLIGHT</span><span id="skinRarity" class="rarity">COMMON</span></div>
-        <canvas id="skinPreview" width="560" height="300" aria-label="Selected skin preview"></canvas>
-        <div class="showcase-details"><h2 id="skinName" aria-live="polite">Blue Snake</h2><p id="skinDescription"></p><span id="skinEffect" class="effect-label"></span></div>
-        <div class="skin-actions"><button class="btn gold" id="skinAction">IN USE</button><button class="btn secondary" id="skinTry">TRY IN SOLO</button></div>
-        <p class="skin-trial-note">Trial runs use this skin temporarily. Cosmetics do not change stats.</p>
+  <section id="page-shop" class="page" aria-labelledby="shopTitle">
+    <div class="shop-reference-stage">
+      <div class="heading">
+        <button class="btn round shop-back" type="button" data-page="home" aria-label="Back to home">&#8249;</button>
+        <h1 id="shopTitle"><span class="shop-title-desktop"><i aria-hidden="true">&#9733;</i> SKIN SHOP <i aria-hidden="true">&#9733;</i></span><span class="shop-title-mobile">SKINS + ITEMS</span></h1>
       </div>
-      <div class="collection-panel"><div class="collection-heading"><div><span class="eyebrow">THE COLLECTION</span><h2>CHOOSE YOUR LOOK</h2></div><span id="skinCount">1 / 10 OWNED</span></div><div class="grid" id="skinGrid"></div><button class="supply-shop-link" id="btnSupplies"><span class="supply-link-icon" aria-hidden="true">&#10022;</span><span class="supply-link-label"><strong>STARTER SUPPLIES</strong><small>Prepare for your next solo run</small></span><span id="supplyCount">0 / 2</span><span aria-hidden="true">&rarr;</span></button></div>
+      <div class="topbar" aria-label="Coin balance"><span class="coin-icon" aria-hidden="true"></span> <span class="coins">0</span></div>
+      <div class="shop-layout">
+        <section class="skin-showcase" aria-label="Selected skin">
+          <div class="skin-scene">
+            <img class="shop-swatch shop-swatch-pink" src="assets/cute/skin-shop-swatch-pink.webp" alt="" aria-hidden="true">
+            <img class="shop-swatch shop-swatch-yellow" src="assets/cute/skin-shop-swatch-yellow.webp" alt="" aria-hidden="true">
+            <img id="skinIllustration" src="assets/cute/skin-shop-spotlight-cat.webp" alt="" aria-hidden="true">
+            <span class="skin-art-caption" aria-hidden="true">ILLUSTRATION</span>
+            <button class="skin-game-preview" id="skinPreviewToggle" type="button" aria-expanded="false" aria-controls="skinPreview" aria-label="Enlarge in-game preview" title="Enlarge the actual in-game skin preview">
+              <span class="skin-game-label">IN-GAME LOOK <b aria-hidden="true">+</b></span><span class="skin-game-image"><canvas id="skinPreview" width="560" height="220" aria-label="Selected skin in-game preview"></canvas></span>
+            </button>
+          </div>
+          <div class="skin-info">
+            <div class="showcase-details">
+              <h2 id="skinName" aria-live="polite">Pink Cat</h2>
+              <div class="shop-meta"><span id="skinRarity">RARE</span><span aria-hidden="true"> | </span><span id="skinEffect">COSMETIC ONLY</span></div>
+              <p id="skinDescription"></p>
+              <p class="shop-wallet-copy">WALLET: <b id="shopWallet">0</b> COINS</p>
+            </div>
+            <div class="skin-actions"><button class="btn gold" type="button" id="skinAction">BUY</button><button class="btn secondary" type="button" id="skinTry">TRY IN SOLO</button></div>
+            <p class="skin-trial-note">The large portrait is an illustration. The in-game preview uses the actual skin. Trial runs use the skin temporarily; cosmetics do not change stats.</p>
+          </div>
+        </section>
+        <section class="collection-panel" aria-label="Skin collection">
+          <div class="collection-heading"><span class="collection-flourish" aria-hidden="true">&#9733; &#9829; &#9733;</span><h2>COLLECTION</h2><span class="collection-separator" aria-hidden="true"> | </span><span id="skinCount">1 / 10 OWNED</span></div>
+          <div class="grid" id="skinGrid" aria-label="Choose a skin to preview"></div>
+          <button class="supply-shop-link" type="button" id="btnSupplies"><span class="supply-link-icon" aria-hidden="true">&#10022;</span><span class="supply-link-label"><strong>STARTER SUPPLIES</strong><small>Prepare for your next solo run</small></span><span id="supplyCount">0 / 2</span><span aria-hidden="true">&rarr;</span></button>
+        </section>
+      </div>
     </div>
   </section>
 
   <!-- ========== STATS ========== -->
   <section id="page-stats" class="page">
-    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>PLAYER PROFILE<small>STORED ON THIS DEVICE</small></span></div>
-    <div class="panel profile-panel">
-      <h2>&#9733; <span id="statName">Snake Player</span></h2>
-      <div class="player-level-card"><div><span class="eyebrow">YOUR LOCAL JOURNEY</span><strong id="profileLevel">LEVEL 1</strong><small id="profileTitle">Curious Hatchling</small></div><div class="player-level-progress"><b id="profileXp">0 / 80 XP</b><div class="quest-bar"><div id="profileXpFill" class="quest-fill"></div></div><small id="profileNextTitle"></small></div></div>
-      <div class="setting-row">High Score <b id="statBest">0</b></div>
-      <div class="setting-row">Available Coins <b class="coins">0</b></div>
-      <div class="setting-row">Total KOs <b id="statKills">0</b></div>
-      <div class="setting-row">Games Played <b id="statGames">0</b></div>
-      <div class="setting-row">Arenas Unlocked <b id="statRegions">1 / 5</b></div>
-      <div class="setting-row">Current Skin <b id="statSkin">Blue Snake</b></div>
-      <h3 class="profile-section-title">LOCAL ACHIEVEMENTS</h3>
-      <div id="achievementList" class="achievement-list"></div>
-      <h3 class="profile-section-title">ADVENTURE COLLECTION <small>Discoveries and boss encounters are recorded from this update onward.</small></h3>
-      <div class="collection-summary" id="collectionSummary"></div><div class="item-collection" id="itemCollection"></div><div class="collection-boss" id="collectionBoss"></div>
-      <h3 class="profile-section-title">RECENT RUNS <small>Recorded from this update onward</small></h3>
-      <div id="historyList" class="history-list"></div>
+    <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>LOCAL PROFILE<small>STORED ON THIS DEVICE</small></span></div>
+    <div class="profile-illustration" aria-hidden="true"><div class="profile-cloud"></div><img src="assets/cute/home-mascot.webp" alt=""></div>
+    <div class="panel profile-panel" id="profilePanel">
+      <h2>LOCAL PLAYER PROFILE</h2>
+      <div class="player-level-card">
+        <div class="profile-avatar" aria-hidden="true"><img src="assets/cute/home-mascot.webp" alt=""></div>
+        <div class="profile-identity"><span class="eyebrow">YOUR LOCAL JOURNEY</span><strong id="profileLevel">LEVEL 1</strong><small id="profileTitle">Curious Hatchling</small><b id="statName">Snake Player</b></div>
+        <div class="player-level-progress"><b id="profileXp">0 / 80 XP</b><div id="profileXpBar" class="quest-bar" role="progressbar" aria-label="Player level progress" aria-valuemin="0" aria-valuemax="80" aria-valuenow="0"><div id="profileXpFill" class="quest-fill"></div></div><small id="profileNextTitle"></small></div>
+      </div>
+      <p class="profile-art-note">Mascot artwork is decorative. Your equipped skin is listed below.</p>
+      <div class="profile-stats">
+        <div class="setting-row">High Score <b id="statBest">0</b></div><div class="setting-row">Games Played <b id="statGames">0</b></div><div class="setting-row">Total KOs <b id="statKills">0</b></div>
+        <div class="setting-row">Available Coins <b class="coins">0</b></div><div class="setting-row">Arenas Unlocked <b id="statRegions">1 / 5</b></div><div class="setting-row">Current Skin <b id="statSkin">Blue Snake</b></div>
+      </div>
+      <nav class="profile-shortcuts" aria-label="Profile sections"><button type="button" data-profile-jump="profileAchievements">ACHIEVEMENTS <small id="profileAchievementCount">0 / 6 EARNED</small></button><button type="button" data-profile-jump="profileCollection">ITEM COLLECTION <small id="profileItemCount">0 / 20 DISCOVERED</small></button><button type="button" data-profile-jump="profileHistory">RECENT RUNS <small id="profileRunCount">0 RECORDED</small></button></nav>
+      <section id="profileAchievements" class="profile-section" tabindex="-1"><h3 class="profile-section-title">LOCAL ACHIEVEMENTS</h3><div id="achievementList" class="achievement-list"></div></section>
+      <section id="profileHistory" class="profile-section" tabindex="-1"><h3 class="profile-section-title">RECENT RUNS <small>Recorded from this update onward.</small></h3><div id="historyList" class="history-list"></div></section>
+      <section id="profileCollection" class="profile-section" tabindex="-1"><h3 class="profile-section-title">ADVENTURE COLLECTION <small>Discoveries and boss encounters are recorded from this update onward.</small></h3><div class="collection-summary" id="collectionSummary"></div><div id="itemCollection" class="item-collection"></div><div id="collectionBoss" class="collection-boss"></div></section>
+      <p class="profile-local-note">SAVED ON THIS DEVICE</p>
       <button class="btn profile-back" data-page="home">BACK TO HOME</button>
     </div>
   </section>
@@ -131,6 +178,7 @@
       <div class="setting-row"><span class="setting-label">Sound FX</span><button class="toggle" id="soundToggle" aria-label="Sound effects" aria-pressed="true">ON</button></div>
       <div class="setting-row volume-row"><label for="sfxVol">SFX Volume</label><div class="volume-control"><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"><output id="sfxVolValue" for="sfxVol">80%</output></div></div>
       <div class="setting-row"><span class="setting-label">Performance Mode<small id="perfHint">Stops home motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
       <div class="controls-reminder"><b>HOW TO PLAY</b><span>Steer: mouse, touch, arrow keys or WASD</span><span>Boost: Space or bolt button &bull; Skills: 1 / 2 or tap</span></div>
       <div class="settings-actions"><button class="btn" id="btnResetSave">RESET LOCAL SAVE</button><button class="btn" data-page="home">BACK TO HOME</button></div>
     </div>
@@ -141,9 +189,13 @@
     <canvas id="canvas" tabindex="0" aria-label="Game area. Use arrow keys or WASD to steer.">Your browser does not support the game canvas.</canvas>
     <div class="hud" id="gameHud">
       <div class="center-score"><small>SCORE</small><span id="hudScore">0</span></div>
-      <div class="hudtop"><button class="btn round" id="btnPause" aria-label="Pause game">II</button><span class="hud-metrics"><span>Length <b id="hudLength">0</b></span><span>KOs <b id="hudKills">0</b></span></span></div>
+      <div class="hudtop"><button class="btn round" id="btnPause" aria-label="Pause game">II</button><span class="hud-metrics"><span>LENGTH <b id="hudLength">0</b></span><span>KOs <b id="hudKills">0</b></span></span></div>
       <div class="rank"><strong id="rankTitle">&#9733; ARENA RANKING</strong><div id="challengeHud" class="challenge-hud" hidden></div><div id="rankList"></div><button id="btnInvite" class="invite-button" hidden>INVITE FRIEND</button></div>
-      <div class="boss-hud" id="bossHud"><div class="boss-msg" id="bossMessage">Shadow Serpent</div><div class="boss-bar"><div class="boss-hp" id="bossHp"></div></div></div>
+      <div class="boss-hud" id="bossHud" data-phase="chase">
+        <div class="boss-title">BOSS: SHADOW SERPENT</div>
+        <div class="boss-meter"><span class="boss-badge" aria-hidden="true"><img src="assets/cute/adventure-boss-head.webp" alt=""></span><div class="boss-bar" id="bossBar" role="progressbar" aria-label="Shadow Serpent health" aria-valuemin="0" aria-valuemax="8" aria-valuenow="8"><div class="boss-hp" id="bossHp"></div><span id="bossHpText">8 / 8</span></div></div>
+        <div class="boss-msg" id="bossMessage" role="status" aria-live="polite">Make it crash into your body!</div>
+      </div>
       <div class="adventure-hud" id="adventureHud" hidden>
         <div class="active-effects" id="activeEffects" aria-label="Active item effects"></div>
         <div class="chest-hint" id="chestHint" hidden></div>
@@ -166,8 +218,46 @@
   <div class="toast" id="toast" role="status"></div>
 
   <!-- ========== MODALS ========== -->
-  <div class="modal" id="modalGuide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" tabindex="-1"><div class="dialog wide guide-dialog"><h2 id="guideTitle">ADVENTURE ITEM GUIDE</h2><p>Instant pickups activate at once. Store up to two skills, then press 1 / 2 or tap a slot. Treasure appears in slow zones. Adventure items are solo-only.</p><div id="guideGrid" class="guide-grid"></div><div class="choices"><button class="btn" id="btnGuideClose">GOT IT</button></div></div></div>
-  <div class="modal" id="modalSupplies" role="dialog" aria-modal="true" aria-labelledby="suppliesTitle" tabindex="-1"><div class="dialog supply-dialog"><h2 id="suppliesTitle">STARTER SUPPLIES</h2><p>Buy up to two single-use skills for your next solo run. They are consumed when the run starts. Daily challenges use no starter supplies.</p><div id="supplyGiftNote" class="supply-gift-note"></div><div id="supplySlots" class="supply-slots"></div><div id="supplyList" class="supply-list"></div><div class="choices"><button class="btn" id="btnSuppliesClose">CLOSE</button></div></div></div>
+  <div class="modal" id="modalGuide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" tabindex="-1">
+    <div class="guide-stage">
+      <button type="button" id="btnGuideClose" class="guide-close"><span class="guide-back-label">BACK</span><span class="guide-got-it">GOT IT</span></button>
+      <header class="guide-heading">
+        <h2 id="guideTitle"><span class="guide-title-desktop">ITEM GUIDE</span><span class="guide-title-mobile">ADVENTURE ITEM GUIDE</span></h2>
+        <span class="guide-count" aria-label="Number of adventure items"><b id="guideCount">20</b><small>ITEMS</small></span>
+        <p class="guide-mobile-subtitle">SOLO ONLY &nbsp;|&nbsp; SCROLL FOR ALL <span id="guideMobileCount">20</span></p>
+      </header>
+      <div class="guide-dialog">
+        <div id="guideGrid" class="guide-grid" role="group" aria-label="Adventure items; select an item for its effect"></div>
+        <aside class="guide-detail" aria-label="Selected item details">
+          <img id="guideDetailIcon" src="assets/powerups/shield.svg" alt="">
+          <h3 id="guideDetailName"></h3><p id="guideDetailType" class="guide-detail-type"></p>
+          <p id="guideDetailDescription" class="guide-detail-description"></p>
+          <div class="guide-slot-example"><b>TWO SKILL SLOTS</b><span><img src="assets/powerups/shield.svg" alt=""><img src="assets/powerups/magnet.svg" alt=""></span><small>Press 1 / 2 or tap a slot.</small></div>
+          <p class="guide-detail-note">Instant pickups activate at once. Treasure appears in slow zones.</p>
+        </aside>
+      </div>
+      <p class="guide-instructions">TAP AN ITEM FOR DETAILS.<br>INSTANT ITEMS ACTIVATE AT ONCE. STORE UP TO TWO SKILLS.</p>
+      <img class="guide-mascot" src="assets/cute/world-map-mascot.webp" alt="" aria-hidden="true">
+      <div class="guide-announcement" id="guideAnnouncement" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+  </div>
+  <div class="modal" id="modalSupplies" role="dialog" aria-modal="true" aria-labelledby="suppliesTitle" tabindex="-1">
+    <div class="dialog supply-dialog">
+      <header class="supply-heading">
+        <h2 id="suppliesTitle">STARTER SUPPLIES</h2>
+        <div class="supply-wallet" aria-label="Available coins"><span class="coin-icon" aria-hidden="true"></span><span class="coins">0</span></div>
+        <p>REGULAR SOLO ONLY &nbsp;-&nbsp; MAX 2</p>
+      </header>
+      <div class="supply-scroll" tabindex="0" aria-label="Starter supply selection">
+        <div id="supplyGiftNote" class="supply-gift-note"></div>
+        <div id="supplySlots" class="supply-slots" aria-label="Purchased starter slots"></div>
+        <h3 class="supply-pick-title">CHOOSE A SINGLE-USE SKILL</h3>
+        <div id="supplyList" class="supply-list" aria-label="Buy a starter skill"></div>
+        <p class="supply-rules">Gifts fill empty slots in your next regular solo run; extras stay in the inbox. Supplies are consumed when the run starts, and are not used in online play or daily challenges.</p>
+      </div>
+      <div class="choices"><button class="btn" type="button" id="btnSuppliesClose">CLOSE</button></div>
+    </div>
+  </div>
   <div class="modal" id="modalInvite" role="dialog" aria-modal="true" aria-labelledby="inviteTitle" aria-describedby="inviteDescription" tabindex="-1"><div class="dialog invite-dialog"><h2 id="inviteTitle">INVITE A FRIEND</h2><p id="inviteDescription">Anyone with this link can join this private prototype room. The match continues while this is open.</p><input id="inviteUrl" readonly aria-label="Private room invite link"><p id="inviteStatus" class="share-result" role="status"></p><div class="choices"><button class="btn gold" id="btnCopyInvite">COPY LINK</button><button class="btn" id="btnInviteClose">CLOSE</button></div></div></div>
   <div class="modal" id="modalPause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseMessage">
     <div class="dialog pause-dialog">
@@ -177,31 +267,88 @@
   </div>
   <div class="modal" id="modalUpgrade"><div class="dialog wide"><h2>GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div>
   <div class="modal" id="modalEnd" role="dialog" aria-modal="true" aria-labelledby="endTitle" tabindex="-1">
-    <div class="dialog result-dialog"><div class="result-kicker">RUN COMPLETE <span id="endMode">SOLO ARENA</span></div><div class="result-celebration"><img src="assets/cute/happy.webp" alt="" aria-hidden="true"><div><h2 id="endTitle">GAME OVER</h2><div class="result-score" id="endScore">0</div><div class="result-score-label">TOTAL SCORE</div></div></div><div id="endStats" class="result-stats"></div><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult"></p><div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnHome">HOME</button></div></div>
+    <div class="result-stage">
+      <img class="result-mascot" src="assets/cute/happy.webp" alt="" aria-hidden="true">
+      <div class="dialog result-dialog">
+        <div class="result-celebration"><div><h2 id="endTitle">RUN COMPLETE</h2><div class="result-kicker"><span id="endMode">SOLO ARENA</span></div><div class="result-score"><span>SCORE </span><span id="endScore">0</span></div></div></div>
+        <div id="endStats" class="result-stats"></div><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult" role="status"></p>
+      </div>
+      <p class="result-scroll-hint" id="endScrollHint" hidden>SCROLL FOR RUN DETAILS</p>
+      <div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnHome">HOME</button></div>
+    </div>
   </div>
   <div class="modal" id="modalSeason" role="dialog" aria-modal="true" aria-labelledby="seasonTitle" tabindex="-1"><div class="dialog wide season-dialog"><h2 id="seasonTitle">LOCAL PRACTICE PASS</h2><p>Earn XP from finished runs. Device-local, not a live service; unclaimed rewards expire each cycle.</p><div class="season-summary"><div><span class="eyebrow">28-DAY UTC CYCLE</span><strong id="seasonDates"></strong></div><div class="season-xp"><span>YOUR XP</span><b id="seasonXp">0</b></div></div><div class="season-event" id="seasonEvent"></div><div id="seasonList"></div><div class="choices"><button class="btn" id="btnSeasonClose">CLOSE</button></div></div></div>
-  <div class="modal" id="modalQuests" role="dialog" aria-modal="true" aria-labelledby="questTitle" tabindex="-1"><div class="dialog wide quest-dialog">
-    <h2 id="questTitle">YOUR DAILY ADVENTURE</h2><p>Device-local practice rewards &bull; UTC schedule &bull; not an online leaderboard</p>
-    <div class="mission-tabs" role="tablist" aria-label="Mission sections"><button type="button" role="tab" id="missionTabToday" data-mission-tab="today" aria-controls="missionToday" aria-selected="true">TODAY</button><button type="button" role="tab" id="missionTabWeekly" data-mission-tab="weekly" aria-controls="missionWeekly" aria-selected="false">WEEKLY</button><button type="button" role="tab" id="missionTabChallenge" data-mission-tab="challenge" aria-controls="missionChallenge" aria-selected="false">DAILY CHALLENGE</button></div>
-    <div class="mission-content">
-      <section id="missionToday" role="tabpanel" aria-labelledby="missionTabToday"><div class="checkin-card"><div><span class="eyebrow">DAILY CHECK-IN</span><strong id="checkinStreak">Day 1 reward</strong><small id="checkinNote">Claim once per day on this device.</small></div><button class="btn gold" id="btnCheckin">CLAIM</button></div><div id="checkinDays" class="checkin-days" aria-label="Seven-claim check-in cycle"></div><div class="mission-section-title">DAILY MISSIONS <small>Reset at 00:00 UTC</small></div><div id="questList"></div></section>
-      <section id="missionWeekly" role="tabpanel" aria-labelledby="missionTabWeekly" hidden><div class="mission-intro"><b>WEEKLY ADVENTURES</b><span id="weeklyDates"></span><small>Three local goals reset every Monday at 00:00 UTC.</small></div><div id="weeklyList"></div></section>
-      <section id="missionChallenge" role="tabpanel" aria-labelledby="missionTabChallenge" hidden><div class="daily-challenge-card"><div class="challenge-topline"><span class="eyebrow">TODAY'S SHARED RULE</span><span id="challengeDate"></span></div><h3 id="challengeTitle"></h3><p id="challengeRule"></p><div class="challenge-goal"><b id="challengeGoal"></b><span id="challengeBest"></span></div><div class="quest-bar"><div id="challengeFill" class="quest-fill"></div></div><p class="challenge-disclaimer">Same UTC rule for everyone. Sunny Meadow, no starter supplies; arena layouts still vary. Finish before the UTC reset. Practice only on this device.</p><div class="challenge-actions"><button class="btn gold" id="btnChallengeStart">PLAY CHALLENGE</button><button class="btn" id="btnChallengeClaim" disabled>REWARD LOCKED</button></div></div></section>
+  <div class="modal" id="modalQuests" role="dialog" aria-modal="true" aria-labelledby="questTitle" tabindex="-1">
+    <div class="quest-stage is-today">
+      <img class="quest-logo" src="assets/cute/home-logo.webp" alt="" aria-hidden="true">
+      <div class="quest-wallet" aria-label="Available coins"><span class="coin-icon" aria-hidden="true"></span><span class="coins">0</span><span class="quest-local">&#9733; LOCAL</span></div>
+      <img class="quest-mascot" src="assets/cute/happy.webp" alt="" aria-hidden="true">
+      <img class="challenge-mascot" src="assets/cute/home-mascot.webp" alt="" aria-hidden="true">
+      <div class="dialog wide quest-dialog">
+        <header class="quest-heading"><h2 id="questTitle">YOUR DAILY ADVENTURE</h2><p>LOCAL PRACTICE &nbsp;|&nbsp; UTC SCHEDULE</p></header>
+        <div class="mission-tabs" role="tablist" aria-label="Mission sections"><button type="button" role="tab" id="missionTabToday" data-mission-tab="today" aria-controls="missionToday" aria-selected="true">TODAY</button><button type="button" role="tab" id="missionTabWeekly" data-mission-tab="weekly" aria-controls="missionWeekly" aria-selected="false">WEEKLY</button><button type="button" role="tab" id="missionTabChallenge" data-mission-tab="challenge" aria-controls="missionChallenge" aria-selected="false">CHALLENGE</button></div>
+        <div class="mission-content">
+          <section id="missionToday" role="tabpanel" aria-labelledby="missionTabToday"><div class="checkin-card"><div><span class="eyebrow">DAILY CHECK-IN</span><strong id="checkinStreak">Day 1 reward</strong><small id="checkinNote">Claim once per day on this device.</small></div><button class="btn gold" id="btnCheckin">CLAIM</button></div><div id="checkinDays" class="checkin-days" role="list" aria-label="Seven-claim check-in cycle"></div><div class="mission-section-title">DAILY MISSIONS <small>Reset at 00:00 UTC</small></div><div id="questList"></div></section>
+          <section id="missionWeekly" role="tabpanel" aria-labelledby="missionTabWeekly" hidden><div class="mission-intro"><b>WEEKLY CHALLENGES</b><span id="weeklyDates"></span><small>Three local goals reset every Monday at 00:00 UTC.</small></div><div id="weeklyList"></div></section>
+          <section id="missionChallenge" role="tabpanel" aria-labelledby="missionTabChallenge" hidden>
+            <div class="daily-challenge-card">
+              <header class="challenge-heading"><h3>DAILY CHALLENGE</h3><p>TODAY &nbsp;|&nbsp; UTC &nbsp;|&nbsp; LOCAL PRACTICE</p></header>
+              <div class="challenge-objective">
+                <div class="challenge-topline"><span class="eyebrow">TODAY'S SHARED RULE</span><span id="challengeDate"></span></div>
+                <h3 id="challengeTitle"></h3><p id="challengeRule"></p>
+                <div class="challenge-goal"><b id="challengeGoal"></b></div>
+                <div id="challengeProgress" class="quest-bar" role="progressbar" aria-label="Best challenge progress" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><div id="challengeFill" class="quest-fill"></div><span id="challengeBest"></span></div>
+                <p id="challengeReward" class="challenge-reward"></p>
+              </div>
+              <div class="challenge-actions"><button class="btn gold" id="btnChallengeStart">PLAY CHALLENGE</button><button class="btn" id="btnChallengeClaim" disabled>REWARD LOCKED</button></div>
+              <p class="challenge-disclaimer">Same UTC rule for everyone. Sunny Meadow, no starter supplies; arena layouts still vary. Finish before the UTC reset. Practice only on this device.</p>
+              <div id="challengeWarning" class="challenge-warning" role="status" hidden><span id="challengeWarningText"></span><button class="btn" id="btnChallengeRetry" type="button" hidden>RETRY SAVE</button></div>
+            </div>
+          </section>
+        </div>
+        <div class="choices"><button class="btn" type="button" id="btnQuestsClose" aria-label="Close missions"><span class="quest-close-x" aria-hidden="true">&times;</span><span class="quest-close-text">CLOSE</span></button></div>
+      </div>
     </div>
-    <div class="choices"><button class="btn" id="btnQuestsClose">CLOSE</button></div>
-  </div></div>
-  <div class="modal" id="modalTutorial"><div class="dialog"><h2>ROOKIE GUIDE</h2><p><b>STEER</b> &mdash; use arrow keys / WASD, mouse, touch, or on-screen controls<br><b>BOOST</b> &mdash; hold <b>Space</b> or the bolt button (burns length)<br><b>GROW</b> &mdash; eat orbs, avoid rival bodies, and cut rivals off<br><b>ITEMS</b> &mdash; collect surprises; use stored skills with 1 / 2 or tap the slots (solo only)<br><b>EVOLVE</b> &mdash; high score triggers <b>Gene Evolution</b>; even higher summons the <b>BOSS</b><br><b>BOSS</b> &mdash; make it crash into your body to damage it!</p><div class="choices"><button class="btn gold" id="btnTutorialOk">GOT IT &mdash; LET'S GO!</button></div></div></div>
+  </div>
+  <div class="modal" id="modalTutorial" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle" tabindex="-1">
+    <div class="tutorial-stage">
+      <div class="tutorial-panel" aria-hidden="true"></div>
+      <h2 class="tutorial-title" id="tutorialTitle"><span class="tutorial-sr-only">Rookie Guide</span><img src="assets/cute/tutorial-title.webp" alt="" aria-hidden="true"></h2>
+      <img class="tutorial-scene" src="assets/cute/tutorial-scene.webp" alt="" aria-hidden="true">
+      <div class="tutorial-basics">
+        <div class="tutorial-basic">
+          <div class="tutorial-basic-heading"><img src="assets/cute/tutorial-pad.webp" alt="" aria-hidden="true"><h3>STEER</h3></div>
+          <p><span class="tutorial-fine-hint">Use WASD or Arrows to move</span><span class="tutorial-touch-hint">Drag or use arrows to move</span></p>
+        </div>
+        <div class="tutorial-basic">
+          <div class="tutorial-basic-heading"><img src="assets/cute/tutorial-orb.webp" alt="" aria-hidden="true"><h3>EAT &amp; GROW</h3></div>
+          <p>Collect orbs to grow longer</p>
+        </div>
+        <div class="tutorial-basic">
+          <div class="tutorial-basic-heading"><img src="assets/cute/tutorial-bolt.webp" alt="" aria-hidden="true"><h3>BOOST</h3></div>
+          <p>Hold to speed up</p>
+        </div>
+      </div>
+      <div class="tutorial-features">
+        <div class="tutorial-feature"><img src="assets/cute/tutorial-pad.webp" alt="" aria-hidden="true"><h3>BOOST</h3><p>Hold Space or the bolt</p></div>
+        <div class="tutorial-feature"><img src="assets/cute/tutorial-skill.webp" alt="" aria-hidden="true"><h3>ITEMS &amp; SKILLS</h3><p>Use items in solo runs</p></div>
+        <div class="tutorial-feature"><img src="assets/cute/tutorial-star.webp" alt="" aria-hidden="true"><h3>EVOLVE</h3><p>Solo gene upgrades</p></div>
+      </div>
+      <button class="tutorial-button tutorial-skip" id="btnTutorialSkip" type="button" aria-label="Skip guide and start">SKIP</button>
+      <button class="tutorial-button tutorial-start" id="btnTutorialOk" type="button">START<br>ADVENTURE</button>
+    </div>
+  </div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="js/config.js?v=3.0"></script>
 <script src="js/audio.js"></script>
-<script src="js/sprites.js?v=3.0"></script>
+<script src="js/sprites.js?v=3.2-gameplay"></script>
 <script src="js/effects.js?v=2.0"></script>
 <script src="js/analytics.js"></script>
 <script src="js/entities.js?v=3.0"></script>
 <script src="js/powerups.js?v=3.1"></script>
-<script src="js/game.js?v=3.1"></script>
+<script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
 <script src="js/net.js"></script>
 <script src="js/quests.js?v=3.1"></script>
@@ -209,7 +356,7 @@
 <script src="js/progress.js?v=3.1"></script>
 <script src="js/challenges.js?v=3.1"></script>
 <script src="js/season.js?v=3.0"></script>
-<script src="js/ui.js?v=3.1-cute4"></script>
+<script src="js/ui.js?v=3.2-worlds"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -21,6 +21,12 @@ only while that server is running. Public matchmaking never joins private rooms.
 Online matches continue on the server while a player has a menu open. A plain
 static server can run solo mode, but it cannot provide online rooms.
 
+The Rookie Guide appears before a first solo run, online match, daily challenge
+or skin trial. **Start Adventure** and **Skip** both continue to the selected
+mode. To see it again, open **Settings → Rookie Guide → Open**; there, **Skip**
+returns to settings and **Start Adventure** begins a regular solo run. If the
+seen flag cannot be saved, a warning appears and the guide can be shown again.
+
 The home, match HUD, pause, results, world selection, skins and supplies,
 missions, settings, profile, item guide, local pass and private invite share a
 storybook-inspired style at desktop, portrait and landscape sizes. The home
@@ -32,7 +38,23 @@ mode or the system's reduced-motion preference keeps these home animations and
 skin previews still; the home animation also pauses in hidden tabs or on other
 pages. The world-map art and pause/result mascots are also decorative; world
 locks, prices, rewards and match data come from the running game and the
-device-local save.
+device-local save. World selection uses a floating map on desktop and scrollable
+cards on compact screens. Island locks, score thresholds and the selected world
+reflect the actual local save; choosing a world changes the next solo run.
+The skin shop uses illustrated collection cards and a dressing-room scene on
+wide screens, with a scrollable collection on compact screens. These portraits
+are illustrations and can differ from the game sprites. **In-game look +**
+expands a preview drawn from the selected skin's actual game assets; press
+Escape or select it again to shrink it. Buying equips the skin, while trying an
+unowned skin starts a temporary solo trial. Coins, ownership and equipment are
+stored together on this device, and a failed save rolls the change back.
+
+The Item Guide opens from home or the solo match HUD. On wide screens its open
+storybook shows the full catalog beside the selected effect; on compact screens
+the list scrolls and selecting an item expands its description. The guide
+pauses an active solo run and resumes it only if the guide paused it. Starter
+Supplies shows the real wallet, two purchased slots and waiting check-in gifts;
+its shop artwork is decorative, while each purchase and refund is interactive.
 
 ## Solo adventure items
 
@@ -76,10 +98,11 @@ A shield is defensive: a blocked head-on collision does not award a free KO,
 and spawn-protected opponents cannot be rammed for a kill. The existing shield
 gene still provides a single collision charge. Earned local coins can buy
 cosmetic skins and **Starter Supplies** in the skins shop. The supply shop sells
-single-use shield, magnet and boots skills; up to two can be refunded before a
-run and are consumed when the next regular solo run starts, including a skin
-trial. Check-in gifts use any remaining slots after purchased supplies; excess
-gifts wait in the inbox. Online play and daily challenges do not consume them.
+single-use shield (45 coins), magnet (40) and boots (40) skills; up to two can
+be refunded for their purchase price before a run and are consumed when the
+next regular solo run starts, including a skin trial. Check-in gifts use any
+remaining slots after purchased supplies; excess gifts wait in the inbox.
+Online play and daily challenges do not consume them.
 
 Online play does **not** include adventure items, slow zones, gene evolution or
 the boss: these mechanics are not part of its server-authoritative simulation.
@@ -127,7 +150,9 @@ Open **Daily & Weekly** on the home screen. Three daily missions reset at
 five finished runs, twelve solo skill activations and one solo boss defeat.
 Online finishes count for the play/score/length goals; adventure items, skill
 activations and the boss are solo-only. Unclaimed mission rewards expire at
-their reset.
+their reset. The wide-screen candy-garden board and its decorations are separate
+from the live check-in, mission progress and reward controls. On compact screens,
+the dialog scrolls while its tabs and close button remain available.
 
 Check in once per UTC day for a seven-claim cycle of 15, 20, 25, 30, 40, 50
 and 75 coins. Day 3 also unlocks the Pink Cat skin; if it is already owned,
@@ -153,8 +178,11 @@ the UTC date. Everyone on the same game version and UTC date sees the same
 rule and goal. Runs use Sunny Meadow and no purchased or gifted starter items;
 spawn positions and gameplay RNG still vary. Finish a run before the next UTC
 reset, then claim the local reward once; unclaimed rewards expire at reset.
-Replays remain possible after claiming. The player sees live progress in the
-arena. These are practice rules, not a leaderboard or a verified competition.
+Replays remain possible after claiming, and a replay result does not offer an
+already-claimed reward again. The player sees live progress in the arena. If a
+new day's state cannot be saved, play is disabled until the save is retried;
+a clock rollback also blocks the challenge. These are practice rules, not a
+leaderboard or a verified competition.
 
 | Challenge | Rule | Goal | Local reward |
 |-----------|------|------|--------------|
@@ -211,7 +239,7 @@ controlled experiments rather than treating debug events as live metrics.
 ```bash
 npm install
 npm run serve        # start in another terminal; listens on 0.0.0.0:8000
-npm test             # smoke, steering, online, adventure, V2 and storybook UI regressions
+npm test             # smoke, steering, adventure, UI, gameplay, worlds and skins regressions
 python3 tools/check_english.py  # project text, except the localized design catalog
 ```
 
@@ -225,8 +253,27 @@ controls, home animation and reduced-motion settings, a real wall collision and
 settlement, keyboard focus, local save and restart at desktop and phone sizes.
 The menu suite also checks actual world and skin selection, purchases/refunds
 and write failures, local rewards, settings, private-link copying and a second
-client joining the room. Online snapshots continue while pause or invite dialogs
-are open. A short local exercise connects 12 clients across rooms and checks
+client joining the room. The rookie guide suite checks its reference layout,
+responsive controls, keyboard focus, replay, persisted seen state, all entry
+modes and invite links. The gameplay suite checks the live reference-style HUD,
+steering and boost, skills, rendering, skins and world-space scenery across
+nine desktop and emulated touch layouts. The world-map suite checks reference
+anchors, all unlock thresholds, keyboard and touch selection, failed-save
+rollback and entering the selected world. The skin-shop suite covers nine
+layouts, the real in-game preview, all nine purchasable skins and their prices,
+insufficient coins, equipment, trials, focus and failed-save rollback. The item
+guide and supplies suite checks the complete catalog, real transactions and
+pause ownership. The missions suite checks nine layouts, keyboard and emulated
+touch, the seven-claim cycle, UTC resets, rewards and failed-save retries. The
+challenge suite covers all five real result flows, replays, one-time claims,
+rollover save failures and clock rollback. The profile suite checks live local
+stats, achievements, collection, history and empty states, keyboard navigation,
+nine layouts and actual item/boss/result persistence. The boss suite covers
+all live phases, body collisions, invulnerability, defeat, its actual reward,
+and HUD layouts. The results suite checks nine layouts, real solo elimination,
+rewards, unlocks, trial restart and the room-only placement explanation; the
+separate server suite checks authoritative online settlement. Online snapshots continue while pause
+or invite dialogs are open. A short local exercise connects 12 clients across rooms and checks
 snapshot delivery; it is **not** a distributed load or
 production capacity test. Some online fixtures use isolated real servers with
 extended spawn protection or a smaller arena; production settings are unchanged.
@@ -237,6 +284,16 @@ Headless touch emulation does not replace testing on physical devices.
 ```text
 index.html, css/       Pages, responsive layouts and HUD
 css/home-reference.css Approved home screen layout and responsive styling
+css/tutorial-reference.css  Rookie guide layout and responsive styling
+css/gameplay-reference.css  Live match HUD and responsive controls
+css/worlds-reference.css  Desktop world map and responsive selection cards
+css/skins-reference.css  Skin shop and responsive collection cards
+css/items-reference.css  Item guide and starter supplies layouts
+css/missions-reference.css  Live check-in and mission board layouts
+css/challenge-reference.css  Daily challenge states and responsive layout
+css/profile-reference.css  Local profile and responsive collection layout
+css/boss-reference.css  Live boss health and phase HUD
+css/results-reference.css  Responsive end-of-run screen
 js/config.js           Shared gameplay and economy settings
 js/game.js             Solo simulation, controls and rendering
 js/entities.js         Snakes, bots and boss
@@ -259,6 +316,16 @@ adventure-test.js      Item mechanics, economy, online isolation and touch tests
 v2-test.js             New abilities, migration, rewards, challenges and mobile
 cute-ui-test.js        Storybook UI, responsive controls and real match lifecycle
 storybook-menus-test.js  Responsive menus, real transactions and private invites
+tutorial-test.js       Guide layout, accessibility and entry/replay flows
+gameplay-test.js       Live HUD, responsive controls and rendering
+worlds-test.js         World-map layout, unlocking and persisted selection
+skins-test.js          Skin-shop layouts, previews, purchases, trials and save rollback
+items-test.js          Item guide, supply transactions and responsive controls
+missions-test.js       Check-in, mission rewards, UTC and responsive controls
+challenge-test.js      Five challenge result/claim flows, expiry and save failures
+profile-test.js        Profile navigation, real progress and responsive layouts
+boss-test.js           Boss phases, collisions, rewards and responsive HUD
+results-test.js        Real solo settlement, trial and responsive results
 assets/                Sprites, item icons, illustrated worlds, UI art and music
 tools/                 English scan and asset-generation tools
 docs/                  Draft privacy policy and terms

@@ -109,6 +109,7 @@ const UI = {
     this._missionTab = 'today';
     this._pendingTrialSkin = null;
     this._currentTrialSkin = null;
+    this._tutorialReplay = false;
     this._pendingOnlineOptions = {};
     this._lastOnlineOptions = {};
     this._inviteCode = new URLSearchParams(location.search).get('room') || '';
@@ -126,6 +127,11 @@ const UI = {
         if (target) target.focus();
       });
     });
+    $('#worldConfirm').addEventListener('click', () => {
+      AudioSys.init(); AudioSys.click();
+      this.showPage('home');
+      $('#btnStart').focus({ preventScroll: true });
+    });
 
     // Home
     $('#btnStart').addEventListener('click', () => {
@@ -133,23 +139,14 @@ const UI = {
       this._lastMode = 'solo';
       this._pendingTrialSkin = null;
       if (!this.save.tutorialSeen) {
-        this.save.tutorialSeen = true;
-        this.persist();
-        openModal('modalTutorial');
+        this._rememberTutorial();
+        this._openTutorial();
         return;
       }
       this.startGame();
     });
-    $('#btnTutorialOk').addEventListener('click', () => {
-      AudioSys.select();
-      closeModal('modalTutorial');
-      Analytics.tutorialDone();
-      const trial = this._pendingTrialSkin;
-      this._pendingTrialSkin = null;
-      if (this._lastMode === 'online') this.startOnline(this._pendingOnlineOptions);
-      else if (this._lastMode === 'challenge') this.startDailyChallenge();
-      else this.startGame(trial);
-    });
+    $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); this._finishTutorial(false); });
+    $('#btnTutorialSkip').addEventListener('click', () => { AudioSys.click(); this._finishTutorial(true); });
     const beginOnline = (options) => {
       AudioSys.init(); AudioSys.click();
       if (!NetClient.available()) {
@@ -160,9 +157,8 @@ const UI = {
       this._pendingTrialSkin = null;
       this._pendingOnlineOptions = options;
       if (!this.save.tutorialSeen) {
-        this.save.tutorialSeen = true;
-        this.persist();
-        openModal('modalTutorial');
+        this._rememberTutorial();
+        this._openTutorial();
         return;
       }
       this.startOnline(options);
@@ -217,6 +213,7 @@ const UI = {
       AudioSys.init(); AudioSys.click();
       this.renderQuests();
       openModal('modalQuests');
+      $('.mission-content').scrollTop = 0;
     });
     $('#btnQuestsClose').addEventListener('click', () => {
       AudioSys.click();
@@ -225,7 +222,11 @@ const UI = {
     $('#btnCheckin').addEventListener('click', () => this.claimCheckin());
     const missionTabs = [...document.querySelectorAll('[data-mission-tab]')];
     missionTabs.forEach((button, index) => {
-      button.addEventListener('click', () => { this._missionTab = button.dataset.missionTab; this.renderQuests(); });
+      button.addEventListener('click', () => {
+        this._missionTab = button.dataset.missionTab;
+        this.renderQuests();
+        $('.mission-content').scrollTop = 0;
+      });
       button.addEventListener('keydown', (event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
@@ -234,8 +235,24 @@ const UI = {
         missionTabs[next].click(); missionTabs[next].focus();
       });
     });
+    document.querySelectorAll('[data-profile-jump]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const panel = $('#profilePanel');
+        const target = document.getElementById(button.dataset.profileJump);
+        if (!target || !panel.contains(target)) return;
+        panel.scrollTop += target.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
+        target.focus({ preventScroll: true });
+      });
+    });
     $('#btnChallengeStart').addEventListener('click', () => this.beginDailyChallenge());
     $('#btnChallengeClaim').addEventListener('click', () => this.claimDailyChallenge());
+    $('#btnChallengeRetry').addEventListener('click', () => {
+      const hadFocus = document.activeElement === $('#btnChallengeRetry');
+      this.renderQuests();
+      if (hadFocus && $('#btnChallengeRetry').hidden) {
+        ($('#btnChallengeStart').disabled ? $('#missionTabChallenge') : $('#btnChallengeStart')).focus({ preventScroll: true });
+      }
+    });
     if (window.Quests) {
       Quests.onChange(() => {
         if ($('#modalQuests').classList.contains('show')) this.renderQuests();
@@ -267,6 +284,7 @@ const UI = {
       this.restartMatch();
     });
     $('#btnShare').addEventListener('click', () => this.shareResult());
+    window.addEventListener('resize', () => { if ($('#modalEnd').classList.contains('show')) this.updateResultScrollHint(); });
     $('#btnHome').addEventListener('click', () => {
       AudioSys.click();
       closeModal('modalEnd');
@@ -386,6 +404,7 @@ const UI = {
       this._applyPerf();
       Analytics.settingsChange('perf', this.save.perf);
     });
+    $('#btnReplayTutorial').addEventListener('click', () => { AudioSys.click(); this._openTutorial(true); });
     $('#controlToggle').addEventListener('click', () => {
       this.save.controlStyle = this.save.controlStyle === 'arrows' ? 'joystick' : 'arrows';
       releaseStick();
@@ -423,9 +442,14 @@ const UI = {
       const closeButtons = {
         modalGuide: 'btnGuideClose', modalSupplies: 'btnSuppliesClose',
         modalInvite: 'btnInviteClose', modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
+        modalTutorial: 'btnTutorialSkip',
       };
       const openId = Object.keys(closeButtons).find((id) => $(`#${id}`).classList.contains('show'));
       if (openId) { e.preventDefault(); $(`#${closeButtons[openId]}`).click(); return; }
+      const skinPreview = $('#skinPreviewToggle');
+      if ($('#page-shop').classList.contains('active') && skinPreview.getAttribute('aria-expanded') === 'true') {
+        e.preventDefault(); skinPreview.click(); skinPreview.focus(); return;
+      }
       if ($('#modalPause').classList.contains('show')) {
         closeModal('modalPause');
         this._activeGame().resume();
@@ -436,7 +460,7 @@ const UI = {
     // Hidden tabs and disabled buttons must not be included in the loop.
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
-      const modal = $('#modalEnd.show') || $('#modalPause.show') ||
+      const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
         $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
         $('#modalSeason.show') || $('#modalQuests.show');
       if (!modal) return;
@@ -457,6 +481,13 @@ const UI = {
     // Quick restart: Enter / R / Space on the end screen
     window.addEventListener('keydown', (e) => {
       if (!$('#modalEnd').classList.contains('show')) return;
+      if (e.target === $('#modalEnd') && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(e.key)) {
+        const card = $('#modalEnd .result-dialog');
+        const distance = e.key.startsWith('Page') ? card.clientHeight * 0.8 : 48;
+        card.scrollTop += e.key.endsWith('Down') ? distance : -distance;
+        e.preventDefault();
+        return;
+      }
       if (e.target && e.target.closest && e.target.closest('button, input, textarea, select, [contenteditable]')) return;
       if (e.key === 'Enter' || e.key === 'r' || e.key === 'R' || e.code === 'Space') {
         e.preventDefault();
@@ -469,6 +500,15 @@ const UI = {
     // Shop spotlight actions are separate from previewing the collection.
     $('#skinAction').addEventListener('click', () => this.useOrBuySkin());
     $('#skinTry').addEventListener('click', () => this.trySkin());
+    $('#skinPreviewToggle').addEventListener('click', () => {
+      const button = $('#skinPreviewToggle');
+      const expanded = button.classList.toggle('is-expanded');
+      button.setAttribute('aria-expanded', String(expanded));
+      const name = $('#skinName').textContent;
+      button.setAttribute('aria-label', `${expanded ? 'Shrink' : 'Enlarge'} in-game preview of ${name}`);
+      button.title = `${expanded ? 'Shrink' : 'Enlarge'} the actual in-game skin preview`;
+      button.querySelector('b').textContent = expanded ? '−' : '+';
+    });
 
     // Game hooks
     game.hooks.updateHud = (g) => this.updateHud(g);
@@ -512,6 +552,43 @@ const UI = {
     this._animatePreviews();
   },
 
+  _rememberTutorial() {
+    // As with other local progress, a failed write must not leave a false
+    // in-memory success or prevent the player from opening the guide.
+    return this.commitLocalReward(() => {
+      this.save.tutorialSeen = true;
+      return true;
+    }, 'Unable to save guide progress on this device.');
+  },
+
+  _openTutorial(replay = false) {
+    this._tutorialReplay = replay;
+    $('#btnTutorialSkip').setAttribute('aria-label', replay ? 'Close guide' : 'Skip guide and start');
+    openModal('modalTutorial');
+    // A previous visit on a short screen may have been scrolled to the buttons.
+    $('#modalTutorial').scrollTop = 0;
+  },
+
+  _finishTutorial(skipped) {
+    if (!$('#modalTutorial').classList.contains('show')) return;
+    const replay = this._tutorialReplay;
+    this._tutorialReplay = false;
+    closeModal('modalTutorial');
+    if (replay && skipped) return; // Return to settings without starting a match or changing the save.
+    if (replay) {
+      this._lastMode = 'solo';
+      this._pendingTrialSkin = null;
+      if (!this.save.tutorialSeen) this._rememberTutorial();
+    }
+    if (skipped) Analytics.track('tutorial_skipped', {});
+    else Analytics.tutorialDone();
+    const trial = this._pendingTrialSkin;
+    this._pendingTrialSkin = null;
+    if (this._lastMode === 'online') this.startOnline(this._pendingOnlineOptions);
+    else if (this._lastMode === 'challenge') this.startDailyChallenge();
+    else this.startGame(trial);
+  },
+
   _activeGame() {
     return this._lastMode === 'online' && this.onlineGame ? this.onlineGame : this.game;
   },
@@ -539,12 +616,18 @@ const UI = {
 
   /* ---------------- Pages ---------------- */
   showPage(name) {
+    if (name !== 'shop' && $('#skinPreviewToggle').getAttribute('aria-expanded') === 'true') {
+      $('#skinPreviewToggle').click();
+    }
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     const page = $(`#page-${name}`);
     if (page) page.classList.add('active');
     if (name === 'regions') this.renderRegions();
     if (name === 'shop') this.renderSkins();
-    if (name === 'stats') this.refreshStats();
+    if (name === 'stats') {
+      this.refreshStats();
+      $('#profilePanel').scrollTop = 0;
+    }
     if (name !== 'game') AudioSys.playMusic('menu');
     if (name === 'home') {
       this.refreshHome();
@@ -645,7 +728,12 @@ const UI = {
 
   _resetBossHud() {
     $('#bossHud').classList.remove('show');
+    $('#bossHud').dataset.phase = 'chase';
     $('#bossHp').style.width = '100%';
+    $('#bossBar').setAttribute('aria-valuemax', String(GameConfig.boss.hp));
+    $('#bossBar').setAttribute('aria-valuenow', String(GameConfig.boss.hp));
+    $('#bossHpText').textContent = `${GameConfig.boss.hp} / ${GameConfig.boss.hp}`;
+    $('#bossMessage').textContent = 'Make it crash into your body!';
   },
 
   async startOnline(options = {}) {
@@ -706,24 +794,38 @@ const UI = {
     else this.startGame(this._currentTrialSkin);
   },
 
+  // A new UTC period must be persisted before a challenge can start. If local
+  // storage is unavailable, retain the previous state and let the user retry.
+  _syncDailyChallenge() {
+    const before = JSON.stringify(this.save);
+    const status = DailyChallenge.sync(this.save);
+    if (!status.changed) return status;
+    try { this.persist(); return status; }
+    catch (e) {
+      this.save = JSON.parse(before);
+      Quests.rebind(this.save);
+      this.toast('Unable to save the challenge on this device. Please try again.');
+      return { ...status, blocked: true, saveFailed: true };
+    }
+  },
+
   beginDailyChallenge() {
     AudioSys.init(); AudioSys.click();
-    const status = DailyChallenge.sync(this.save);
-    if (status.changed) this.persist();
+    const status = this._syncDailyChallenge();
+    if (status.saveFailed) { this.renderChallenge(); return; }
     if (status.blocked) { this.toast('Check the device clock to play for local challenge rewards'); return; }
     closeModal('modalQuests');
     this._lastMode = 'challenge';
     this._pendingTrialSkin = null;
     if (!this.save.tutorialSeen) {
-      this.save.tutorialSeen = true;
-      this.persist();
-      openModal('modalTutorial');
+      this._rememberTutorial();
+      this._openTutorial();
     } else this.startDailyChallenge();
   },
 
   startDailyChallenge() {
-    const status = DailyChallenge.sync(this.save);
-    if (status.changed) this.persist();
+    const status = this._syncDailyChallenge();
+    if (status.saveFailed) { this.showPage('home'); return; }
     if (status.blocked) { this.showPage('home'); this.toast('Check the device clock to resume challenges'); return; }
     Analytics.track('daily_challenge_start', { challenge: status.rule.id, date: status.rule.date });
     this.startGame(null, status.rule);
@@ -811,12 +913,18 @@ const UI = {
 
     const B = g.boss;
     if (B && B.alive) {
-      $('#bossHp').style.width = `${Math.max(0, (B.hp / B.maxHp) * 100)}%`;
+      const maxHp = Math.max(1, B.maxHp);
+      const hp = Math.max(0, Math.min(maxHp, B.hp));
+      $('#bossHp').style.width = `${hp / maxHp * 100}%`;
+      $('#bossBar').setAttribute('aria-valuemax', String(maxHp));
+      $('#bossBar').setAttribute('aria-valuenow', String(hp));
+      $('#bossHpText').textContent = `${hp} / ${maxHp}`;
+      $('#bossHud').dataset.phase = B.phase;
       const msg = B.phase === 'warning' ? 'DASH WARNING!'
         : B.phase === 'dash' ? 'BOSS DASH!'
-        : B.phase === 'recover' ? 'Boss is recovering...'
-        : 'Shadow Serpent - make it crash into your body!';
-      $('#bossMessage').textContent = msg;
+        : B.phase === 'recover' ? 'BOSS RECOVERING'
+        : 'Make it crash into your body!';
+      if ($('#bossMessage').textContent !== msg) $('#bossMessage').textContent = msg;
     }
   },
 
@@ -864,24 +972,59 @@ const UI = {
   },
 
   openGuide(fromGame) {
+    // A repeated open must not forget that this guide paused the match.
+    if ($('#modalGuide').classList.contains('show')) return;
     this._guidePaused = !!(fromGame && this.game.running && !this.game.paused);
     if (this._guidePaused) this.game.pause();
-    $('#guideGrid').innerHTML = AdventureCatalog.map((item) =>
-      `<div class="guide-item"><img src="assets/powerups/${item.id}.svg" alt=""><div><strong>${item.name}</strong><small>${item.type === 'skill' ? 'STORED SKILL' : 'INSTANT PICKUP'}${item.duration ? ` &bull; ${item.duration}s` : ''}</small><p>${item.desc}</p></div></div>`
+    const grid = $('#guideGrid');
+    $('#guideCount').textContent = AdventureCatalog.length;
+    $('#guideMobileCount').textContent = AdventureCatalog.length;
+    $('#guideAnnouncement').textContent = '';
+    $('.guide-stage').classList.remove('guide-user-selected');
+    grid.innerHTML = AdventureCatalog.map((item) =>
+      `<button type="button" class="guide-item" data-guide-item="${escapeHtml(item.id)}" aria-pressed="false"><img src="assets/powerups/${escapeHtml(item.id)}.svg" alt=""><span class="guide-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${item.type === 'skill' ? 'STORED SKILL' : 'INSTANT PICKUP'}</small><span class="guide-inline-description">${escapeHtml(item.desc)}</span></span></button>`
     ).join('');
+    grid.querySelectorAll('[data-guide-item]').forEach((button) => button.addEventListener('click', () => {
+      $('.guide-stage').classList.add('guide-user-selected');
+      this.selectGuideItem(button.dataset.guideItem, true);
+      // Expansion can make a previously visible card taller on a phone.
+      requestAnimationFrame(() => {
+        if (button.isConnected && $('#modalGuide').classList.contains('show')) {
+          button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      });
+      AudioSys.select();
+    }));
+    this.selectGuideItem(AdventureItem('shield') ? 'shield' : AdventureCatalog[0]?.id);
     AudioSys.init(); AudioSys.click();
     openModal('modalGuide');
+    // The scroll container has no layout while the modal is hidden.
+    grid.scrollTop = 0;
+  },
+
+  selectGuideItem(id, announce = false) {
+    const item = AdventureItem(id);
+    if (!item) return;
+    $('#guideGrid').querySelectorAll('[data-guide-item]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.guideItem === item.id));
+    });
+    $('#guideDetailIcon').src = `assets/powerups/${item.id}.svg`;
+    $('#guideDetailName').textContent = item.name;
+    $('#guideDetailType').textContent = item.type === 'skill' ? 'SOLO SKILL' : 'INSTANT PICKUP';
+    $('#guideDetailDescription').textContent = item.desc;
+    if (announce) $('#guideAnnouncement').textContent = `${item.name}. ${item.type === 'skill' ? 'Stored skill.' : 'Instant pickup.'} ${item.desc}`;
   },
 
   renderSupplies() {
     const gifts = this.save.giftInbox.length;
     $('#supplyGiftNote').textContent = gifts
-      ? `${gifts} check-in gift${gifts === 1 ? '' : 's'} waiting. Gifts fill any empty starter slots in your next regular solo run; extras stay here.`
-      : 'Check-in gifts wait here until a starter slot is free.';
+      ? `${gifts} CHECK-IN GIFT${gifts === 1 ? '' : 'S'} WAITING IN INBOX`
+      : 'NO CHECK-IN GIFTS WAITING IN INBOX';
     const slots = $('#supplySlots');
     slots.innerHTML = [0, 1].map((index) => {
       const item = AdventureItem(this.save.supplies[index]);
-      return item ? `<div class="supply-slot"><img src="assets/powerups/${item.id}.svg" alt=""><span><b>${item.name}</b><small>READY FOR NEXT SOLO</small></span><button type="button" data-refund="${index}" aria-label="Refund ${item.name}">REFUND</button></div>` :
+      const supply = item && AdventureSupplies.find((entry) => entry.id === item.id);
+      return item && supply ? `<div class="supply-slot" role="group" aria-label="Starter slot ${index + 1}: ${escapeHtml(item.name)}"><img src="assets/powerups/${escapeHtml(item.id)}.svg" alt=""><span class="supply-slot-copy"><b>${escapeHtml(item.name)}</b><small>NEXT SOLO</small></span><button type="button" data-refund="${index}" aria-label="Refund ${escapeHtml(item.name)} for ${supply.price} coins">REFUND</button></div>` :
         `<div class="supply-slot empty"><span>EMPTY SLOT ${index + 1}</span></div>`;
     }).join('');
     slots.querySelectorAll('[data-refund]').forEach((button) => button.addEventListener('click', () => {
@@ -897,14 +1040,16 @@ const UI = {
       if (!saved) return;
       this.renderSupplies();
       if (hadFocus) [...$('#supplyList').querySelectorAll('[data-buy-supply]')]
-        .find((candidate) => candidate.dataset.buySupply === supply.id)?.focus({ preventScroll: true });
+        .find((candidate) => candidate.dataset.buySupply === supply.id)?.focus();
       this.toast(`${supply.price} coins refunded`);
     }));
     const full = this.save.supplies.length >= 2;
     const list = $('#supplyList');
     list.innerHTML = AdventureSupplies.map((supply) => {
       const item = AdventureItem(supply.id);
-      return `<div class="supply-option"><img src="assets/powerups/${item.id}.svg" alt=""><span><b>${item.name}</b><small>${item.desc}</small></span><button class="btn gold" type="button" data-buy-supply="${item.id}" ${full ? 'disabled' : ''}>${full ? 'FULL' : `${supply.price} COINS`}</button></div>`;
+      const label = full ? `${item.name}, ${supply.price} coins, both slots full` :
+        `Buy ${item.name} for ${supply.price} coins. ${item.desc}`;
+      return `<button class="supply-option" type="button" data-buy-supply="${escapeHtml(item.id)}" aria-label="${escapeHtml(label)}" ${full ? 'disabled' : ''}><img src="assets/powerups/${escapeHtml(item.id)}.svg" alt=""><b>${escapeHtml(item.id.toUpperCase())}</b><small>${full ? 'FULL' : `${supply.price} COINS`}</small></button>`;
     }).join('');
     list.querySelectorAll('[data-buy-supply]').forEach((button) => button.addEventListener('click', () => {
       const supply = AdventureSupplies.find((entry) => entry.id === button.dataset.buySupply);
@@ -921,7 +1066,7 @@ const UI = {
       if (hadFocus) {
         const again = [...$('#supplyList').querySelectorAll('[data-buy-supply]')]
           .find((candidate) => candidate.dataset.buySupply === supply.id && !candidate.disabled);
-        (again || $('#supplySlots [data-refund]') || $('#btnSuppliesClose')).focus({ preventScroll: true });
+        (again || $('#supplySlots [data-refund]') || $('#btnSuppliesClose')).focus();
       }
       AudioSys.coin(); this.toast(`${AdventureItem(supply.id).name} ready for your next solo run`);
     }));
@@ -1035,10 +1180,14 @@ const UI = {
     const button = $('#btnCheckin');
     // A completed cycle stays visible on its claim day and restarts on the next claim.
     const visibleDay = state.cycleDay === 7 && state.days > 0 ? 0 : state.cycleDay;
+    const gift = '<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M13 33h54v38H13z" fill="#eab788" stroke="#a86f51" stroke-width="4"/><path d="M10 26h60v12H10z" fill="#f9d5a7" stroke="#a86f51" stroke-width="4"/><path d="M36 28v42h9V28z" fill="#d78977"/><path d="M40 27C18 27 17 7 27 8c8 0 12 10 13 19Zm1 0C63 27 64 7 54 8c-8 0-12 10-13 19Z" fill="#edb19c" stroke="#a86f51" stroke-width="4"/></svg>';
     $('#checkinDays').innerHTML = LocalRetention.rewards.map((reward, index) => {
       const day = index + 1;
-      const extra = day === 3 ? ' + skin' : day === 7 ? ' + gift' : '';
-      return `<div class="checkin-day${day <= visibleDay ? ' is-done' : ''}${state.days > 0 && day === state.nextDay ? ' is-next' : ''}" aria-label="Day ${day}: ${reward} coins${extra}${day <= visibleDay ? ', claimed' : ''}"><b>${day <= visibleDay ? '&#10003;' : `DAY ${day}`}</b><small>+${reward}${extra}</small></div>`;
+      const extra = day === 3 ? ', plus Pink Cat or 100 bonus coins if already owned' :
+        day === 7 ? ', plus a Giant Mushroom starter gift' : '';
+      const special = day === 3 ? '<img src="assets/cute/skin-shop-spotlight-cat.webp" alt="">' :
+        day === 7 ? '<img src="assets/powerups/giant.svg" alt="">' : '';
+      return `<div class="checkin-day${day <= visibleDay ? ' is-done' : ''}${state.days > 0 && day === state.nextDay ? ' is-next' : ''}" role="listitem" aria-label="Day ${day}: ${reward} coins${extra}${day <= visibleDay ? ', claimed' : ''}"><span class="checkin-gift-art" aria-hidden="true">${gift}${special}</span><b>DAY ${day}</b><small>+${reward}</small>${day <= visibleDay ? '<span class="checkin-tick" aria-hidden="true">&#10003;</span>' : ''}</div>`;
     }).join('');
     if (state.days <= 0) {
       $('#checkinStreak').textContent = state.days === 0 ? `Day ${state.cycleDay} of 7 claimed` : 'Check device clock';
@@ -1073,17 +1222,27 @@ const UI = {
     const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
     const items = Quests.list(kind);
     const blocked = Quests.blocked(kind);
+    const icons = { eat: 'assets/cute/tutorial-orb.webp', skill: 'assets/cute/tutorial-skill.webp',
+      play: 'assets/cute/world-map-mascot.webp', grow: 'assets/powerups/mushroom.svg',
+      score: 'assets/powerups/lucky.svg', ko: 'assets/powerups/fire.svg',
+      boss: 'assets/boss/boss-head.png', bossDefeat: 'assets/boss/boss-head.png',
+      evolve: 'assets/powerups/evolution.svg', collect: 'assets/powerups/chest.svg' };
     list.innerHTML = items.map((q) => {
       const target = Number.isFinite(q.target) && q.target > 0 ? q.target : 1;
       const progress = Number.isFinite(q.progress) ? Math.max(0, Math.min(q.progress, target)) : 0;
       const pct = Math.min(100, Math.round(progress / target * 100));
       const done = progress >= target;
       const reward = Number.isFinite(q.reward) ? Math.max(0, Math.floor(q.reward)) : 0;
-      return `<div class="quest-row"><div class="quest-info"><h3>${escapeHtml(String(q.title || 'Mission'))}</h3>` +
-        `<p>${escapeHtml(String(q.desc || ''))}</p><div class="quest-bar"><div class="quest-fill" style="width:${pct}%"></div></div>` +
-        `<span class="quest-count">${progress} / ${target}</span></div>` +
-        `<button class="btn quest-claim${done && !q.claimed && !blocked ? ' gold' : ''}" data-id="${escapeHtml(String(q.id))}" ${q.claimed || !done || blocked ? 'disabled' : ''}>` +
-        `${q.claimed ? 'DONE' : blocked ? 'CHECK CLOCK' : done ? `CLAIM +${reward}` : `+${reward} coins`}</button></div>`;
+      const state = q.claimed ? 'done' : blocked ? 'blocked' : done ? 'ready' : 'progress';
+      const title = String(q.title || 'Mission');
+      const action = q.claimed ? 'reward already claimed' : blocked ? 'check device clock' :
+        done ? `claim ${reward} coins` : `${reward} coins, not yet complete`;
+      const icon = Object.prototype.hasOwnProperty.call(icons, q.type) ? icons[q.type] : 'assets/powerups/lucky.svg';
+      return `<div class="quest-row is-${state}"><img class="quest-icon" src="${icon}" alt=""><div class="quest-info"><h3>${escapeHtml(title)}</h3>` +
+        `<p>${escapeHtml(String(q.desc || ''))}</p><div class="quest-bar" role="progressbar" aria-label="${escapeHtml(title)} progress" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${progress}"><div class="quest-fill" style="width:${pct}%"></div></div>` +
+        `<span class="quest-count">${progress} / ${target}</span></div><span class="quest-reward" aria-hidden="true">+${reward}</span>` +
+        `<button class="btn quest-claim${done && !q.claimed && !blocked ? ' gold' : ''}" data-id="${escapeHtml(String(q.id))}" aria-label="${escapeHtml(`${title}: ${action}`)}" ${q.claimed || !done || blocked ? 'disabled' : ''}>` +
+        `${q.claimed ? 'DONE' : blocked ? 'CHECK CLOCK' : done ? 'CLAIM' : `<span class="quest-lock-label">LOCKED</span><span class="quest-amount">+${reward}</span>`}</button></div>`;
     }).join('');
     list.querySelectorAll('.quest-claim').forEach((button) => button.addEventListener('click', () => {
       const reward = Quests.claim(button.dataset.id);
@@ -1102,21 +1261,31 @@ const UI = {
   },
 
   renderChallenge() {
-    const status = DailyChallenge.sync(this.save);
-    if (status.changed) this.persist();
-    const { rule, state, blocked } = status;
+    const status = this._syncDailyChallenge();
+    const { rule, state, blocked, saveFailed } = status;
     $('#challengeDate').textContent = `${rule.date} UTC`;
     $('#challengeTitle').textContent = rule.title;
     $('#challengeRule').textContent = rule.rule;
     $('#challengeGoal').textContent = rule.objective;
+    $('#challengeReward').textContent = `REWARD: ${rule.reward} COINS`;
     const best = blocked ? 0 : Math.min(rule.target, Math.max(0, Math.floor(state.best)));
-    $('#challengeBest').textContent = blocked ? 'Check device clock' : `Best ${best} / ${rule.target}`;
+    const bestText = saveFailed ? 'Unable to save' : blocked ? 'Check device clock' : `Best ${best} / ${rule.target}`;
+    $('#challengeBest').textContent = bestText;
     $('#challengeFill').style.width = `${Math.round(best / rule.target * 100)}%`;
+    $('#challengeProgress').setAttribute('aria-valuemax', String(rule.target));
+    $('#challengeProgress').setAttribute('aria-valuenow', String(best));
+    $('#challengeProgress').setAttribute('aria-valuetext', bestText);
     $('#btnChallengeStart').disabled = blocked;
     const claim = $('#btnChallengeClaim');
     claim.disabled = blocked || !state.completed || state.claimed;
-    claim.textContent = blocked ? 'CHECK CLOCK' : state.claimed ? 'CLAIMED' : state.completed ? `CLAIM +${rule.reward}` : `REWARD +${rule.reward}`;
+    claim.textContent = saveFailed ? 'SAVE FAILED' : blocked ? 'CHECK CLOCK' : state.claimed ? 'CLAIMED' : state.completed ? `CLAIM +${rule.reward}` : 'REWARD LOCKED';
     claim.classList.toggle('gold', !claim.disabled);
+    $('.quest-stage').dataset.challengeState = saveFailed ? 'save-failed' : blocked ? 'blocked' : state.claimed ? 'claimed' : state.completed ? 'ready' : 'progress';
+    const warning = $('#challengeWarning');
+    warning.hidden = !blocked;
+    $('#challengeWarningText').textContent = saveFailed ? 'Challenge unavailable: unable to save on this device. Please try again.' :
+      blocked ? 'Challenge reward unavailable. Check the device clock.' : '';
+    $('#btnChallengeRetry').hidden = !saveFailed;
   },
 
   claimDailyChallenge() {
@@ -1132,6 +1301,10 @@ const UI = {
 
   renderQuests() {
     const tab = ['today', 'weekly', 'challenge'].includes(this._missionTab) ? this._missionTab : 'today';
+    const stage = $('.quest-stage');
+    stage.classList.toggle('is-today', tab === 'today');
+    stage.classList.toggle('is-weekly', tab === 'weekly');
+    stage.classList.toggle('is-challenge', tab === 'challenge');
     document.querySelectorAll('[data-mission-tab]').forEach((button) => {
       const selected = button.dataset.missionTab === tab;
       button.setAttribute('aria-selected', String(selected));
@@ -1230,7 +1403,11 @@ const UI = {
       (pass.blocked ? '<br>Local pass unavailable: check device clock.' : `<br>Local practice pass: +${pass.gain} XP${bonusXp ? ` (includes ${bonusXp} crystal XP)` : ''}`) +
       `<br>Local player level: +${playerXp} XP` +
       (challengeResult ? challengeResult.expired ? '<br>Challenge expired at the UTC reset.' :
-        challengeResult.completed ? '<br>Challenge complete! Claim in Daily Challenge.' : `<br>Challenge progress: ${challengeResult.progress}. Try again!` : '') + '</div>';
+        challengeResult.claimed ? '<br>Challenge reward already claimed. You can play again.' :
+          challengeResult.completed ? '<br>Challenge complete! Claim in Daily Challenge.' :
+            `<br>${escapeHtml(challengeResult.title)}: ${challengeResult.progress} / ${challengeResult.target}. Try again before UTC reset.` : '') +
+      (mode === 'online' ? '<br>Placement is for this room, not a global ranking.' :
+        this._currentTrialSkin ? '<br>Trial appearance is not permanently unlocked.' : '') + '</div>';
     $('#endUnlock').textContent = unlocked.length
       ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!` : '';
     $('#shareResult').textContent = '';
@@ -1240,7 +1417,17 @@ const UI = {
     if (unlocked.length) { AudioSys.coin(); this._confetti(); }
     AudioSys.playMusic('menu');
     openModal('modalEnd');
+    $('#modalEnd .result-dialog').scrollTop = 0;
+    this.updateResultScrollHint();
     $('#modalEnd').focus({ preventScroll: true });
+  },
+
+  updateResultScrollHint() {
+    $('#endScrollHint').hidden = true;
+    requestAnimationFrame(() => {
+      const card = $('#modalEnd .result-dialog');
+      $('#endScrollHint').hidden = !$('#modalEnd').classList.contains('show') || card.scrollHeight <= card.clientHeight + 1;
+    });
   },
 
   async shareResult() {
@@ -1259,11 +1446,13 @@ const UI = {
       try {
         await navigator.clipboard.writeText(`${message} ${url}`);
         $('#shareResult').textContent = 'Result copied to clipboard.';
+        this.updateResultScrollHint();
         return;
       } catch (error) { /* Show selectable text instead. */ }
     }
     $('#shareResult').textContent = `${message} ${url}`;
     $('#shareResult').style.userSelect = 'text';
+    this.updateResultScrollHint();
   },
 
   /* ---------------- Regions ---------------- */
@@ -1273,22 +1462,26 @@ const UI = {
     const artwork = {
       meadow: 'meadow', 'neon-city': 'candy', desert: 'coral', factory: 'forest', abyss: 'sky',
     };
-    $('#worldBest').textContent = this.save.best.toLocaleString('en-US');
-    grid.innerHTML = REGIONS.map((r, index) => {
+    const best = this.save.best.toLocaleString('en-US');
+    const current = REGIONS.find((region) => region.id === this.save.region) || REGIONS[0];
+    $('#worldBest').textContent = best;
+    $('#worldCurrentName').textContent = current.name.toUpperCase();
+    $('#worldCurrentInfo').textContent = this.save.best < current.unlockAt
+      ? `REQUIRES BEST ${current.unlockAt.toLocaleString('en-US')}`
+      : current.unlockAt ? `UNLOCKED AT BEST ${current.unlockAt.toLocaleString('en-US')}` : 'UNLOCKED FROM THE START';
+    const lock = `<svg class="world-lock" viewBox="0 0 48 58" aria-hidden="true"><path d="M12 25v-7C12 8 17 3 24 3s12 5 12 15v7h-7v-7c0-5-2-7-5-7s-5 2-5 7v7Z"/><rect x="5" y="22" width="38" height="32" rx="7"/><circle cx="24" cy="35" r="4"/><path d="m24 38-2 7h4Z"/></svg>`;
+    grid.innerHTML = REGIONS.map((r) => {
       const unlocked = this.save.best >= r.unlockAt;
       const selected = this.save.region === r.id;
-      const progress = r.unlockAt ? Math.min(100, Math.floor(this.save.best / r.unlockAt * 100)) : 100;
-      const best = this.save.best.toLocaleString('en-US');
       const threshold = r.unlockAt.toLocaleString('en-US');
-      return `<article class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}">
-        <div class="region-art"><img class="thumb" src="assets/cute/world-${artwork[r.id]}.webp" alt=""><span class="region-number"><span class="region-prefix">WORLD </span>${String(index + 1).padStart(2, '0')}</span><span class="region-state">${selected ? 'YOUR WORLD' : unlocked ? 'UNLOCKED' : 'LOCKED'}</span></div>
-        <div class="region-details"><h3>${r.name}</h3><p>${r.desc}</p>
-          <p class="arena-boss">SHADOW SERPENT &bull; ${r.bossAt.toLocaleString('en-US')} SCORE</p>
-          <div class="arena-progress" role="progressbar" aria-label="${r.name} unlock progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
-          <p class="region-unlock">${unlocked ? 'World unlocked' : `Best ${best} / ${threshold}`}</p>
-          <button class="btn${selected ? ' gold' : ''}" data-region="${r.id}" aria-label="${selected ? 'Selected' : unlocked ? 'Select' : 'Locked'}: ${r.name}" ${unlocked ? '' : 'disabled'}>
-            ${selected ? 'SELECTED' : unlocked ? 'SELECT' : 'LOCKED'}
-          </button>
+      const status = selected ? 'SELECTED' : unlocked ? 'UNLOCKED' : `BEST ${threshold}`;
+      const accessibleStatus = unlocked ? 'World unlocked' : `Best ${best} / ${threshold}`;
+      const image = r.id === 'meadow' && selected ? 'meadow-selected' : artwork[r.id];
+      return `<article class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-world="${r.id}">
+        <div class="region-art"><img class="thumb" src="assets/cute/world-map-${image}.webp" alt="">${unlocked ? '' : lock}</div>
+        <div class="region-details"><div class="region-caption"><h3>${r.name}</h3>
+          <p class="region-unlock"><span aria-hidden="true">${status}</span><span class="world-sr-only">${accessibleStatus}</span></p></div>
+          <button type="button" class="btn world-select" data-region="${r.id}" aria-label="${selected ? 'Selected' : unlocked ? 'Select' : 'Locked'}: ${r.name}${unlocked ? '' : `, best score ${threshold} required`}" aria-pressed="${selected}" ${unlocked ? '' : 'disabled'}>${selected ? 'SELECTED' : unlocked ? 'SELECT' : 'LOCKED'}</button>
         </div>
       </article>`;
     }).join('');
@@ -1312,31 +1505,64 @@ const UI = {
   /* ---------------- Shop ---------------- */
   renderSkins() {
     const skins = Sprites.skinDefs;
-    if (!skins.some((skin) => skin.id === this._previewSkin)) this._previewSkin = this.save.skin;
+    // The reference shop features Pink Cat while the starter Blue Snake stays
+    // equipped. A returning player with another equipped skin sees that skin.
+    if (!skins.some((skin) => skin.id === this._previewSkin)) {
+      this._previewSkin = this.save.skin === 'blue-snake' && skins.some((skin) => skin.id === 'pink-cat')
+        ? 'pink-cat' : this.save.skin;
+    }
     const selected = skins.find((skin) => skin.id === this._previewSkin) || skins[0];
     const owned = this.save.bought.includes(selected.id);
     const equipped = this.save.skin === selected.id;
     $('#skinName').textContent = selected.name;
     $('#skinDescription').textContent = selected.description;
-    $('#skinEffect').textContent = `${selected.effect.toUpperCase()} - COSMETIC ONLY`;
+    $('#skinEffect').textContent = 'COSMETIC ONLY';
+    $('#skinEffect').title = `${selected.effect}; cosmetic only`;
     $('#skinRarity').textContent = selected.rarity.toUpperCase();
     $('#skinRarity').dataset.rarity = selected.rarity;
     $('#skinCount').textContent = `${skins.filter((sk) => this.save.bought.includes(sk.id)).length} / ${skins.length} OWNED`;
+    const art = $('#skinIllustration');
+    const isFullPortrait = selected.id === 'pink-cat' || selected.id === 'blue-snake';
+    art.src = selected.id === 'pink-cat' ? 'assets/cute/skin-shop-spotlight-cat.webp'
+      : selected.id === 'blue-snake' ? 'assets/cute/home-mascot.webp'
+        : `assets/cute/skin-shop-portrait-${selected.id}.webp`;
+    art.classList.toggle('is-card-portrait', !isFullPortrait);
+    art.dataset.skin = selected.id;
     const action = $('#skinAction');
-    action.textContent = equipped ? 'IN USE' : owned ? 'USE SKIN' : `BUY FOR ${selected.price} COINS`;
+    action.dataset.state = equipped ? 'equipped' : owned ? 'owned' : 'buy';
+    action.innerHTML = equipped ? 'EQUIPPED' : owned ? 'USE SKIN'
+      : `BUY <span class="shop-buy-for">FOR </span><span class="coin-icon" aria-hidden="true"></span><span>${selected.price.toLocaleString('en-US')}</span>`;
+    action.setAttribute('aria-label', equipped ? `${selected.name} is equipped`
+      : owned ? `Equip ${selected.name}` : `Buy and equip ${selected.name} for ${selected.price} coins`);
     action.disabled = equipped;
     const trial = $('#skinTry');
     trial.disabled = owned;
     trial.textContent = owned ? 'OWNED' : 'TRY IN SOLO';
+    $('#skinPreview').setAttribute('aria-label', `In-game preview: ${selected.name}`);
+    const expanded = $('#skinPreviewToggle').getAttribute('aria-expanded') === 'true';
+    $('#skinPreviewToggle').setAttribute('aria-label', `${expanded ? 'Shrink' : 'Enlarge'} in-game preview of ${selected.name}`);
     Sprites.drawPreview($('#skinPreview'), selected.id);
 
     const grid = $('#skinGrid');
+    const board = $('#page-shop .shop-layout');
+    const scrollTop = board.scrollTop;
     const focusedSkin = grid.contains(document.activeElement) ? document.activeElement.dataset.previewSkin : null;
+    const shortNames = {
+      'blue-snake': 'BLUE', 'pink-cat': 'CAT', tiger: 'TIGER', 'snow-fox': 'FOX',
+      'emerald-viper': 'VIPER', 'golden-king': 'KING', 'crimson-shark': 'SHARK',
+      'frost-dragon': 'DRAGON', 'galaxy-worm': 'GALAXY', 'lava-serpent': 'LAVA',
+    };
     grid.innerHTML = skins.map((sk) => {
       const hasSkin = this.save.bought.includes(sk.id);
-      const label = this.save.skin === sk.id ? 'IN USE' : hasSkin ? 'OWNED' : `${sk.price} COINS`;
-      return `<button class="skin-card${sk.id === selected.id ? ' is-preview' : ''}${this.save.skin === sk.id ? ' is-equipped' : ''}" data-preview-skin="${sk.id}" aria-pressed="${sk.id === selected.id}">
-        <span class="skin-art"><img src="assets/skins/${sk.id}-head.png" alt=""></span><strong>${sk.name}</strong><small>${sk.rarity.toUpperCase()} &bull; ${label}</small>
+      const isEquipped = this.save.skin === sk.id;
+      const isSelected = selected.id === sk.id;
+      const label = isEquipped ? 'equipped' : hasSkin ? 'owned' : `${sk.price} coins`;
+      const badge = isEquipped ? (sk.id === 'blue-snake' ? 'IN USE' : 'EQUIPPED')
+        : isSelected ? (hasSkin ? 'OWNED' : 'SELECTED') : (sk.id === 'blue-snake' ? 'OWNED' : '');
+      return `<button type="button" class="skin-card${isSelected ? ' is-preview' : ''}${hasSkin ? ' is-owned' : ''}${isEquipped ? ' is-equipped' : ''}" data-preview-skin="${sk.id}" aria-pressed="${isSelected}" aria-label="${sk.name}, ${sk.rarity}, ${label}${isSelected ? ', selected for preview' : ''}">
+        ${badge ? `<span class="skin-badge" aria-hidden="true">${badge}</span>` : ''}
+        <span class="skin-art"><img src="assets/cute/skin-shop-card-${sk.id}.webp" alt=""></span>
+        <strong><span class="skin-short">${shortNames[sk.id] || sk.name}</span><span class="skin-full">${sk.name}</span></strong>
       </button>`;
     }).join('');
     grid.querySelectorAll('[data-preview-skin]').forEach((button) => {
@@ -1346,6 +1572,7 @@ const UI = {
         this.renderSkins();
       });
     });
+    board.scrollTop = scrollTop;
     if (focusedSkin) grid.querySelector(`[data-preview-skin="${focusedSkin}"]`)?.focus({ preventScroll: true });
   },
 
@@ -1371,7 +1598,12 @@ const UI = {
       AudioSys.coin();
       Analytics.skinBuy(skin.id, skin.price);
     } else AudioSys.click();
+    // The action becomes disabled once equipped; keep keyboard focus on a
+    // meaningful, still-operable control instead of dropping it on the body.
+    const actionHadFocus = document.activeElement === $('#skinAction');
     this.renderSkins();
+    if (actionHadFocus) $(`#skinGrid [data-preview-skin="${skin.id}"]`)?.focus({ preventScroll: true });
+    this.toast(`${skin.name} ${buying ? 'purchased and equipped' : 'equipped'}`);
   },
 
   trySkin() {
@@ -1381,9 +1613,8 @@ const UI = {
     this._lastMode = 'solo';
     this._pendingTrialSkin = skin.id;
     if (!this.save.tutorialSeen) {
-      this.save.tutorialSeen = true;
-      this.persist();
-      openModal('modalTutorial');
+      this._rememberTutorial();
+      this._openTutorial();
       return;
     }
     const trial = this._pendingTrialSkin;
@@ -1415,6 +1646,8 @@ const UI = {
     document.querySelectorAll('.coins').forEach((el) => {
       el.textContent = this.save.coins;
     });
+    $('#shopWallet').textContent = this.save.coins.toLocaleString('en-US');
+    $('#page-shop .topbar').classList.toggle('is-long', String(this.save.coins).length > 8);
   },
 
   refreshStats() {
@@ -1426,6 +1659,8 @@ const UI = {
     $('#profileTitle').textContent = level.title;
     $('#profileXp').textContent = `${level.inLevel} / ${level.needed} XP`;
     $('#profileXpFill').style.width = `${Math.max(0, Math.min(100, level.inLevel / level.needed * 100))}%`;
+    $('#profileXpBar').setAttribute('aria-valuemax', String(level.needed));
+    $('#profileXpBar').setAttribute('aria-valuenow', String(level.inLevel));
     $('#profileNextTitle').textContent = level.nextTitle ? `Next title: ${level.nextTitle.name} at level ${level.nextTitle.level}` : 'All local titles unlocked';
     $('#statBest').textContent = s.best;
     $('#statKills').textContent = s.kills;
@@ -1441,6 +1676,7 @@ const UI = {
       { name: 'Shadow Breaker', detail: 'Defeat the boss (tracked from 2.0)', earned: s.bosses >= 1 },
       { name: 'Zone Voyager', detail: 'Unlock all 5 arenas', earned: unlockedCount === REGIONS.length },
     ];
+    $('#profileAchievementCount').textContent = `${achievements.filter((item) => item.earned).length} / ${achievements.length} EARNED`;
     $('#achievementList').innerHTML = achievements.map((item) =>
       `<div class="achievement-row${item.earned ? ' is-earned' : ''}"><div><b>${item.name}</b><br><span>${item.detail}</span></div><span>${item.earned ? 'EARNED' : 'LOCKED'}</span></div>`
     ).join('');
@@ -1449,6 +1685,7 @@ const UI = {
       return entry && (entry.collected > 0 || entry.used > 0);
     }).length;
     const owned = Sprites.skinDefs.filter((item) => s.bought.includes(item.id)).length;
+    $('#profileItemCount').textContent = `${discovered} / ${AdventureCatalog.length} DISCOVERED`;
     $('#collectionSummary').textContent = `${discovered} / ${AdventureCatalog.length} items discovered  |  ${owned} / ${Sprites.skinDefs.length} skins owned`;
     $('#itemCollection').innerHTML = AdventureCatalog.map((item) => {
       const entry = s.collection.items[item.id] || {};
@@ -1462,6 +1699,7 @@ const UI = {
     const defeats = Number.isFinite(shadow.defeated) ? Math.max(0, Math.floor(shadow.defeated)) : 0;
     $('#collectionBoss').textContent = `SHADOW SERPENT  |  Encounters ${encounters}  |  Defeated ${defeats}`;
     const runs = s.history.filter((run) => run && typeof run === 'object').slice(0, 20);
+    $('#profileRunCount').textContent = `${runs.length} RECORDED`;
     $('#historyList').innerHTML = runs.length ? runs.map((run) => {
       const region = REGIONS.find((r) => r.id === run.region) || REGIONS[0];
       const mode = run.mode === 'online' ? 'Online room' : run.mode === 'challenge' ? 'Daily challenge' : 'Solo';
@@ -1499,7 +1737,7 @@ const UI = {
 
 /* ---------------- Small helpers ---------------- */
 function $(sel) { return document.querySelector(sel); }
-const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalSeason', 'modalQuests']);
+const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalSeason', 'modalQuests', 'modalTutorial']);
 function openModal(id) {
   const modal = $(`#${id}`);
   if (FOCUS_MANAGED_MODALS.has(id) && !modal.classList.contains('show')) modal._returnFocus = document.activeElement;

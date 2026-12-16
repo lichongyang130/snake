@@ -1,0 +1,130 @@
+/* The onboarding artwork is separated from real text and buttons so the
+   approved illustration remains interactive and adapts to smaller screens. */
+/* A touch highlight on the launching button should not flash over the guide. */
+#btnStart, #btnOnline, #btnPrivate, #skinTry, #btnChallengeStart, #btnReplayTutorial,
+#modalTutorial button { -webkit-tap-highlight-color: transparent; }
+.app:has(#modalTutorial.show) > #toast {
+  top: calc(8px + env(safe-area-inset-top, 0px)); font-size: clamp(11px, 1.5vw, 15px);
+}
+#modalTutorial {
+  padding: 0;
+  background: url('../assets/cute/tutorial-backdrop.webp') center / cover no-repeat,
+    linear-gradient(#2d202ba0, #2d202ba0), url('../assets/cute/home-meadow.webp') center / cover no-repeat;
+  backdrop-filter: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#modalTutorial .tutorial-stage {
+  position: relative; flex: none;
+  width: min(100%, 177.7778vh); max-height: 100%; aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  color: #4f2b20; text-align: center;
+}
+#modalTutorial .tutorial-panel {
+  position: absolute; left: 21.64%; top: 13.89%; width: 56.72%; height: 74.58%;
+  background: url('../assets/cute/tutorial-panel.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 5px 7px #25181766);
+  pointer-events: none;
+}
+#modalTutorial .tutorial-title {
+  position: absolute; z-index: 2; left: 32.34%; top: 7.64%; width: 35.31%;
+  margin: 0; line-height: 0; pointer-events: none;
+}
+#modalTutorial .tutorial-title img { display: block; width: 100%; height: auto; }
+#modalTutorial .tutorial-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+#modalTutorial .tutorial-scene {
+  position: absolute; left: 26.17%; top: 20.97%; width: 27.34%; height: 43.19%;
+  object-fit: fill; pointer-events: none;
+}
+#modalTutorial .tutorial-basics {
+  position: absolute; left: 54.35%; top: 29%; width: 19.5%; height: 31.5%;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+#modalTutorial .tutorial-basic { min-width: 0; }
+#modalTutorial .tutorial-basic-heading { display: flex; align-items: center; justify-content: center; gap: .45cqw; transform: translateX(-1.7cqw); }
+#modalTutorial .tutorial-basic-heading img { display: block; flex: none; width: 3.7cqw; height: 3.2cqw; object-fit: contain; }
+#modalTutorial h3, #modalTutorial p { margin: 0; padding: 0; }
+#modalTutorial h3 { color: #4c271c; font-size: 1.65cqw; line-height: 1.05; font-weight: 800; white-space: nowrap; }
+#modalTutorial p { color: #38291f; font-size: 1.18cqw; line-height: 1.14; font-weight: 400; }
+#modalTutorial .tutorial-touch-hint { display: none; }
+#modalTutorial .tutorial-features {
+  position: absolute; left: 25.4%; top: 63.2%; width: 49.2%;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start;
+}
+#modalTutorial .tutorial-feature { min-width: 0; }
+#modalTutorial .tutorial-feature img { display: block; width: 4.1cqw; height: 4.1cqw; object-fit: contain; margin: 0 auto .15cqw; }
+#modalTutorial .tutorial-feature h3 { font-size: 1.65cqw; line-height: 1.08; }
+#modalTutorial .tutorial-feature p { margin-top: .22cqw; font-size: 1.18cqw; line-height: 1.1; }
+#modalTutorial .tutorial-button {
+  position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center;
+  margin: 0; padding: 0 10px; border: .2cqw solid; border-radius: 999px;
+  color: white; font-family: inherit; font-weight: 1000; text-align: center;
+  text-shadow: 0 2px 0 #a85847aa, 0 3px 4px #7b493b66;
+  cursor: pointer; line-height: .94;
+}
+#modalTutorial .tutorial-button:hover { filter: brightness(1.04); }
+#modalTutorial .tutorial-button:active { transform: translateY(2px); }
+#modalTutorial .tutorial-button:focus-visible { outline: 3px solid #663c47; outline-offset: 3px; }
+#modalTutorial .tutorial-skip {
+  left: 29.55%; top: 82.1%; width: 17.6%; height: 10.1%;
+  border-color: #bd7180; font-size: 2.4cqw;
+  background: linear-gradient(#ffaab7 0%, #ff91a4 58%, #fb8295 100%);
+  box-shadow: inset 0 2px 0 #ffdde1, inset 0 -3px 0 #dd7083aa, 0 4px 0 #a75a63, 0 7px 8px #33252766;
+}
+#modalTutorial .tutorial-start {
+  left: 51.72%; top: 81.5%; width: 18.9%; height: 11.8%;
+  border-color: #bd8e39; font-size: 1.98cqw;
+  background: linear-gradient(#ffe577 0%, #ffcf3d 56%, #ffb92f 100%);
+  box-shadow: inset 0 2px 0 #fff7b6, inset 0 -4px 0 #dd9225aa, 0 5px 0 #ac7032, 0 8px 9px #33252766;
+}
+@media (pointer: coarse) {
+  #modalTutorial .tutorial-fine-hint { display: none; }
+  #modalTutorial .tutorial-touch-hint { display: inline; }
+}
+
+/* Preserve the reference composition where it fits; on a phone, reflow the
+   same real content and keep both controls large and reachable by scrolling. */
+@media (max-width: 1000px), (max-aspect-ratio: 1/1), (max-height: 560px) {
+  #modalTutorial {
+    align-items: flex-start; justify-content: center;
+    padding: max(36px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: linear-gradient(#55435099, #243721a8), url('../assets/cute/home-meadow.webp') center / cover no-repeat;
+  }
+  #modalTutorial .tutorial-stage {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 8px;
+    width: min(100%, 570px); max-height: none; min-height: 0; aspect-ratio: auto;
+    margin: auto; padding: 31px 19px 0;
+  }
+  #modalTutorial .tutorial-panel { left: 0; right: 0; top: 0; bottom: 24px; width: auto; height: auto; }
+  #modalTutorial .tutorial-title {
+    position: relative; left: auto; top: auto; width: min(86%, 390px);
+    grid-column: 1 / -1; margin: -53px auto 0;
+  }
+  #modalTutorial .tutorial-scene { position: relative; left: auto; top: auto; width: 100%; height: auto; align-self: center; }
+  #modalTutorial .tutorial-basics {
+    position: relative; left: auto; top: auto; width: 100%; height: auto;
+    align-self: stretch; justify-content: space-around; gap: 7px;
+  }
+  #modalTutorial .tutorial-basic-heading { gap: 3px; transform: none; }
+  #modalTutorial .tutorial-basic-heading img { width: clamp(25px, 7vw, 40px); height: clamp(25px, 7vw, 40px); }
+  #modalTutorial h3 { font-size: clamp(14px, 3.5vw, 20px); }
+  #modalTutorial p { font-size: clamp(12px, 3vw, 14px); line-height: 1.18; }
+  #modalTutorial .tutorial-features {
+    position: relative; left: auto; top: auto; width: 100%; grid-column: 1 / -1; gap: 5px;
+  }
+  #modalTutorial .tutorial-feature img { width: 36px; height: 36px; margin: 0 auto 2px; }
+  #modalTutorial .tutorial-feature h3 { font-size: clamp(11px, 3vw, 16px); line-height: 1.12; white-space: normal; }
+  #modalTutorial .tutorial-feature p { margin-top: 3px; font-size: clamp(12px, 2.9vw, 13px); line-height: 1.15; }
+  #modalTutorial .tutorial-button {
+    position: relative; left: auto; top: auto; width: 100%; height: auto; min-height: 48px;
+    border-width: 2px; font-size: 18px;
+  }
+  #modalTutorial .tutorial-start { font-size: 16px; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  #modalTutorial .tutorial-scene { width: min(100%, 195px); justify-self: center; }
+}

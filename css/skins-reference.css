@@ -1,0 +1,323 @@
+/* Skin shop references 04/27/43/44/74/81: separate artwork and live controls.
+   The illustrated portraits are decorative; the canvas shows actual game art. */
+#page-shop {
+  color: #6b3523;
+  font-family: 'Fredoka Game', system-ui, sans-serif;
+  font-weight: 700;
+  background: #eebcaa url('../assets/cute/skin-shop-room.webp') center / cover no-repeat;
+}
+#page-shop .shop-reference-stage {
+  position: absolute; left: 50%; top: 50%; width: min(100%, 179.167dvh);
+  aspect-ratio: 1376 / 768; transform: translate(-50%, -50%); container-type: size;
+  background: transparent;
+}
+#page-shop .heading {
+  position: absolute; z-index: 6; left: 2%; top: 3.2%; width: 51%; max-width: none;
+  display: flex; align-items: flex-start; gap: 5.7%; margin: 0; color: #6d3324; text-shadow: none;
+}
+#page-shop .heading .shop-back {
+  display: grid; place-items: center; flex: none; width: 9.6%; height: auto; aspect-ratio: 1;
+  padding: 0 0 .1em; border: 2px solid #cba27a; border-radius: 38%;
+  background: linear-gradient(#fff9e6, #ffedd3); color: #713720;
+  box-shadow: inset 0 2px #fffdf3, 0 4px 0 #b7835f, 0 6px 8px #70463155;
+  font: 700 4.2cqw/1 'Fredoka Game', system-ui, sans-serif;
+}
+#page-shop #shopTitle { min-width: 0; margin: 0; font: inherit; line-height: 1; }
+#page-shop .shop-title-desktop {
+  display: block; white-space: nowrap; color: #ffa99b; font-size: 5.25cqw; letter-spacing: -.045em;
+  -webkit-text-stroke: .15cqw #773b2d; paint-order: stroke fill;
+  text-shadow: 0 .18cqw #793728, 0 .37cqw #fff2d8, 0 .55cqw #8e5c43, 0 .75cqw .2cqw #794a3c55;
+}
+#page-shop .shop-title-desktop i { color: #ffdb71; font-size: .48em; font-style: normal; letter-spacing: 0; }
+#page-shop .shop-title-mobile { display: none; }
+#page-shop .topbar {
+  z-index: 7; top: 9.2%; right: 2.2%; max-width: 11.6%; min-height: 5.8%;
+  display: flex; align-items: center; gap: .35em; padding: .2em .8em .2em .25em;
+  border: 2px solid #c89569; border-radius: 999px; background: linear-gradient(#fff9e9, #f6dfc1);
+  color: #733b24; box-shadow: inset 0 2px #fff, 0 3px 0 #ae7e57, 0 4px 8px #6d433e66;
+  font-size: 1.8cqw; line-height: 1; font-variant-numeric: tabular-nums;
+}
+#page-shop .topbar .coins { min-width: 0; overflow-wrap: anywhere; }
+#page-shop .topbar.is-long { font-size: min(1.05vw, 1.88dvh); }
+#page-shop .topbar .coin-icon, #page-shop .skin-actions .coin-icon {
+  flex: none; width: 1.45em; height: 1.45em; border: .11em solid #b9761d;
+  background: radial-gradient(circle at 35% 28%, #ffed9d 0 18%, #ffcf46 43%, #e88e17 80%);
+  box-shadow: inset 0 0 0 .12em #ffd558, 0 2px 0 #ab671c;
+}
+#page-shop .shop-layout { position: absolute; inset: 0; display: block; gap: 0; }
+#page-shop .skin-showcase {
+  position: absolute; inset: 0 auto 0 0; width: 55.6%; height: 100%; min-height: 0;
+  display: block; padding: 0; overflow: visible; border: 0; border-radius: 0;
+  background: none; box-shadow: none; color: inherit; pointer-events: none;
+}
+#page-shop .skin-scene { position: absolute; inset: 0; overflow: visible; }
+#page-shop .shop-swatch { position: absolute; top: 19%; width: 13%; height: 16%; object-fit: contain; }
+#page-shop .shop-swatch-pink { left: 1.5%; }
+#page-shop .shop-swatch-yellow { left: 14%; }
+#page-shop #skinIllustration {
+  position: absolute; left: 9%; top: 18%; width: 69%; height: 62%;
+  object-fit: contain; filter: drop-shadow(0 6px 4px #876f5550);
+}
+#page-shop #skinIllustration[data-skin='blue-snake'] { left: 11%; top: 20%; width: 68%; height: 59%; }
+#page-shop #skinIllustration.is-card-portrait {
+  left: 19%; top: 26%; width: 50%; height: 47%; padding: 1.3%; object-fit: cover;
+  border: .25cqw solid #fff4de; border-radius: 2.5cqw;
+  background: #fff1d8; box-shadow: 0 .4cqw 0 #b88564, 0 .8cqw 1cqw #8c655c55;
+}
+#page-shop .skin-art-caption {
+  position: absolute; left: 3%; top: 77%; padding: .25em .4em; border-radius: .35em;
+  background: #fff8e6d9; color: #77513a; font: 700 .65cqw/1 system-ui, sans-serif;
+}
+#page-shop .skin-game-preview {
+  position: absolute; z-index: 5; left: 79%; top: 71.5%; width: 18.5%; height: 8%;
+  display: flex; align-items: center; gap: 2%; padding: 2% 2.5%;
+  border: 2px solid #d7ad82; border-radius: .8cqw; background: #fff8e6f5;
+  box-shadow: inset 0 1px white, 0 2px 0 #bd8a67, 0 3px 6px #79584940;
+  text-align: left; pointer-events: auto;
+}
+#page-shop .skin-game-label { flex: 0 0 32%; font: 700 .58cqw/1.1 system-ui, sans-serif; color: #8e5b3d; }
+#page-shop .skin-game-label b { display: inline-block; font-size: 1.25em; }
+#page-shop .skin-game-image { display: block; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+#page-shop .skin-game-preview.is-expanded {
+  z-index: 10; left: 34%; top: 43%; width: 54%; height: 29%; padding: 2%;
+  flex-direction: column; align-items: stretch; border-radius: 1.3cqw;
+}
+#page-shop .skin-game-preview.is-expanded .skin-game-label { flex: none; font-size: 1cqw; }
+#page-shop .skin-game-preview.is-expanded .skin-game-image { height: auto; }
+#page-shop #skinPreview {
+  position: static; display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
+  margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; object-fit: contain;
+  transform: scale(1.2);
+}
+#page-shop .skin-info { display: contents; }
+#page-shop .showcase-details h2, #page-shop #skinDescription, #page-shop .skin-trial-note {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+#page-shop .shop-meta {
+  position: absolute; top: 76.5%; left: 57%; width: 21%;
+  color: #6c3420; font: 700 1.02cqw/1.15 'Fredoka Game', system-ui, sans-serif; text-align: center;
+}
+#page-shop .shop-meta::before { content: '* '; }
+#page-shop .shop-meta #skinRarity, #page-shop .shop-meta > span[aria-hidden] { display: none; }
+#page-shop .shop-wallet-copy { display: none; }
+#page-shop .skin-actions {
+  position: absolute; z-index: 5; left: 8.8%; top: 80.1%; width: 82%; height: 16.2%;
+  display: flex; align-items: center; gap: 3%; margin: 0; padding: 2.4% 3.2%;
+  border: .24cqw solid #cfaa80; border-radius: 5cqw; background: linear-gradient(#fff9e6, #fae7c9);
+  box-shadow: inset 0 .2cqw #fffdf3, 0 .45cqw 0 #b18564, 0 .65cqw 1cqw #77573c66;
+  pointer-events: auto;
+}
+#page-shop .skin-actions .btn {
+  flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; align-items: center; justify-content: center; gap: .12em;
+  padding: .12em .15em; border: .2cqw solid #b55d65; border-radius: 3cqw;
+  background: linear-gradient(#ffafbb 0%, #ff7588 54%, #fa6178 100%); color: #fff9ec;
+  font: 700 2.55cqw/1 'Fredoka Game', system-ui, sans-serif; text-shadow: 0 .12cqw #a44c51;
+  box-shadow: inset 0 .25cqw #fff8, inset 0 -.25cqw #dd50677a, 0 .3cqw 0 #ad5960, 0 .4cqw .5cqw #8d5b4a55;
+}
+#page-shop .skin-actions .btn[data-state='owned'] {
+  border-color: #c8913e; background: linear-gradient(#ffefae, #ffcc67); color: #764627; text-shadow: none;
+  box-shadow: inset 0 .2cqw #fff9, 0 .3cqw 0 #ba8740;
+}
+#page-shop .skin-actions .btn[data-state='equipped'] {
+  border-color: #60ad8e; background: linear-gradient(#c8f7df, #8de0be); color: #6c492f; text-shadow: none;
+  box-shadow: inset 0 .2cqw #fff9, 0 .3cqw 0 #67a789;
+}
+#page-shop .skin-actions .btn.secondary {
+  border-color: #5ca98d; background: linear-gradient(#c9f5df, #88ddba); color: #fffdf0;
+  text-shadow: 0 .12cqw #528a72; box-shadow: inset 0 .2cqw #fff9, 0 .3cqw 0 #5a9f81, 0 .4cqw .5cqw #7c684255;
+}
+#page-shop .skin-actions .btn.secondary:disabled {
+  border-color: #bea99c; background: #e7dfd4; color: #9e8b7e; text-shadow: none;
+  box-shadow: inset 0 .15cqw #fff9, 0 .25cqw 0 #bba99a;
+}
+#page-shop .skin-actions .btn:hover:not(:disabled) { filter: brightness(1.06); }
+#page-shop .shop-buy-for { display: none; }
+
+#page-shop .collection-panel {
+  position: absolute; left: 55.6%; top: 5.7%; width: 41.5%; height: 91.1%;
+  display: block; padding: 0; overflow: visible; border: .27cqw solid #cba37d; border-radius: 4.6cqw;
+  background: linear-gradient(#fff9e8, #f7e8cc); color: #743c26;
+  box-shadow: inset 0 0 0 .25cqw #fffdf0, 0 .45cqw 0 #ae7957, 0 .8cqw .9cqw #67433166;
+}
+#page-shop .collection-heading { position: absolute; inset: 0 0 auto; height: 16%; display: flex; align-items: center; justify-content: center; gap: 0; }
+#page-shop .collection-heading h2 {
+  margin: 0; color: #aa755d; font: 700 3.05cqw/1 'Fredoka Game', system-ui, sans-serif; text-shadow: 0 2px #fff9eb;
+}
+#page-shop .collection-flourish {
+  position: absolute; left: 40%; top: -25%; width: 20%; padding: .12em 0;
+  border: .2cqw solid #c99d79; border-bottom: 0; border-radius: 50% 50% 0 0; background: #fff8e7;
+  color: #eeb85e; font-size: 1.2cqw; text-align: center; text-shadow: 0 1px #a56a35;
+}
+#page-shop .collection-separator, #page-shop #skinCount { display: none; }
+#page-shop #skinGrid {
+  position: absolute; inset: 15.5% 7.5% 8.9%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr)); align-content: stretch; gap: 2.2% 3%;
+  min-height: 0; margin: 0; padding: 0; overflow: visible; background: #a96e48;
+  border-radius: 1.3cqw; box-shadow: 0 0 0 1.5cqw #a96e48, inset 0 .35cqw .6cqw #60351e66;
+}
+#page-shop #skinGrid .skin-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  width: 100%; height: 100%; min-height: 0; padding: 4% 4% 2%;
+  border: .2cqw solid #d7b18c; border-radius: 1.7cqw;
+  background: linear-gradient(#fff7e4, #f6e7cd); color: #71341e;
+  box-shadow: inset 0 .2cqw #fffdf2, 0 .3cqw 0 #aa7958, 0 .45cqw .45cqw #69432f55;
+}
+#page-shop #skinGrid .skin-card.is-preview {
+  border-color: #ffc95c; background: linear-gradient(#fff9dd, #ffe2ac);
+  box-shadow: 0 0 0 .23cqw #fff3b8, 0 0 1.1cqw .3cqw #ffc54c, 0 .3cqw 0 #ae7954;
+}
+#page-shop #skinGrid .skin-card:hover { filter: brightness(1.06); }
+#page-shop #skinGrid .skin-card[data-preview-skin='blue-snake'] {
+  position: absolute; left: -42%; top: 40%; width: 28%; height: 33%; z-index: 5;
+}
+#page-shop #skinGrid .skin-art {
+  display: block; flex: 1; width: 100%; min-height: 0; height: auto; margin: 0 0 2%;
+  overflow: hidden; border: .1cqw solid #dfc4a8; border-radius: 1.1cqw; background: #f4dec5;
+  box-shadow: inset 0 .15cqw .3cqw #b98f6855;
+}
+#page-shop #skinGrid .skin-art img { display: block; width: 100%; height: 100%; margin: 0; object-fit: cover; filter: none; }
+#page-shop #skinGrid .skin-card strong { flex: none; width: 100%; color: #70341f; font: 700 1.7cqw/1.05 'Fredoka Game', system-ui, sans-serif; text-align: center; }
+#page-shop .skin-full { display: none; }
+#page-shop #skinGrid .skin-badge {
+  position: absolute; z-index: 2; left: 10%; right: 10%; top: -3%; padding: .2em .1em;
+  border: .14cqw solid #cf9f68; border-radius: .6cqw; background: #ffe2ad; color: #724122;
+  font: 700 .9cqw/1 'Fredoka Game', system-ui, sans-serif; text-align: center; white-space: nowrap;
+  box-shadow: inset 0 1px #fff8dd;
+}
+#page-shop #skinGrid .skin-card.is-equipped:not([data-preview-skin='blue-snake']) .skin-badge,
+#page-shop #skinGrid .skin-card.is-preview.is-owned:not(.is-equipped) .skin-badge { background: #d5f6db; border-color: #7dbf9d; }
+#page-shop .supply-shop-link {
+  position: absolute; left: 8%; right: 8%; bottom: 1%; width: 84%; height: 6%; min-height: 0;
+  display: flex; justify-content: center; gap: .5em; margin: 0; padding: .2em .6em;
+  border: 1px solid #d7b68e; border-radius: 999px; background: #fff4d8; color: #8a5636;
+  box-shadow: inset 0 1px white; font: 700 .9cqw/1 system-ui, sans-serif; text-align: center;
+}
+#page-shop .supply-shop-link span { float: none; margin: 0; }
+#page-shop .supply-link-icon { width: auto; height: auto; background: none; color: #d59b4e; font-size: 1.2em; }
+#page-shop .supply-link-label { flex: 0 1 auto; }
+#page-shop .supply-link-label small { display: none; }
+#page-shop button { -webkit-tap-highlight-color: transparent; }
+#page-shop button:focus-visible { outline: 4px solid #844c3c; outline-offset: 3px; }
+#page-shop #skinPreviewToggle:focus-visible { outline-offset: -4px; }
+.app:has(#page-shop.active):not(:has(#modalSupplies.show)) > #toast {
+  top: max(32px, env(safe-area-inset-top, 0px)); width: min(480px, 90%); padding: .7em 1em;
+  border-color: #dba7a3; border-radius: 14px; background: #ffe1dff7; color: #75422f;
+  box-shadow: inset 0 0 0 2px #fff5ec, 0 4px 0 #bb8b84, 0 6px 12px #784b3d55;
+  font-size: clamp(12px, 1.4vw, 20px);
+}
+
+/* Compact screens follow the portrait card sheet; the panel itself scrolls. */
+@media (max-width: 899px), (max-height: 500px), (max-aspect-ratio: 1/1) {
+  #page-shop { background: #a6ded5 url('../assets/cute/world-map-mobile.webp') center / cover no-repeat; }
+  #page-shop .shop-reference-stage { inset: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; background: none; }
+  #page-shop .heading { left: 4%; top: max(12px, 1.8dvh, env(safe-area-inset-top, 0px)); width: 65%; max-width: 65%; align-items: center; gap: clamp(10px, 3.7vw, 28px); }
+  #page-shop .heading .shop-back {
+    width: clamp(44px, 9vw, 68px); border-radius: 15px; background: linear-gradient(#ffe9e8, #f6b8c3);
+    font-size: clamp(28px, 6vw, 46px);
+  }
+  #page-shop #shopTitle { overflow: hidden; }
+  #page-shop .shop-title-desktop { display: none; }
+  #page-shop .shop-title-mobile { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #763c27; font: 800 clamp(15px, 3.7vw, 29px)/1 system-ui, sans-serif; letter-spacing: 0; }
+  #page-shop .topbar {
+    top: max(15px, env(safe-area-inset-top, 0px)); right: 4%; max-width: 27%; min-height: 42px;
+    padding: 5px 8px; gap: 4px; font-size: clamp(10px, 2.1vw, 15px); line-height: 1.1;
+  }
+  #page-shop .topbar.is-long { font-size: clamp(9px, 2vw, 12px); }
+  #page-shop .topbar .coin-icon { width: 1.35em; height: 1.35em; }
+  #page-shop .shop-layout {
+    position: absolute; inset: clamp(76px, 8.72dvh, 120px) 4% max(12px, 2.5dvh, env(safe-area-inset-bottom, 0px));
+    display: block; padding: clamp(12px, 4.3vw, 33px) clamp(12px, 3vw, 23px) clamp(12px, 3vw, 23px); overflow-y: auto; overscroll-behavior: contain;
+    border: 2px solid #c78d66; border-radius: clamp(20px, 5vw, 40px);
+    background: linear-gradient(#fff9e9, #ffead4); box-shadow: inset 0 0 0 3px #fffaf0, 0 5px 0 #ad805e, 0 8px 12px #58867455;
+  }
+  #page-shop .skin-showcase {
+    position: relative; inset: auto; width: 100%; height: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+    gap: clamp(10px, 2.8vw, 22px); padding: 0; pointer-events: auto;
+  }
+  #page-shop .skin-scene {
+    position: relative; inset: auto; width: 100%; aspect-ratio: 340 / 330; overflow: hidden;
+    border-radius: clamp(12px, 2.5vw, 20px); background: #fbe3bb url('../assets/cute/skin-shop-room.webp') 18% center / auto 100% no-repeat;
+  }
+  #page-shop .shop-swatch { top: 0; width: 22%; height: 28%; }
+  #page-shop .shop-swatch-pink { left: 0; }
+  #page-shop .shop-swatch-yellow { left: 18%; }
+  #page-shop #skinIllustration, #page-shop #skinIllustration[data-skin='blue-snake'] {
+    left: -6%; top: 4%; width: 110%; height: 95%; object-fit: contain; filter: drop-shadow(0 3px 2px #876f5530);
+  }
+  #page-shop #skinIllustration.is-card-portrait {
+    left: 9%; top: 13%; width: 82%; height: 74%; padding: 2%; object-fit: cover;
+    border: 3px solid #fff2dc; border-radius: 14px; box-shadow: 0 3px 0 #b88767;
+  }
+  #page-shop .skin-art-caption { left: auto; right: 3%; top: 3%; font-size: clamp(7px, 1vw, 9px); }
+  #page-shop .skin-game-preview {
+    left: 2%; top: auto; bottom: 2%; width: max(78px, 45%); height: 20%; min-height: 44px; padding: 3px;
+    gap: 2px; border: 1px solid #d7ad82; border-radius: 8px;
+  }
+  #page-shop .skin-game-label { flex-basis: 38%; font-size: clamp(7px, 1vw, 9px); }
+  #page-shop .skin-game-preview.is-expanded { left: 6%; top: 8%; bottom: auto; width: 88%; height: 84%; padding: 6%; border-radius: 12px; }
+  #page-shop .skin-game-preview.is-expanded .skin-game-label { flex: none; font-size: clamp(10px, 1.8vw, 14px); }
+  #page-shop .skin-info { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding-top: clamp(2px, 3vw, 21px); }
+  #page-shop .showcase-details h2 {
+    position: static; width: auto; height: auto; margin: 0 0 clamp(5px, 1.4vw, 11px); overflow: visible; clip: auto;
+    color: #733d29; font: 700 clamp(14px, 2.9vw, 22px)/1.1 system-ui, sans-serif; text-transform: uppercase; white-space: normal;
+  }
+  #page-shop .shop-meta { position: static; width: auto; color: #733d29; font: 700 clamp(8px, 1.5vw, 12px)/1.25 system-ui, sans-serif; text-align: left; }
+  #page-shop .shop-meta::before { content: none; }
+  #page-shop .shop-meta #skinRarity, #page-shop .shop-meta > span[aria-hidden] { display: inline; }
+  #page-shop .shop-wallet-copy {
+    display: block; margin: clamp(8px, 3.7vw, 29px) 0 clamp(8px, 3.7vw, 29px);
+    color: #733d29; font: 700 clamp(9px, 1.8vw, 14px)/1.25 system-ui, sans-serif; overflow-wrap: anywhere;
+  }
+  #page-shop .skin-actions {
+    position: static; width: 100%; height: auto; display: flex; flex-direction: column; align-items: stretch;
+    gap: clamp(8px, 2.5vw, 19px); padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  }
+  #page-shop .skin-actions .btn {
+    flex: none; width: 100%; height: clamp(44px, 8.2vw, 64px); padding: .3em .4em; border: 2px solid #bd7178; border-radius: clamp(12px, 2.4vw, 18px);
+    background: linear-gradient(#ffe1e6, #f5aec0); color: #70412e; text-shadow: none;
+    box-shadow: inset 0 2px #fff9, 0 3px 0 #af8580, 0 5px 8px #74504755;
+    gap: .3em; font: 700 clamp(10px, 2.2vw, 17px)/1.1 system-ui, sans-serif;
+  }
+  #page-shop .skin-actions .btn .coin-icon { display: none; }
+  #page-shop .shop-buy-for { display: inline; }
+  #page-shop .skin-actions .btn.secondary { background: linear-gradient(#d6f8e5, #a1e8cc); color: #70412e; text-shadow: none; border-color: #6ab69b; }
+  #page-shop .skin-actions .btn.secondary:disabled { background: #e7dfd4; color: #998a7e; border-color: #c6b5aa; }
+  #page-shop .collection-panel { position: static; width: auto; height: auto; display: block; padding: 0; margin-top: clamp(20px, 6vw, 43px); border: 0; border-radius: 0; background: none; box-shadow: none; }
+  #page-shop .collection-heading { position: static; height: auto; display: flex; align-items: baseline; justify-content: flex-start; gap: .5em; color: #743d28; }
+  #page-shop .collection-heading h2 { margin: 0; color: inherit; font: 700 clamp(13px, 2.7vw, 20px)/1.2 system-ui, sans-serif; text-shadow: none; }
+  #page-shop .collection-flourish { display: none; }
+  #page-shop .collection-separator, #page-shop #skinCount { display: inline; color: inherit; font: 700 clamp(11px, 2.5vw, 19px)/1.2 system-ui, sans-serif; white-space: nowrap; }
+  #page-shop #skinGrid {
+    position: static; inset: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none;
+    align-content: start; gap: clamp(9px, 2.4vw, 18px) clamp(9px, 3.7vw, 28px);
+    margin: clamp(13px, 2.8vw, 22px) 0 0; padding: 0 clamp(0px, 1.3vw, 10px); overflow: visible;
+    border-radius: 0; background: none; box-shadow: none;
+  }
+  #page-shop #skinGrid .skin-card, #page-shop #skinGrid .skin-card[data-preview-skin='blue-snake'] {
+    position: relative; inset: auto; z-index: auto; width: 100%; height: auto; min-height: 78px; aspect-ratio: 1.22;
+    padding: 3.5%; border: 2px solid #d9ae8c; border-radius: clamp(10px, 2.3vw, 18px);
+    background: linear-gradient(#fff9ed, #fae8d2); box-shadow: inset 0 1px white;
+  }
+  #page-shop #skinGrid .skin-card.is-preview { border-color: #e1a64e; box-shadow: inset 0 0 0 2px #ffefc3, 0 0 7px #ffce73aa; }
+  #page-shop #skinGrid .skin-art { margin-bottom: 4%; border: 0; border-radius: clamp(7px, 1.5vw, 12px); box-shadow: none; }
+  #page-shop #skinGrid .skin-card strong { font: 700 clamp(8px, 1.25vw, 10px)/1.1 system-ui, sans-serif; text-transform: uppercase; }
+  #page-shop .skin-short { display: none; }
+  #page-shop .skin-full { display: inline; }
+  #page-shop #skinGrid .skin-badge {
+    top: -3%; left: 7%; right: 7%; padding: .2em .1em; border-width: 1px; border-radius: 5px;
+    font: 700 clamp(7px, 1.2vw, 10px)/1 system-ui, sans-serif;
+  }
+  #page-shop .supply-shop-link {
+    position: static; width: 100%; height: auto; min-height: 44px; justify-content: center; gap: .5em;
+    margin: clamp(10px, 2.5vw, 20px) 0 0; padding: 8px; border: 0; background: none; box-shadow: none;
+    color: #78432c; font: 700 clamp(10px, 1.8vw, 14px)/1.2 system-ui, sans-serif;
+  }
+  #page-shop .supply-link-icon { font-size: 16px; }
+}
+
+/* A desktop-style tablet still needs a finger-sized supplies button. */
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 501px) and (min-aspect-ratio: 1/1) {
+  #page-shop #skinGrid { bottom: 11.5%; }
+  #page-shop .supply-shop-link { min-height: 44px; }
+}

@@ -1,0 +1,253 @@
+/* Item guide and starter supplies: live controls over separate storybook art.
+   The open book and shop scene are decoration, not screenshots of the UI. */
+#btnGuideHome, #btnGuideGame, #modalGuide button, #modalSupplies button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#modalGuide {
+  background: #f8d5c6 url('../assets/cute/meadow.webp') center / cover no-repeat;
+  backdrop-filter: none; outline: none;
+}
+#modalGuide .guide-stage {
+  position: relative; width: min(100%, 179.1667vh); height: min(100%, 55.814vw);
+  container-type: size; color: #713c29; text-align: center;
+}
+#modalGuide .guide-close {
+  position: absolute; z-index: 5; left: 3.5%; top: 3.8%; width: 13.5%; height: 9.4%;
+  display: grid; place-items: center; padding: 0; border: .22cqw solid #519e81;
+  border-radius: 2.4cqw; background: linear-gradient(#d4f9e1, #85d9b6);
+  box-shadow: inset 0 .2cqw #fff9, 0 .35cqw 0 #619e7e, 0 .65cqw .65cqw #674a3c55;
+  color: #fffdf1; font: 700 3.1cqw/1 'Fredoka Game', system-ui, sans-serif;
+  -webkit-text-stroke: .1cqw #437d66; paint-order: stroke fill;
+  text-shadow: 0 .16cqw #437d66;
+}
+#modalGuide .guide-close:hover { filter: brightness(1.06); }
+#modalGuide .guide-got-it { display: none; }
+#modalGuide .guide-heading {
+  position: absolute; z-index: 4; left: 29%; top: 1.5%; width: 46%; height: 14%;
+  display: flex; align-items: center; justify-content: center; gap: 2%;
+}
+#modalGuide .guide-heading h2 { margin: 0; color: #95e2c1; font: 700 5.25cqw/.95 'Fredoka Game', system-ui, sans-serif; letter-spacing: -.035em; white-space: nowrap; -webkit-text-stroke: .2cqw #6b3d30; paint-order: stroke fill; text-shadow: 0 .18cqw #71392d, 0 .36cqw #fff2df, 0 .55cqw #96674f, 0 .75cqw .2cqw #6a493d66; }
+#modalGuide .guide-title-mobile, #modalGuide .guide-mobile-subtitle { display: none; }
+#modalGuide .guide-count {
+  flex: none; width: 7.3cqw; height: 7.3cqw; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; transform: rotate(10deg);
+  border: .25cqw solid #a27cc2; border-radius: 38%; background: linear-gradient(#fff6b1, #ffd36d);
+  box-shadow: inset 0 0 0 .35cqw #fff3c6, 0 .25cqw 0 #8c69ac, 0 .45cqw .5cqw #704d5070;
+  color: #8a481e; font: 700 2.8cqw/.8 'Fredoka Game', system-ui, sans-serif;
+}
+#modalGuide .guide-count small { margin-top: .25em; font: 900 .9cqw/1 system-ui, sans-serif; }
+#modalGuide .guide-dialog {
+  position: absolute; z-index: 2; left: 4%; top: 16.5%; width: 92%; height: 81.5%;
+  max-height: none; margin: 0; padding: 5.8cqh 4cqw 10.5cqh 8.2cqw;
+  display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 1.6cqw;
+  border: 0; background: url('../assets/cute/item-guide-book.webp') center / 100% 100% no-repeat;
+}
+#modalGuide .guide-grid, #modalGuide .guide-detail {
+  min-width: 0; min-height: 0; border: .18cqw solid #c99a70; border-radius: 2cqw;
+  background: #fff9ebdb; box-shadow: inset 0 0 0 .25cqw #fffaf0b8;
+}
+#modalGuide .guide-grid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: .75cqw; padding: .85cqw; overflow: auto; overscroll-behavior: contain; text-align: center;
+}
+#modalGuide .guide-item {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: .4cqh; padding: .35cqw; margin: 0; border: .14cqw solid #dfbd98;
+  border-radius: 1.05cqw; background: linear-gradient(#fffdf4, #fff1da); color: #733b26;
+  box-shadow: inset 0 .12cqw #fff, 0 .1cqw 0 #e8d1b5; text-align: center;
+}
+#modalGuide .guide-item:hover, #modalGuide .guide-item[aria-pressed='true'] {
+  border-color: #7ab69a; background: linear-gradient(#f7fff2, #e0f5de);
+}
+#modalGuide .guide-item img { display: block; width: 5.1cqw; height: 5.1cqw; max-width: 52%; max-height: 58%; object-fit: contain; flex: none; filter: drop-shadow(0 .18cqw .12cqw #7d6a5540); }
+#modalGuide .guide-item-copy { display: block; min-width: 0; }
+#modalGuide .guide-item strong { display: block; color: inherit; font: 900 clamp(8px, .74cqw, 12px)/1.14 system-ui, sans-serif; text-transform: uppercase; }
+#modalGuide .guide-item small, #modalGuide .guide-inline-description { display: none; }
+#modalGuide .guide-detail {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1.5cqh; padding: 2cqh 1.8cqw; color: #713c29;
+}
+#modalGuide #guideDetailIcon { width: 10cqw; height: 10cqw; max-height: 28%; object-fit: contain; filter: drop-shadow(0 .3cqw .15cqw #80674e50); }
+#modalGuide .guide-detail h3 { margin: 1cqh 0 0; font: 900 1.55cqw/1.1 system-ui, sans-serif; text-transform: uppercase; }
+#modalGuide .guide-detail-type { margin: 0; color: #65af9c; font: 900 1.15cqw/1.1 system-ui, sans-serif; }
+#modalGuide .guide-detail-description { max-width: 20em; min-height: 3em; margin: 1cqh 0 0; color: #713c29; font: 800 1.15cqw/1.45 system-ui, sans-serif; }
+#modalGuide .guide-slot-example { display: flex; flex-direction: column; align-items: center; gap: .5cqh; margin-top: 1.1cqh; font: 900 1.15cqw/1 system-ui, sans-serif; }
+#modalGuide .guide-slot-example span { display: flex; justify-content: center; gap: 1cqw; }
+#modalGuide .guide-slot-example img { width: 3.8cqw; height: 3.8cqw; object-fit: contain; }
+#modalGuide .guide-slot-example small { color: #9a765f; font: 800 .72cqw/1.2 system-ui, sans-serif; }
+#modalGuide .guide-detail-note { margin: 0; color: #a37d61; font: 700 .72cqw/1.25 system-ui, sans-serif; }
+#modalGuide .guide-instructions { display: none; }
+#modalGuide .guide-mascot { position: absolute; z-index: 3; left: -2.8%; bottom: -1%; width: 16.5%; height: auto; transform: scaleX(-1); pointer-events: none; filter: drop-shadow(0 .4cqw .4cqw #604d4240); }
+#modalGuide .guide-announcement { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+#modalGuide :focus-visible, #modalSupplies :focus-visible { outline: 3px solid #a65c52; outline-offset: 2px; }
+
+/* The supply panel reproduces the full, empty and refund states using the
+   wallet and inventory in the local save. The whole option card is a button. */
+#modalSupplies {
+  background: #efd1bd url('../assets/cute/starter-supplies-scene.webp') center / cover no-repeat;
+  backdrop-filter: none; outline: none;
+}
+#modalSupplies .supply-dialog {
+  position: static; overflow: visible; width: min(53.2vw, 730px); height: min(94%, 720px); max-height: calc(100% - 16px);
+  margin-left: 17%; display: flex; flex-direction: column; gap: 0;
+  padding: clamp(20px, 4vh, 32px) clamp(28px, 4.2vw, 58px) clamp(22px, 6.5vh, 50px);
+  border: 3px solid #bd8c62; border-radius: 40px; background: linear-gradient(#fffaf0, #ffead1);
+  color: #713c29; box-shadow: inset 0 0 0 3px #fff9e9, 0 4px 0 #a77655, 0 12px 30px #684b3e66;
+}
+#modalSupplies .supply-heading { flex: none; padding: 8px 0 clamp(18px, 5vh, 40px); text-align: center; }
+#modalSupplies .supply-heading h2 { width: fit-content; margin: 0 auto; color: #713c29; font: 900 clamp(22px, 2.2vw, 31px)/1.1 system-ui, sans-serif; }
+#modalSupplies .supply-heading p { margin: clamp(14px, 2.8vh, 25px) 0 0; color: #713c29; font: 900 clamp(11px, 1.05vw, 15px)/1.2 system-ui, sans-serif; }
+#modalSupplies .supply-wallet {
+  position: absolute; z-index: 3; right: 2.4%; top: 4%; min-width: 14.5%; max-width: 21%; min-height: 6.4%;
+  display: flex; align-items: center; justify-content: center; gap: .35em; padding: .2em .75em .2em .25em;
+  border: 2px solid #c69462; border-radius: 999px; background: linear-gradient(#fff9eb, #ffe8c9);
+  color: #713c29; box-shadow: inset 0 2px #fffdf5, 0 3px 0 #ac7a53, 0 5px 8px #79564c50;
+  font: 900 clamp(16px, 1.9vw, 26px)/1 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+#modalSupplies .supply-wallet .coins { min-width: 0; overflow-wrap: anywhere; line-height: 1.05; }
+#modalSupplies .supply-wallet .coin-icon {
+  flex: none; width: 2em; height: 2em; border: .1em solid #bb771f;
+  background: radial-gradient(circle at 35% 28%, #ffec9c 0 18%, #ffce44 43%, #e88e17 80%);
+  box-shadow: inset 0 0 0 .1em #ffd657, 0 2px 0 #ab671c;
+}
+#modalSupplies .supply-scroll {
+  min-height: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: clamp(8px, 1.6vh, 14px);
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-color: #d8b18b #fff4e2;
+  -webkit-overflow-scrolling: touch; text-align: center;
+}
+#modalSupplies .supply-gift-note {
+  flex: none; display: grid; place-items: center; min-height: 44px; margin: 0; padding: 6px 10px;
+  border: 3px solid #d6a551; border-radius: 13px; background: linear-gradient(#fff5c9, #ffe4a1);
+  box-shadow: inset 0 0 0 2px #fff9e1; color: #805027; font: 900 clamp(10px, 1.05vw, 15px)/1.2 system-ui, sans-serif; text-align: center;
+}
+#modalSupplies .supply-slots { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 20px); margin: 0; }
+#modalSupplies .supply-slot {
+  min-width: 0; min-height: clamp(105px, 20vh, 158px); display: grid; grid-template-columns: 30% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto; align-items: center; column-gap: 6%; padding: 10px 10px 12px;
+  border: 3px solid #dcba96; border-radius: 20px; background: linear-gradient(#fffdf4, #f9eedc); color: #75422d; text-align: left;
+  box-shadow: inset 0 0 0 2px #fffaf0;
+}
+#modalSupplies .supply-slot img { grid-row: 1 / 3; width: 100%; height: auto; max-height: 82px; object-fit: contain; filter: drop-shadow(0 3px 2px #77614d40); }
+#modalSupplies .supply-slot-copy { min-width: 0; align-self: center; }
+#modalSupplies .supply-slot-copy b { display: block; font: 900 clamp(10px, 1.05vw, 15px)/1.16 system-ui, sans-serif; text-transform: uppercase; }
+#modalSupplies .supply-slot-copy small { display: block; margin-top: 7px; color: #a28e72; font: 900 clamp(9px, .8vw, 11px)/1 system-ui, sans-serif; }
+#modalSupplies .supply-slot button {
+  min-width: 0; min-height: 44px; padding: 4px 8px; border: 3px solid #a17ac7; border-radius: 999px;
+  background: linear-gradient(#f4dfff, #d4b6ef); color: #75402d;
+  box-shadow: inset 0 2px #fff9, 0 3px 0 #8d6ab4, 0 4px 7px #71586b45;
+  font: 900 clamp(10px, 1vw, 14px)/1 system-ui, sans-serif; text-align: center;
+}
+#modalSupplies .supply-slot.empty { display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr; place-items: center; color: #a89179; text-align: center; font: 900 clamp(12px, 1.3vw, 18px)/1.15 system-ui, sans-serif; }
+#modalSupplies .supply-slot.empty span { flex: none; font: inherit; }
+#modalSupplies .supply-pick-title { flex: none; margin: 0; color: #713c29; font: 900 clamp(13px, 1.35vw, 18px)/1.15 system-ui, sans-serif; }
+#modalSupplies .supply-list { flex: none; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.3vw, 18px); overflow: visible; }
+#modalSupplies .supply-option {
+  min-width: 0; min-height: clamp(110px, 19vh, 150px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  padding: 8px 3px; border: 3px solid #dfbd98; border-radius: 18px; background: linear-gradient(#fffdf4, #f9eedc);
+  box-shadow: inset 0 0 0 2px #fffaf0; color: #713c29; text-align: center;
+}
+#modalSupplies .supply-option:hover:not(:disabled) { border-color: #79b99d; background: linear-gradient(#fbfff5, #e2f5df); }
+#modalSupplies .supply-option:disabled { opacity: 1; filter: none; cursor: default; color: #8c7565; }
+#modalSupplies .supply-option img { width: clamp(48px, 5.5vw, 72px); height: clamp(48px, 5.5vw, 72px); max-width: 75%; object-fit: contain; flex: none; filter: drop-shadow(0 3px 2px #77614d40); }
+#modalSupplies .supply-option b { display: block; font: 900 clamp(11px, 1vw, 14px)/1 system-ui, sans-serif; }
+#modalSupplies .supply-option small { display: block; margin-top: 3px; color: #b58b6b; font: 900 clamp(10px, .9vw, 12px)/1 system-ui, sans-serif; }
+#modalSupplies .supply-rules { flex: none; margin: 0; color: #a17b60; font: 800 clamp(10px, .88vw, 12px)/1.35 system-ui, sans-serif; }
+#modalSupplies .supply-dialog .choices { flex: none; margin: 12px 0 0; }
+#modalSupplies .supply-dialog .choices .btn {
+  flex: none; width: min(215px, 70%); min-height: 44px; padding: 6px 18px;
+  border: 3px solid #69ad91; border-radius: 999px; background: linear-gradient(#d7f9e4, #9bdfc0);
+  color: #79452d; box-shadow: inset 0 2px #fff9, 0 3px 0 #579c7c, 0 5px 8px #795f4c45;
+  font: 900 16px/1 system-ui, sans-serif;
+}
+
+/* On portrait screens the guide becomes the scrollable two-column sheet in 87.
+   Selecting a card expands its real description in place rather than hiding it. */
+@media (max-aspect-ratio: 7/5), (max-height: 500px) {
+  #modalGuide { background: #34483dad; backdrop-filter: blur(2px); }
+  #modalGuide .guide-stage {
+    width: min(92.5%, 710px); height: min(84.3%, 1160px, calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    max-height: 100%; display: flex; flex-direction: column; gap: clamp(8px, 1.5vh, 20px);
+    padding: clamp(12px, 2.4vh, 28px) clamp(12px, 3vw, 25px);
+    border: 3px solid #bf916b; border-radius: clamp(20px, 4vw, 38px);
+    background: linear-gradient(#fffaf0, #ffead2); box-shadow: inset 0 0 0 3px #fff9ec, 0 4px 0 #a87759, 0 14px 35px #463b3266;
+  }
+  #modalGuide .guide-heading { position: static; order: 0; width: auto; height: auto; display: block; flex: none; }
+  #modalGuide .guide-heading h2 { color: #713c29; font: 900 clamp(16px, 3.4vw, 27px)/1.1 system-ui, sans-serif; letter-spacing: 0; white-space: normal; -webkit-text-stroke: 0; text-shadow: none; }
+  #modalGuide .guide-title-desktop, #modalGuide .guide-count { display: none; }
+  #modalGuide .guide-title-mobile { display: inline; }
+  #modalGuide .guide-mobile-subtitle { display: block; margin: clamp(6px, 1.5vh, 18px) 0 0; color: #713c29; font: 900 clamp(10px, 1.8vw, 13px)/1.2 system-ui, sans-serif; }
+  #modalGuide .guide-dialog { position: static; order: 1; flex: 1; min-height: 0; width: auto; height: auto; display: flex; gap: 0; padding: 0; background: none; }
+  #modalGuide .guide-grid {
+    flex: 1; min-width: 0; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none; grid-auto-rows: minmax(min-content, auto); align-content: start;
+    gap: clamp(8px, 1.2vw, 15px); padding: 2px 2px 4px; border: 0; border-radius: 0;
+    background: none; box-shadow: none; scrollbar-color: #d8b18b #fff4e2; -webkit-overflow-scrolling: touch;
+  }
+  #modalGuide .guide-item {
+    min-height: clamp(68px, 18vw, 140px); flex-direction: row; align-items: center; justify-content: flex-start;
+    gap: clamp(8px, 2.7vw, 28px); padding: clamp(6px, 1.5vw, 14px); border: 3px solid #dfbd98;
+    border-radius: clamp(10px, 2.1vw, 16px); text-align: left; box-shadow: inset 0 1px #fff;
+  }
+  #modalGuide .guide-item img { width: clamp(36px, 8vw, 60px); height: clamp(36px, 8vw, 60px); max-width: 35%; max-height: none; }
+  #modalGuide .guide-item strong { font-size: clamp(10px, 1.7vw, 13px); line-height: 1.2; }
+  #modalGuide .guide-item small { display: block; margin-top: clamp(5px, 1.4vw, 16px); color: #a58266; font: 900 clamp(9px, 1.5vw, 11px)/1.1 system-ui, sans-serif; }
+  #modalGuide .guide-user-selected .guide-item[aria-pressed='true'] .guide-inline-description { display: block; margin-top: 6px; color: #805b44; font: 700 clamp(10px, 1.5vw, 12px)/1.3 system-ui, sans-serif; }
+  #modalGuide .guide-detail, #modalGuide .guide-mascot { display: none; }
+  #modalGuide .guide-instructions { order: 2; flex: none; display: block; margin: 0; color: #713c29; font: 900 clamp(9px, 1.7vw, 13px)/1.6 system-ui, sans-serif; }
+  #modalGuide .guide-close {
+    position: static; order: 3; flex: none; align-self: center; width: min(50%, 312px); height: auto; min-height: clamp(44px, 5vw, 68px);
+    padding: 6px 12px; border: 3px solid #72af94; border-radius: clamp(13px, 2.5vw, 20px);
+    color: #75422d; font: 900 clamp(13px, 2.5vw, 20px)/1 system-ui, sans-serif; -webkit-text-stroke: 0; text-shadow: none;
+    box-shadow: inset 0 2px #fff9, 0 3px 0 #619e7e, 0 5px 8px #674a3c55;
+  }
+  #modalGuide .guide-back-label { display: none; }
+  #modalGuide .guide-got-it { display: inline; }
+}
+@media (max-height: 500px) {
+  #modalGuide .guide-stage { width: min(96%, 710px); height: calc(100% - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); gap: 6px; padding: 8px 12px; }
+  #modalGuide .guide-heading h2 { font-size: 16px; }
+  #modalGuide .guide-mobile-subtitle { margin-top: 3px; font-size: 9px; }
+  #modalGuide .guide-item { min-height: 60px; }
+  #modalGuide .guide-instructions { font-size: 9px; line-height: 1.3; }
+  #modalGuide .guide-close { min-height: 44px; }
+}
+@media (min-width: 480px) and (max-height: 500px) {
+  #modalGuide .guide-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 650px) and (min-height: 1000px) and (max-aspect-ratio: 7/5) {
+  #modalGuide .guide-stage { padding-bottom: 54px; }
+  #modalGuide .guide-instructions { margin: 20px 0 22px; line-height: 2.3; }
+  #modalGuide .guide-close { min-height: 68px; }
+}
+
+/* On compact devices the supply panel keeps its close button fixed while its
+   own content scrolls; the wallet remains in the heading, never over controls. */
+@media (max-width: 900px), (max-height: 600px), (max-aspect-ratio: 1/1) {
+  #modalSupplies { background-position: 25% center; }
+  #modalSupplies .supply-dialog {
+    width: min(92%, 660px); height: auto; max-height: calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    margin-left: 0; padding: clamp(12px, 2.5vh, 24px) clamp(12px, 3.2vw, 28px); border-radius: clamp(20px, 4vw, 34px);
+  }
+  #modalSupplies .supply-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 38%); align-items: center; gap: 8px; padding: 0 0 12px; text-align: left; }
+  #modalSupplies .supply-heading h2 { width: auto; margin: 0; font-size: clamp(16px, 4vw, 25px); }
+  #modalSupplies .supply-heading p { grid-column: 1 / -1; margin: 0; text-align: center; font-size: clamp(10px, 2vw, 13px); }
+  #modalSupplies .supply-wallet { position: static; min-width: 0; max-width: none; min-height: 40px; font-size: clamp(13px, 3.7vw, 20px); }
+  #modalSupplies .supply-wallet .coin-icon { width: 1.5em; height: 1.5em; }
+  #modalSupplies .supply-scroll { flex: 0 1 auto; gap: 10px; }
+  #modalSupplies .supply-slot { min-height: 108px; grid-template-columns: 30% minmax(0, 1fr); gap: 5px; padding: 8px; border-radius: 14px; }
+  #modalSupplies .supply-slot button { min-height: 44px; }
+  #modalSupplies .supply-option { min-height: 112px; border-radius: 14px; }
+  #modalSupplies .supply-option img { width: clamp(42px, 11vw, 60px); height: clamp(42px, 11vw, 60px); }
+  #modalSupplies .supply-dialog .choices { margin-top: 10px; }
+}
+@media (max-width: 360px) {
+  #modalSupplies .supply-slot { grid-template-columns: 32% minmax(0, 1fr); gap: 3px; padding: 6px; }
+  #modalSupplies .supply-slot-copy b { font-size: 10px; }
+  #modalSupplies .supply-slot button { padding: 3px; font-size: 10px; }
+}
+@media (max-height: 500px) {
+  #modalSupplies .supply-dialog { width: min(96%, 660px); height: calc(100% - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); padding: 8px 12px; }
+  #modalSupplies .supply-heading { padding-bottom: 7px; gap: 4px 8px; }
+  #modalSupplies .supply-heading h2 { font-size: 17px; }
+  #modalSupplies .supply-wallet { min-height: 32px; font-size: 14px; }
+  #modalSupplies .supply-dialog .choices { margin-top: 6px; }
+  #modalSupplies .supply-dialog .choices .btn { min-height: 44px; font-size: 13px; }
+}
