@@ -57,7 +57,7 @@
         </svg>
       </div>
       <div class="home-status">
-        <div class="home-region"><span class="region-dot"></span><span>PLAYER <b id="homePlayer">Player</b></span><span class="region-divider"></span><span>WORLD <b id="homeRegion">Sunny Meadow</b></span><span class="region-divider"></span><span>BEST <b id="homeBest">0</b></span></div>
+        <div class="home-region"><span class="region-dot"></span><span>PLAYER <b id="homePlayer">Player</b></span><span class="region-divider"></span><span>WORLD <b id="homeRegion">Sunny Meadow</b></span><span class="region-divider"></span><span>BEST <b id="homeBest">0</b></span><span class="cloud-pill" id="homeCloud" hidden>NO SYNC</span></div>
         <div class="equipped-skin"><canvas id="heroCanvas" width="560" height="300" aria-label="Your selected snake skin"></canvas><span class="hero-skin-label">YOUR SKIN <b id="homeSkin">Blue Snake</b></span></div>
       </div>
     </div>
@@ -187,7 +187,7 @@
       <div class="setting-row"><label for="reportInput" data-i18n="Report Player">Report Player</label><div class="inline-controls"><input id="reportInput" type="text" maxlength="14" placeholder="Nickname" autocomplete="off"><select id="reportReason" aria-label="Report reason"><option value="cheating">Cheating</option><option value="abuse">Abuse</option><option value="spam">Spam</option><option value="other">Other</option></select><button class="btn" id="btnReport" type="button">REPORT</button></div></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Cloud Sync">Cloud Sync</span><span id="cloudStatus" class="safety-status" role="status" data-state="offline">OFF</span></div>
       <div class="controls-reminder"><b>HOW TO PLAY</b><span>Steer: mouse, touch, arrow keys or WASD</span><span>Boost: Space or bolt button &bull; Skills: 1 / 2 or tap</span></div>
-      <div class="settings-actions"><button class="btn" id="btnResetSave">RESET LOCAL SAVE</button><button class="btn" data-page="home">BACK TO HOME</button></div>
+      <div class="settings-actions"><button class="btn danger" id="btnResetSave">RESET LOCAL SAVE</button><button class="btn" data-page="home">BACK TO HOME</button></div>
     </div>
   </section>
 
@@ -222,7 +222,7 @@
     </div>
   </section>
 
-  <div class="toast" id="toast" role="status"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- ========== MODALS ========== -->
   <div class="modal" id="modalGuide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" tabindex="-1">
@@ -272,13 +272,13 @@
       <div class="pause-content"><span class="pause-kicker">A LITTLE BREATHER</span><h2 id="pauseTitle">GAME PAUSED</h2><p id="pauseMessage">Take a break. Resume anytime.</p><div class="choices"><button class="btn gold" id="btnResume">RESUME</button><button class="btn" id="btnQuit">QUIT MATCH</button></div></div>
     </div>
   </div>
-  <div class="modal" id="modalUpgrade"><div class="dialog wide"><h2>GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div>
+  <div class="modal" id="modalUpgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" tabindex="-1"><div class="dialog wide"><h2 id="upgradeTitle">GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div>
   <div class="modal" id="modalEnd" role="dialog" aria-modal="true" aria-labelledby="endTitle" tabindex="-1">
     <div class="result-stage">
       <img class="result-mascot" src="assets/cute/happy.webp" alt="" aria-hidden="true">
       <div class="dialog result-dialog">
         <div class="result-celebration"><div><h2 id="endTitle">RUN COMPLETE</h2><div class="result-kicker"><span id="endMode">SOLO ARENA</span></div><div class="result-score"><span>SCORE </span><span id="endScore">0</span></div></div></div>
-        <div id="endStats" class="result-stats"></div><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult" role="status"></p>
+        <div id="endStats" class="result-stats"></div><p class="unlock-note" id="endReason" hidden></p><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult" role="status"></p>
       </div>
       <p class="result-scroll-hint" id="endScrollHint" hidden>SCROLL FOR RUN DETAILS</p>
       <div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnHome">HOME</button></div>
@@ -314,6 +314,16 @@
           </section>
         </div>
         <div class="choices"><button class="btn" type="button" id="btnQuestsClose" aria-label="Close missions"><span class="quest-close-x" aria-hidden="true">&times;</span><span class="quest-close-text">CLOSE</span></button></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="modalConfirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" tabindex="-1">
+    <div class="dialog">
+      <h2 id="confirmTitle">ARE YOU SURE?</h2>
+      <p id="confirmMessage"></p>
+      <div class="choices">
+        <button class="btn" id="btnConfirmCancel" type="button">CANCEL</button>
+        <button class="btn gold" id="btnConfirmOk" type="button">CONFIRM</button>
       </div>
     </div>
   </div>

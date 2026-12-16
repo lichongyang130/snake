@@ -24,7 +24,7 @@
 #gameHud .hud-metrics b { color: inherit; }
 #gameHud .rank strong { color: #5a301b; letter-spacing: 0; }
 #gameHud .rank div.row { padding: 0 .25em; line-height: 1.22; }
-#gameHud .rank div.row.you { background: #ffe17a; color: #5c321c; border-radius: 999px; }
+#gameHud .rank div.row.you { background: #ffe17a; color: #5c321c; border-radius: var(--r-full); }
 #gameHud #btnPause {
   display: grid; place-items: center; position: relative;
   background: linear-gradient(#eed4ff, #d1a7ef);
@@ -72,14 +72,14 @@
   filter: drop-shadow(0 1px #fff6a5);
 }
 #gameHud .game-actions .boost.low-fuel { border-color: #d46f4f; }
-#gameHud .boost-control span { font-weight: 700; border-radius: 999px; }
+#gameHud .boost-control span { font-weight: 700; border-radius: var(--r-full); }
 #gameHud.steer-on-right .boost-control span { left: 0; right: auto; }
 #gameHud .ability-heading { color: #70431f; letter-spacing: 0; }
 #gameHud .ability-heading button {
   color: #fffbed; background: linear-gradient(#72bcad, #4b9f8f);
   border: 2px solid #fff9e7; box-shadow: 0 2px 0 #3a8277, 0 3px 5px #56723666;
 }
-#gameHud .ability-slot { border-radius: 16px; }
+#gameHud .ability-slot { border-radius: var(--r-lg); }
 #gameHud .ability-slot:not(.filled) span { visibility: hidden; }
 #gameHud .ability-slot.filled { background: linear-gradient(#fff9e8, #ffedc8); color: #6b4227; }
 #gameHud .ability-slot kbd {

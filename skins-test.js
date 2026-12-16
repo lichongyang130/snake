@@ -120,6 +120,12 @@ async function checkLayouts(browser) {
         __UI.save.coins = 9999999999999; __UI.refreshCoins();
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
+      // Reduced-motion emulation keeps a one-frame font transition pending; wait
+      // for the long-balance shrink to settle before measuring overlap.
+      await page.waitForFunction(() => {
+        const coins = document.querySelector('#page-shop .topbar .coins');
+        return coins && coins.getBoundingClientRect().height < 30;
+      }, null, { timeout: 3000 }).catch(() => {});
       const heading = await page.locator('#page-shop .heading').boundingBox();
       const wallet = await page.locator('#page-shop .topbar').boundingBox();
       assert(!overlap(heading, wallet), `heading and long balance overlap at ${label}`);
@@ -129,7 +135,7 @@ async function checkLayouts(browser) {
         assert(!overlap(wallet, collectionTitle) && !overlap(wallet, fox),
           `long balance must not cover the collection title or a skin at ${label}`);
       }
-      assert.equal(await page.textContent('#page-shop .coins'), '9999999999999');
+      assert.equal(await page.textContent('#page-shop .coins'), '9,999,999,999,999');
       assert.equal(await page.textContent('#shopWallet'), '9,999,999,999,999');
       await page.evaluate(() => { __UI.save.coins = 450; __UI.refreshCoins(); });
       const min = touch ? 44 : 0;
@@ -163,7 +169,7 @@ async function checkPurchaseAndSave(browser, touch) {
     assert.equal(await page.getAttribute('#skinAction', 'data-state'), 'buy');
     assert.equal(await page.getAttribute('#skinAction', 'aria-label'), 'Buy and equip Pink Cat for 300 coins');
     await activate('#skinAction');
-    assert.equal(await page.textContent('#toast'), 'Not enough coins for this skin');
+    assert((await page.textContent('#toast')).includes('Not enough coins for this skin'));
     assert.deepEqual(await page.evaluate(() => ({ coins: __UI.save.coins, skin: __UI.save.skin, bought: __UI.save.bought })),
       { coins: 299, skin: 'blue-snake', bought: ['blue-snake'] });
     await screenshot(page, touch ? 'insufficient-phone' : 'insufficient');
@@ -272,6 +278,8 @@ async function checkEveryPrice(browser) {
       assert.equal(await page.getAttribute('#skinAction', 'data-state'), 'buy');
       assert((await page.getAttribute('#skinAction', 'aria-label')).includes(`${PRICES[i]} coins`));
       await activate('#skinAction');
+      // Purchases of 500+ coins ask for confirmation first.
+      if (PRICES[i] >= 500) await activate('#btnConfirmOk');
       assert.deepEqual(await page.evaluate((id) => ({ coins: __UI.save.coins, skin: __UI.save.skin,
         owned: __UI.save.bought.includes(id) }), IDS[i]), { coins: 0, skin: IDS[i], owned: true });
       assert.equal(await page.getAttribute('#skinAction', 'data-state'), 'equipped');

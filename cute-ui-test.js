@@ -160,6 +160,7 @@ async function testSoloFlow(browser, { label, viewport, touch, changeSkin = fals
       await activate('#page-home .home-actions [data-page="shop"]');
       await activate('[data-preview-skin="tiger"]');
       await activate('#skinAction');
+      if (await page.locator('#modalConfirm.show').count()) await activate('#btnConfirmOk');
       await activate('#page-shop [data-page="home"]');
       assert.equal(await page.textContent('#homeSkin'), 'Tiger');
       assert.equal(await page.getAttribute('#heroCanvas', 'aria-label'), 'Equipped skin preview: Tiger');
@@ -415,6 +416,7 @@ async function testHomeMotion(browser) {
     await page.click('#page-home .home-actions [data-page="shop"]');
     await page.click('[data-preview-skin="tiger"]');
     await page.click('#skinAction');
+    if (await page.locator('#modalConfirm.show').count()) await page.click('#btnConfirmOk');
     await page.click('#page-shop [data-page="home"]');
     assert.equal(await page.textContent('#homeSkin'), 'Tiger');
     assert.equal(await page.getAttribute('#heroCanvas', 'aria-label'), 'Equipped skin preview: Tiger');

@@ -733,7 +733,10 @@ class Game {
     if (victim.isPlayer) {
       if (window.AudioSys) { AudioSys.end(); AudioSys.duck(0.5, 1.7); }
       // Enter slow-motion death cam; the end screen shows when it finishes
-      this._deathSummary = Object.assign(this._summary(), { reason, region: this.region.id, placement, population });
+      this._deathSummary = Object.assign(this._summary(), {
+        reason, region: this.region.id, placement, population,
+        killerName: killer && !killer.isPlayer ? killer.name : null,
+      });
       this._dying = 0.85;
     }
     return true;

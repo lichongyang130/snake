@@ -79,6 +79,9 @@ const UI = {
   },
 
   persist() {
+    // Deliberately uncaught: callers (world select, challenge rollover, reward
+    // commits) detect a failed write by the throw and roll back with their own
+    // player-facing message. Uncaught paths surface via the global error toast.
     localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
     this.refreshCoins();
     this.refreshStats();
@@ -112,6 +115,10 @@ const UI = {
     this.game = game;
     this.onlineGame = onlineGame || null;
     this.trustedGame = trustedGame || null;
+    // Coin pulses clean themselves up so the next change can animate too.
+    document.addEventListener('animationend', (e) => {
+      if (e.animationName === 'coin-bump' && e.target.classList) e.target.classList.remove('bumped');
+    });
     this._lastMode = 'solo';
     this._missionTab = 'today';
     this._pendingTrialSkin = null;
@@ -469,7 +476,13 @@ const UI = {
     });
     $('#btnResetSave').addEventListener('click', () => {
       AudioSys.click();
-      if (confirm('Reset all local progress? (coins, scores, skins)')) {
+      openConfirm({
+        title: 'RESET LOCAL SAVE?',
+        message: 'This erases coins, scores, skins and missions on this device. It cannot be undone.',
+        okLabel: 'RESET',
+        danger: true,
+      }).then((ok) => {
+        if (!ok) return;
         localStorage.removeItem(SAVE_KEY);
         if (window.Quests) { localStorage.removeItem(Quests.KEY); Quests.state = null; }
         this.loadSave();
@@ -481,7 +494,8 @@ const UI = {
         AudioSys.setSfxVol(this.save.sfxVol);
         Analytics.resetSave();
         this.refreshAll();
-      }
+        this.toast('Local save reset.');
+      });
     });
 
     // Escape toggles the active client's pause menu; online play continues on the server.
@@ -490,7 +504,7 @@ const UI = {
       const closeButtons = {
         modalGuide: 'btnGuideClose', modalSupplies: 'btnSuppliesClose',
         modalInvite: 'btnInviteClose', modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
-        modalTutorial: 'btnTutorialSkip',
+        modalTutorial: 'btnTutorialSkip', modalConfirm: 'btnConfirmCancel',
       };
       const openId = Object.keys(closeButtons).find((id) => $(`#${id}`).classList.contains('show'));
       if (openId) { e.preventDefault(); $(`#${closeButtons[openId]}`).click(); return; }
@@ -778,7 +792,7 @@ const UI = {
     const skinName = skin ? skin.name : 'Blue Snake';
     $('#homePlayer').textContent = this.save.playerName;
     $('#homeRegion').textContent = region.name;
-    $('#homeBest').textContent = this.save.best.toLocaleString('en-US');
+    $('#homeBest').textContent = fmtNum(this.save.best);
     $('#homeSkin').textContent = skinName;
     $('#heroCanvas').setAttribute('aria-label', `Equipped skin preview: ${skinName}`);
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
@@ -786,6 +800,7 @@ const UI = {
       const element = $(`#${id}`);
       element.title = element.textContent;
     }
+    if (this.refreshSafety) this.refreshSafety();
   },
 
   _resetBossHud() {
@@ -1185,16 +1200,45 @@ const UI = {
 
   renderLeaderboard(rows) {
     $('#rankList').innerHTML = rows.map((r, i) =>
-      `<div class="row${r.you ? ' you' : ''}"><span>${i + 1}. ${escapeHtml(r.name)}</span><span>${r.score}</span></div>`
+      `<div class="row${r.you ? ' you' : ''}"><span>${i + 1}. ${escapeHtml(r.name)}</span><span>${fmtNum(r.score)}</span></div>`
     ).join('');
   },
 
   toast(msg) {
     const t = $('#toast');
+    if (!t._hoverWired) {
+      // Reading a long message must not race its timer.
+      t._hoverWired = true;
+      t.addEventListener('mouseenter', () => clearTimeout(this.toastTimer));
+      t.addEventListener('mouseleave', () => {
+        if (t.classList.contains('show')) {
+          clearTimeout(this.toastTimer);
+          this.toastTimer = setTimeout(() => this._hideToast(), this._toastDur || 2200);
+        }
+      });
+    }
+    const now = Date.now();
+    // A message displaced within 400ms barely got read; replay it once the
+    // new one finishes so rapid kill toasts stay readable (one message deep).
+    if (t.classList.contains('show') && this._toastShownAt && now - this._toastShownAt < 400) {
+      this._pendingToast = this._lastToastMsg;
+      this._pendingAt = now;
+    }
+    clearTimeout(this.toastTimer);
+    this._toastShownAt = now;
+    this._lastToastMsg = msg;
     t.textContent = msg;
     t.classList.add('show');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    this._toastDur = Math.min(3400, Math.max(2000, 700 + String(msg).length * 40));
+    this.toastTimer = setTimeout(() => this._hideToast(), this._toastDur);
+  },
+  _hideToast() {
+    const t = $('#toast');
+    t.classList.remove('show');
+    const next = this._pendingToast;
+    const fresh = this._pendingAt && Date.now() - this._pendingAt < 3500;
+    this._pendingToast = null;
+    if (next && fresh) setTimeout(() => this.toast(next), 120);
   },
 
   /* ---------------- Gene evolution ---------------- */
@@ -1521,7 +1565,15 @@ const UI = {
     const isRecord = score > oldBest && score > 0;
     $('#endTitle').textContent = isRecord ? 'NEW PERSONAL BEST!' : 'RUN COMPLETE';
     $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : challengeResult ? 'DAILY CHALLENGE' : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
-    $('#endScore').textContent = score.toLocaleString('en-US');
+    $('#endScore').textContent = fmtNum(score);
+    const reasonLabels = {
+      wall: 'ENDED BY: THE WALL', body: 'ENDED BY: A SNAKE BODY',
+      'head-on': 'ENDED BY: HEAD-ON COLLISION', boss: 'ENDED BY: THE BOSS',
+    };
+    const endedBy = summary.killerName ? `ENDED BY: ${summary.killerName}`
+      : reasonLabels[summary.reason] || '';
+    const reasonEl = $('#endReason');
+    if (reasonEl) { reasonEl.textContent = endedBy; reasonEl.hidden = !endedBy; }
     const stat = (label, value) => `<div class="result-stat"><b>${value}</b><small>${label}</small></div>`;
     $('#endStats').innerHTML =
       stat(mode === 'online' ? 'ROOM PLACE' : 'ARENA PLACE', placeLabel) +
@@ -1717,28 +1769,46 @@ const UI = {
     const buying = !this.save.bought.includes(skin.id);
     if (buying && this.save.coins < skin.price) {
       AudioSys.hurt();
-      this.toast('Not enough coins for this skin');
+      const action = $('#skinAction');
+      if (action) {
+        action.classList.remove('shake');
+        void action.offsetWidth;
+        action.classList.add('shake');
+      }
+      this.toast(`Not enough coins for this skin (need ${fmtNum(skin.price - this.save.coins)} more)`);
       return;
     }
-    const saved = this.commitLocalReward(() => {
+    const finishBuy = () => {
+      const saved = this.commitLocalReward(() => {
+        if (buying) {
+          this.save.coins -= skin.price;
+          this.save.bought.push(skin.id);
+        }
+        this.save.skin = skin.id;
+        return true;
+      }, 'Unable to save the skin on this device. Please try again.');
+      if (!saved) return;
       if (buying) {
-        this.save.coins -= skin.price;
-        this.save.bought.push(skin.id);
-      }
-      this.save.skin = skin.id;
-      return true;
-    }, 'Unable to save the skin on this device. Please try again.');
-    if (!saved) return;
-    if (buying) {
-      AudioSys.coin();
-      Analytics.skinBuy(skin.id, skin.price);
-    } else AudioSys.click();
-    // The action becomes disabled once equipped; keep keyboard focus on a
-    // meaningful, still-operable control instead of dropping it on the body.
-    const actionHadFocus = document.activeElement === $('#skinAction');
-    this.renderSkins();
-    if (actionHadFocus) $(`#skinGrid [data-preview-skin="${skin.id}"]`)?.focus({ preventScroll: true });
-    this.toast(`${skin.name} ${buying ? 'purchased and equipped' : 'equipped'}`);
+        AudioSys.coin();
+        Analytics.skinBuy(skin.id, skin.price);
+      } else AudioSys.click();
+      // The action becomes disabled once equipped; keep keyboard focus on a
+      // meaningful, still-operable control instead of dropping it on the body.
+      const actionHadFocus = document.activeElement === $('#skinAction');
+      this.renderSkins();
+      if (actionHadFocus) $(`#skinGrid [data-preview-skin="${skin.id}"]`)?.focus({ preventScroll: true });
+      this.toast(`${skin.name} ${buying ? 'purchased and equipped' : 'equipped'}`);
+    };
+    // Big purchases confirm first so a stray tap never spends a saved balance.
+    if (buying && skin.price >= 500) {
+      openConfirm({
+        title: 'BUY THIS SKIN?',
+        message: `${skin.name} costs ${fmtNum(skin.price)} coins. You have ${fmtNum(this.save.coins)}.`,
+        okLabel: 'BUY',
+      }).then((ok) => { if (ok) finishBuy(); });
+      return;
+    }
+    finishBuy();
   },
 
   trySkin() {
@@ -1778,11 +1848,20 @@ const UI = {
 
   /* ---------------- Stats & settings ---------------- */
   refreshCoins() {
+    const previous = this._shownCoins;
+    const value = this.save.coins;
     document.querySelectorAll('.coins').forEach((el) => {
-      el.textContent = this.save.coins;
+      el.textContent = fmtNum(value);
     });
-    $('#shopWallet').textContent = this.save.coins.toLocaleString('en-US');
-    $('#page-shop .topbar').classList.toggle('is-long', String(this.save.coins).length > 8);
+    $('#shopWallet').textContent = fmtNum(value);
+    $('#page-shop .topbar').classList.toggle('is-long', String(value).length > 8);
+    // A short pulse marks every balance change without delaying the number
+    // itself (tests and players both read the final value immediately). The
+    // class is removed on animationend, so no forced reflow is needed here.
+    if (previous !== undefined && previous !== value) {
+      document.querySelectorAll('.coins').forEach((el) => el.classList.add('bumped'));
+    }
+    this._shownCoins = value;
   },
 
   refreshStats() {
@@ -1797,7 +1876,7 @@ const UI = {
     $('#profileXpBar').setAttribute('aria-valuemax', String(level.needed));
     $('#profileXpBar').setAttribute('aria-valuenow', String(level.inLevel));
     $('#profileNextTitle').textContent = level.nextTitle ? `Next title: ${level.nextTitle.name} at level ${level.nextTitle.level}` : 'All local titles unlocked';
-    $('#statBest').textContent = s.best;
+    $('#statBest').textContent = fmtNum(s.best);
     $('#statKills').textContent = s.kills;
     $('#statGames').textContent = s.games;
     const unlockedCount = REGIONS.filter((r) => s.best >= r.unlockAt).length;
@@ -1850,7 +1929,7 @@ const UI = {
       const score = Number.isFinite(run.score) ? Math.max(0, Math.floor(run.score)) : 0;
       const place = Number.isFinite(run.placement) && Number.isFinite(run.population)
         ? ` &bull; #${Math.floor(run.placement)} / ${Math.floor(run.population)}` : '';
-      return `<div class="history-row"><div><b>${mode} &bull; ${region.name}</b><br><small>${date}${place}</small></div><b>${score}</b></div>`;
+      return `<div class="history-row"><div><b>${mode} &bull; ${region.name}</b><br><small>${date}${place}</small></div><b>${fmtNum(score)}</b></div>`;
     }).join('') : '<div class="history-row"><small>No recorded runs yet.</small></div>';
   },
 
@@ -1907,6 +1986,15 @@ const UI = {
       status.textContent = on ? 'ON' : (cloud && cloud.status === 'signed-in' ? 'FEATURE OFF' : (cloud ? String(cloud.status).toUpperCase() : 'OFF'));
       status.dataset.state = on ? 'on' : 'offline';
     }
+    // The home strip surfaces sync trouble without a trip to settings.
+    const pill = $('#homeCloud');
+    if (pill) {
+      const cloudState = window.CloudSync ? CloudSync.status : 'idle';
+      const failed = cloudState === 'offline' || cloudState === 'error';
+      pill.hidden = !failed;
+      pill.textContent = cloudState === 'error' ? 'SYNC ERROR' : 'NO SYNC';
+      pill.dataset.state = cloudState;
+    }
     const list = $('#blockList');
     if (list) {
       const blocks = Array.isArray(this._blocks) ? this._blocks : [];
@@ -1917,22 +2005,53 @@ const UI = {
 
 /* ---------------- Small helpers ---------------- */
 function $(sel) { return document.querySelector(sel); }
-const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalSeason', 'modalQuests', 'modalTutorial']);
+function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
+const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalConfirm']);
+function syncModalScrollLock() {
+  document.body.classList.toggle('modal-open', !!document.querySelector('.modal.show'));
+}
 function openModal(id) {
   const modal = $(`#${id}`);
   if (FOCUS_MANAGED_MODALS.has(id) && !modal.classList.contains('show')) modal._returnFocus = document.activeElement;
   modal.classList.add('show');
+  syncModalScrollLock();
   if (FOCUS_MANAGED_MODALS.has(id)) modal.focus({ preventScroll: true });
 }
 function closeModal(id) {
   const modal = $(`#${id}`);
   const wasOpen = modal.classList.contains('show');
   modal.classList.remove('show');
+  syncModalScrollLock();
   if (wasOpen && FOCUS_MANAGED_MODALS.has(id)) {
     const target = modal._returnFocus;
     modal._returnFocus = null;
     if (target && target.isConnected && target.getClientRects().length) target.focus({ preventScroll: true });
   }
+}
+/* Promise-based confirmation; replaces native confirm() so the dialog matches
+ * the game's visual language and stays keyboard accessible. */
+function openConfirm({ title, message, okLabel = 'CONFIRM', danger = false }) {
+  return new Promise((resolve) => {
+    $('#confirmTitle').textContent = title;
+    $('#confirmMessage').textContent = message;
+    const ok = $('#btnConfirmOk');
+    ok.textContent = okLabel;
+    ok.classList.toggle('danger', !!danger);
+    let settled = false;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      ok.removeEventListener('click', onOk);
+      $('#btnConfirmCancel').removeEventListener('click', onCancel);
+      closeModal('modalConfirm');
+      resolve(value);
+    };
+    const onOk = () => done(true);
+    const onCancel = () => done(false);
+    ok.addEventListener('click', onOk);
+    $('#btnConfirmCancel').addEventListener('click', onCancel);
+    openModal('modalConfirm');
+  });
 }
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>

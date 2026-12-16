@@ -33,7 +33,7 @@
 #page-shop .topbar {
   z-index: 7; top: 9.2%; right: 2.2%; max-width: 11.6%; min-height: 5.8%;
   display: flex; align-items: center; gap: .35em; padding: .2em .8em .2em .25em;
-  border: 2px solid #c89569; border-radius: 999px; background: linear-gradient(#fff9e9, #f6dfc1);
+  border: 2px solid #c89569; border-radius: var(--r-full); background: linear-gradient(#fff9e9, #f6dfc1);
   color: #733b24; box-shadow: inset 0 2px #fff, 0 3px 0 #ae7e57, 0 4px 8px #6d433e66;
   font-size: 1.8cqw; line-height: 1; font-variant-numeric: tabular-nums;
 }
@@ -190,7 +190,7 @@
 #page-shop .supply-shop-link {
   position: absolute; left: 8%; right: 8%; bottom: 1%; width: 84%; height: 6%; min-height: 0;
   display: flex; justify-content: center; gap: .5em; margin: 0; padding: .2em .6em;
-  border: 1px solid #d7b68e; border-radius: 999px; background: #fff4d8; color: #8a5636;
+  border: 1px solid #d7b68e; border-radius: var(--r-full); background: #fff4d8; color: #8a5636;
   box-shadow: inset 0 1px white; font: 700 .9cqw/1 system-ui, sans-serif; text-align: center;
 }
 #page-shop .supply-shop-link span { float: none; margin: 0; }
@@ -252,10 +252,10 @@
   #page-shop .skin-art-caption { left: auto; right: 3%; top: 3%; font-size: clamp(7px, 1vw, 9px); }
   #page-shop .skin-game-preview {
     left: 2%; top: auto; bottom: 2%; width: max(78px, 45%); height: 20%; min-height: 44px; padding: 3px;
-    gap: 2px; border: 1px solid #d7ad82; border-radius: 8px;
+    gap: 2px; border: 1px solid #d7ad82; border-radius: var(--r-md);
   }
   #page-shop .skin-game-label { flex-basis: 38%; font-size: clamp(7px, 1vw, 9px); }
-  #page-shop .skin-game-preview.is-expanded { left: 6%; top: 8%; bottom: auto; width: 88%; height: 84%; padding: 6%; border-radius: 12px; }
+  #page-shop .skin-game-preview.is-expanded { left: 6%; top: 8%; bottom: auto; width: 88%; height: 84%; padding: 6%; border-radius: var(--r-lg); }
   #page-shop .skin-game-preview.is-expanded .skin-game-label { flex: none; font-size: clamp(10px, 1.8vw, 14px); }
   #page-shop .skin-info { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding-top: clamp(2px, 3vw, 21px); }
   #page-shop .showcase-details h2 {
