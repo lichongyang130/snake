@@ -92,6 +92,7 @@ class Rival {
 class Boss {
   constructor(x, y) {
     const B = CFG.boss;
+    this.type = 'shadow-serpent';
     this.x = x;
     this.y = y;
     this.angle = 0;
@@ -160,10 +161,102 @@ class Boss {
   }
 }
 
+/* Second boss: the Storm Hawk. Unique phase loop — soar (orbit at range),
+ * swoop (committed high-speed dive that kills on contact), stun (knocked
+ * down after a hit or a finished dive). Same HP/invuln rules as the serpent. */
+class HawkBoss {
+  constructor(x, y) {
+    const B = CFG.boss;
+    this.type = 'storm-hawk';
+    this.x = x;
+    this.y = y;
+    this.angle = Math.random() * Math.PI * 2;
+    this.dashAngle = 0;
+    this.hp = B.hp;
+    this.maxHp = B.hp;
+    this.invuln = 0;
+    this.phase = 'soar';         // soar -> swoop -> stun
+    this.phaseTime = 0;
+    this.radius = B.radius * 0.85;
+    this.alive = true;
+    this.slowTime = 0;
+    this.orbitDir = Math.random() < 0.5 ? -1 : 1;
+    this.trail = [];
+  }
+
+  step(dt, target) {
+    if (!this.alive) return;
+    const slowed = this.slowTime > 0;
+    this.slowTime = Math.max(0, this.slowTime - dt);
+    if (slowed) dt *= 0.45;
+    this.phaseTime += dt;
+    this.invuln = Math.max(0, this.invuln - dt);
+
+    const B = CFG.boss;
+    let speed;
+    if (this.phase === 'soar') {
+      // Circle the player at a standoff range of ~460px.
+      const standoff = Math.atan2(this.y - target.y, this.x - target.x) + 0.9 * this.orbitDir * dt;
+      const goalX = target.x + Math.cos(standoff) * 460;
+      const goalY = target.y + Math.sin(standoff) * 460;
+      const aim = Math.atan2(goalY - this.y, goalX - this.x);
+      const diff = Math.atan2(Math.sin(aim - this.angle), Math.cos(aim - this.angle));
+      this.angle += Math.max(-3 * dt, Math.min(3 * dt, diff));
+      speed = 115;
+      if (this.phaseTime >= 4) {
+        this.phase = 'swoop';
+        this.phaseTime = 0;
+        // Commit to the dive with a slight lead on the player's position.
+        this.dashAngle = Math.atan2(target.y - this.y, target.x - this.x);
+        this.angle = this.dashAngle;
+      }
+    } else if (this.phase === 'swoop') {
+      speed = 420;
+      this.angle = this.dashAngle;
+      if (this.phaseTime >= 0.85) {
+        this.phase = 'stun';
+        this.phaseTime = 0;
+        speed = 0;
+      }
+    } else {
+      speed = 0; // stun: grounded and vulnerable
+      if (this.phaseTime >= 1.5) {
+        this.phase = 'soar';
+        this.phaseTime = 0;
+        this.orbitDir *= -1;
+      }
+    }
+
+    this.x += Math.cos(this.angle) * speed * dt;
+    this.y += Math.sin(this.angle) * speed * dt;
+    this.x = Math.max(60, Math.min(WORLD - 60, this.x));
+    this.y = Math.max(60, Math.min(WORLD - 60, this.y));
+    const head = this.trail[0];
+    if (!head || Math.hypot(this.x - head.x, this.y - head.y) >= 13) {
+      this.trail.unshift({ x: this.x, y: this.y });
+    }
+    while (this.trail.length > 80) this.trail.pop();
+  }
+
+  takeHit() {
+    if (this.invuln > 0 || !this.alive) return false;
+    this.hp -= 1;
+    this.invuln = CFG.boss.invuln;
+    this.phase = 'stun';        // every hit knocks it out of the sky
+    this.phaseTime = 0;
+    if (this.hp <= 0) {
+      this.alive = false;
+      return true;
+    }
+    return false;
+  }
+}
+
 class AdventureSim {
   constructor(opts = {}) {
     this.seed = opts.seed || 'run';
     this.bossAt = Number.isFinite(opts.bossAt) ? opts.bossAt : BOSS_AT_DEFAULT;
+    this.bossType = opts.bossType === 'storm-hawk' ? 'storm-hawk' : 'shadow-serpent';
     this.player = {
       id: 'player',
       name: String(opts.name || 'Player').slice(0, 14),
@@ -571,11 +664,10 @@ class AdventureSim {
     if (!this.bossSpawned && p.score >= this.bossAt) {
       this.bossSpawned = true;
       const angle = Math.random() * Math.PI * 2;
-      this.boss = new Boss(
-        Math.max(300, Math.min(WORLD - 300, p.x + Math.cos(angle) * 900)),
-        Math.max(300, Math.min(WORLD - 300, p.y + Math.sin(angle) * 900)),
-      );
-      this.events.push({ type: 'boss_spawn', at: this.elapsed });
+      const bx = Math.max(300, Math.min(WORLD - 300, p.x + Math.cos(angle) * 900));
+      const by = Math.max(300, Math.min(WORLD - 300, p.y + Math.sin(angle) * 900));
+      this.boss = this.bossType === 'storm-hawk' ? new HawkBoss(bx, by) : new Boss(bx, by);
+      this.events.push({ type: 'boss_spawn', at: this.elapsed, boss: this.bossType });
     }
     if (!this.boss || !this.boss.alive) return;
 
@@ -591,9 +683,24 @@ class AdventureSim {
     this.boss.step(dt, p);
 
     const dist = Math.hypot(this.boss.x - p.x, this.boss.y - p.y);
+    const hawkStrike = this.boss.type === 'storm-hawk' && this.boss.phase === 'swoop';
+
+    // A Storm Hawk dive is lethal on contact (unless shielded/evolution).
+    if (hawkStrike && dist < this.boss.radius + p.radius &&
+        p.alive && p.invulnHit <= 0 && p.spawnGuard <= 0) {
+      if (this.effects.evolution) {
+        p.invulnHit = 1;
+      } else if (this.effects.shield) {
+        delete this.effects.shield;
+        p.invulnHit = 1.2;
+        this.events.push({ type: 'shield_block', at: this.elapsed });
+      } else {
+        this._die('boss');
+      }
+    }
 
     // Boss head into the player's body: the boss takes the hit (core loop).
-    if (dist < this.boss.radius + p.radius && p.spawnGuard <= 0) {
+    if (!hawkStrike && dist < this.boss.radius + p.radius && p.spawnGuard <= 0) {
       if (this.effects.evolution || this.effects.shield) {
         // Contact protection: consume shield, boss is knocked to recover.
         if (this.effects.shield) delete this.effects.shield;
@@ -785,6 +892,7 @@ class AdventureSim {
       hazards: this.hazards.map((zone) => ({ x: zone.x, y: zone.y, r: zone.r })),
       puddles: this.puddles.map((puddle) => ({ x: Math.round(puddle.x), y: Math.round(puddle.y), r: puddle.r })),
       boss: this.boss && this.boss.alive ? {
+        type: this.boss.type,
         x: Math.round(this.boss.x * 10) / 10,
         y: Math.round(this.boss.y * 10) / 10,
         a: Math.round(this.boss.angle * 1000) / 1000,
@@ -809,7 +917,9 @@ class AdventureSim {
       setScore: (score) => { this.player.score = score; },
       forceBoss: () => {
         this.bossSpawned = true;
-        this.boss = new Boss(this.player.x + 400, this.player.y);
+        this.boss = this.bossType === 'storm-hawk'
+          ? new HawkBoss(this.player.x + 400, this.player.y)
+          : new Boss(this.player.x + 400, this.player.y);
       },
       giveSkill: (id) => this._give(id),
       grantEffect: (id, seconds) => { this.effects[id] = seconds; },

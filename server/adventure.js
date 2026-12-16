@@ -83,7 +83,8 @@ function attachAdventure(io, options = {}) {
       if (rooms.has(socket.id)) return;
       if (!data || typeof data !== 'object' || Array.isArray(data) ||
           (data.name !== undefined && typeof data.name !== 'string') ||
-          (data.seed !== undefined && typeof data.seed !== 'string')) {
+          (data.seed !== undefined && typeof data.seed !== 'string') ||
+          (data.bossType !== undefined && typeof data.bossType !== 'string')) {
         socket.emit('adv_error', { message: 'Invalid join request.' });
         return;
       }
@@ -91,6 +92,7 @@ function attachAdventure(io, options = {}) {
         name: data.name,
         seed: String(data.seed || '').slice(0, 64),
         bossAt: Number.isFinite(data.bossAt) ? data.bossAt : undefined,
+        bossType: data.bossType === 'storm-hawk' ? 'storm-hawk' : undefined,
       });
       rooms.set(socket.id, room);
       socket.emit('adv_welcome', {

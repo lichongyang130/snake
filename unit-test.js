@@ -887,6 +887,133 @@ test('adventure room: join emits welcome, ticks emit snapshots and events', asyn
   assert.ok(room.sim.tickCount === before, 'input flood does not advance the sim');
 });
 
+/* ================= arena modifiers ================= */
+const Arena = require('./js/arena.js');
+
+test('arena: disabled modifier keeps the classic static walls', () => {
+  const b = Arena.bounds({}, 123, 4200);
+  assert.deepEqual(b.insets, { top: 30, right: 30, bottom: 30, left: 30 });
+  assert.equal(Arena.isEnabled({}), false);
+  assert.equal(Arena.isOut({}, 0, 4200, 29, 100), true);
+  assert.equal(Arena.isOut({}, 0, 4200, 100, 100), false);
+});
+
+test('arena: moving walls breathe per-edge, stay periodic and never invert', () => {
+  const cfg = { arena: { modifiers: { movingWalls: { enabled: true, amplitude: 170, periodSec: 26, phase: 0 } } } };
+  assert.equal(Arena.isEnabled(cfg), true);
+  const b0 = Arena.bounds(cfg, 0, 4200);
+  assert.ok(b0.minX >= 30 && b0.minX <= 200, 'inset stays within [30, 30+amplitude]');
+  const again = Arena.bounds(cfg, 0, 4200);
+  assert.deepEqual(b0, again, 'same time -> same geometry');
+  const b13 = Arena.bounds(cfg, 13, 4200); // half period: opposite phase
+  assert.notDeepEqual(b0.insets, b13.insets, 'walls actually move over time');
+  // Every edge uses its own phase: at t=0 two edges differ.
+  assert.notEqual(b0.insets.left, b0.insets.right);
+  for (let t = 0; t < 60; t += 0.5) {
+    const b = Arena.bounds(cfg, t, 4200);
+    assert.ok(b.minX < b.maxX && b.minY < b.maxY, `bounds must not invert at t=${t}`);
+    assert.ok(b.minX >= 30 - 1e-9 && b.maxX <= 4200 - 30 + 1e-9, `bounds stay inside the world at t=${t}`);
+  }
+  // Extreme amplitude is clamped so edges can never meet.
+  const wild = Arena.bounds({ arena: { modifiers: { movingWalls: { enabled: true, amplitude: 99999, periodSec: 10, phase: 1 } } } }, 3, 4200);
+  assert.ok(wild.minX < wild.maxX && wild.minY < wild.maxY, 'clamped amplitude cannot invert the arena');
+});
+
+test('arena: out-of-bounds checks follow the live walls', () => {
+  const cfg = { arena: { modifiers: { movingWalls: { enabled: true, amplitude: 170, periodSec: 26, phase: 0 } } } };
+  // At t=13 the left inset is maximal (200): x=100 is out, x=250 is safe.
+  assert.equal(Arena.isOut(cfg, 13, 4200, 100, 2100), true);
+  assert.equal(Arena.isOut(cfg, 13, 4200, 250, 2100), false);
+});
+
+/* ================= device matrix audit ================= */
+test('device matrix: viewport, safe-area, reduced-motion and coarse pointers are covered', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync('index.html', 'utf8');
+  const css = fs.readFileSync('css/style.css', 'utf8');
+  assert.match(html, /viewport-fit=cover/, 'notch safe areas require viewport-fit=cover');
+  const safeAreaUses = (css.match(/env\(safe-area-inset-/g) || []).length;
+  assert.ok(safeAreaUses >= 8, `HUD/dialog padding must honor safe-area insets (found ${safeAreaUses})`);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/, 'reduced-motion support required');
+  assert.match(css, /@media \(pointer: coarse\)/, 'coarse-pointer (touch) tuning required');
+  assert.match(css, /@media \(max-aspect-ratio: 1\/1\)/, 'portrait layouts required');
+  assert.match(css, /@media \(min-aspect-ratio: 1\/1\)/, 'landscape layouts required');
+  assert.match(html, /id="landscapeToggle"/, 'landscape lock setting must exist');
+  assert.match(html, /id="joystick"/, 'on-screen joystick must exist for touch steering');
+  assert.match(html, /id="btnPause"[^>]*aria-label/, 'HUD pause control needs an accessible name');
+});
+
+test('settings: landscape lock row is wired with description and state', () => {
+  const fs = require('node:fs');
+  const ui = fs.readFileSync('js/ui.js', 'utf8');
+  const html = fs.readFileSync('index.html', 'utf8');
+  assert.match(ui, /landscapeToggle/, 'toggle handler present');
+  assert.match(ui, /_applyLandscapeLock/, 'lock applied on match start');
+  assert.match(ui, /s\.landscapeLock = false/, 'save normalization keeps old saves working');
+  assert.match(html, /aria-describedby="landscapeHint"/, 'setting has a described-by hint');
+});
+
+/* ================= second boss: storm hawk ================= */
+test('adventure sim: storm hawk runs its soar/swoop/stun loop and dive kills', () => {
+  const sim = new AdventureSim({ bossType: 'storm-hawk' });
+  sim.debug.forceBoss();
+  assert.equal(sim.boss.type, 'storm-hawk');
+  for (const rival of sim.rivals) { rival.alive = false; rival.respawn = 1e9; }
+  sim.debug.setPlayerPos(200, 200);
+  const phases = new Set();
+  for (let i = 0; i < 80 && sim.boss && sim.boss.alive && sim.player.alive; i++) {
+    phases.add(sim.boss.phase);
+    runTicks(sim, 0.25);
+  }
+  assert.ok(phases.has('soar'), 'hawk soars');
+  assert.ok(phases.has('swoop') && phases.has('stun'), `dive cycle observed: ${[...phases].join(',')}`);
+
+  // A swoop contact without protection kills the player.
+  const strike = new AdventureSim({ bossType: 'storm-hawk' });
+  strike.debug.forceBoss();
+  strike.debug.setPlayerPos(200, 200);
+  for (const rival of strike.rivals) { rival.alive = false; rival.respawn = 1e9; }
+  strike.boss.phase = 'swoop';
+  strike.boss.x = strike.player.x;
+  strike.boss.y = strike.player.y;
+  strike.player.spawnGuard = 0;
+  strike.tick(1 / 30);
+  assert.equal(strike.player.alive, false, 'unprotected dive is lethal');
+  assert.equal(strike.summary().mode, 'solo');
+
+  // A shield blocks exactly one dive.
+  const blocked = new AdventureSim({ bossType: 'storm-hawk' });
+  blocked.debug.forceBoss();
+  blocked.debug.setPlayerPos(200, 200);
+  for (const rival of blocked.rivals) { rival.alive = false; rival.respawn = 1e9; }
+  blocked.debug.grantEffect('shield', 12);
+  blocked.boss.phase = 'swoop';
+  blocked.boss.x = blocked.player.x;
+  blocked.boss.y = blocked.player.y;
+  blocked.player.spawnGuard = 0;
+  blocked.tick(1 / 30);
+  assert.equal(blocked.player.alive, true, 'shield absorbs the dive');
+  assert.equal(blocked.effects.shield, undefined, 'shield consumed');
+
+  // Hits knock the hawk into stun until it falls.
+  const fight = new AdventureSim({ bossType: 'storm-hawk' });
+  fight.debug.forceBoss();
+  fight.debug.setScore(0);
+  for (const rival of fight.rivals) { rival.alive = false; rival.respawn = 1e9; }
+  let defeated = false;
+  for (let i = 0; i < 40 && !defeated; i++) {
+    fight.boss.x = fight.player.x;
+    fight.boss.y = fight.player.y;
+    fight.boss.invuln = 0;
+    fight.boss.phase = 'soar';       // non-swoop contact = boss takes the hit
+    fight.player.spawnGuard = 0;
+    fight.tick(1 / 30);
+    if (!fight.boss || !fight.boss.alive) defeated = true;
+  }
+  assert.ok(defeated, 'eight contacts defeat the hawk');
+  assert.equal(fight.counters.bossKills, 1);
+});
+
 test('api: shutdown', async () => {
   if (!apiServer) return;
   await new Promise((resolve) => apiServer.close(resolve));

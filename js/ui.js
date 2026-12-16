@@ -37,7 +37,7 @@ const UI = {
       best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8,
-      perf: false, tutorialSeen: false,
+      perf: false, tutorialSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
       daily: { lastClaim: '', streak: 0 }, season: null,
@@ -71,6 +71,7 @@ const UI = {
     if (typeof s.musicVol !== 'number') s.musicVol = defaults.musicVol;
     if (typeof s.sfxVol !== 'number') s.sfxVol = defaults.sfxVol;
     if (typeof s.perf !== 'boolean') s.perf = false;
+    if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
     LocalProgress.ensure(s);
     // Import the old quest key once, keeping its current-day progress and flags.
     Quests.bind(s, SAVE_KEY);
@@ -338,10 +339,13 @@ const UI = {
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
       const distance = Math.hypot(dx, dy);
-      const max = r.width * 0.32;
+      const touchCfg = (window.GameConfig && GameConfig.touch) || {};
+      const deadzone = Number.isFinite(touchCfg.joystickDeadzone) ? touchCfg.joystickDeadzone : 8;
+      const maxRatio = Number.isFinite(touchCfg.joystickMaxRatio) ? touchCfg.joystickMaxRatio : 0.32;
+      const max = r.width * maxRatio;
       const scale = distance ? Math.min(distance, max) / distance : 0;
       knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
-      if (distance > 8) g.setDirection(Math.atan2(dy, dx), null, 'joystick');
+      if (distance > deadzone) g.setDirection(Math.atan2(dy, dx), null, 'joystick');
     };
     const releaseStick = (e) => {
       if (e && e.pointerId !== stickPointer) return;
@@ -438,6 +442,13 @@ const UI = {
       AudioSys.click();
     });
     $('#btnReplayTutorial').addEventListener('click', () => { AudioSys.click(); this._openTutorial(true); });
+    $('#landscapeToggle').addEventListener('click', () => {
+      this.save.landscapeLock = !this.save.landscapeLock;
+      this.persist();
+      this.refreshSettings();
+      Analytics.settingsChange('landscapeLock', this.save.landscapeLock);
+      if (this.save.sfx) AudioSys.click();
+    });
     $('#controlToggle').addEventListener('click', () => {
       this.save.controlStyle = this.save.controlStyle === 'arrows' ? 'joystick' : 'arrows';
       releaseStick();
@@ -495,7 +506,7 @@ const UI = {
       if (e.key !== 'Tab') return;
       const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
         $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
-        $('#modalSeason.show') || $('#modalQuests.show');
+        $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show');
       if (!modal) return;
       const controls = [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
@@ -878,6 +889,7 @@ const UI = {
     this._resetBossHud();
     const region = challenge ? REGIONS[0] : REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     this.showPage('game');
+    this._applyLandscapeLock();
     AudioSys.playMusic('game');
     const purchased = challenge ? [] : this.save.supplies.slice();
     // Gifts wait safely in the inbox if both purchased slots are occupied.
@@ -1765,7 +1777,27 @@ const UI = {
     $('#controlToggle').setAttribute('aria-label', `On-screen steering: ${this.save.controlStyle}`);
     $('#handToggle').textContent = this.save.steerSide.toUpperCase();
     $('#handToggle').setAttribute('aria-label', `Steering side: ${this.save.steerSide}`);
+    const landscape = $('#landscapeToggle');
+    if (landscape) {
+      landscape.textContent = this.save.landscapeLock ? 'ON' : 'OFF';
+      landscape.classList.toggle('off', !this.save.landscapeLock);
+      landscape.setAttribute('aria-pressed', String(!!this.save.landscapeLock));
+    }
     this.refreshSafety();
+  },
+
+  /* Device matrix: optional landscape lock on phones. Browsers only honor
+   * orientation locks in fullscreen; failures are silent by design. */
+  _applyLandscapeLock() {
+    if (!this.save.landscapeLock) return;
+    try {
+      const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      const orientation = typeof screen !== 'undefined' && screen.orientation;
+      if (coarse && orientation && typeof orientation.lock === 'function') {
+        const result = orientation.lock('landscape');
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+      }
+    } catch (e) { /* unsupported browser: play in whatever orientation we have */ }
   },
 
   /* Online safety rows: cloud status text + cached block list. */

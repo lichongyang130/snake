@@ -592,10 +592,13 @@ class Game {
       }
     }
 
-    // Out of bounds
+    // Out of bounds (moving-wall modifier slides these edges when enabled)
+    const wall = window.Arena
+      ? Arena.bounds(GameConfig, this.elapsed, this.world.size)
+      : { minX: 30, minY: 30, maxX: this.world.size - 30, maxY: this.world.size - 30 };
     for (const s of this.snakes) {
       if (!s.alive) continue;
-      if (s.x < 30 || s.y < 30 || s.x > this.world.size - 30 || s.y > this.world.size - 30) {
+      if (s.x < wall.minX || s.y < wall.minY || s.x > wall.maxX || s.y > wall.maxY) {
         this._kill(s, null, 'wall');
       }
     }
@@ -907,10 +910,25 @@ class Game {
     }
     if (this.adventure) this.adventure.drawFloor(ctx);
 
-    // Arena border
+    // Arena border (moving walls draw danger bands + a live inset frame)
+    const movingWalls = window.Arena && Arena.isEnabled(GameConfig);
+    const wallBounds = movingWalls ? Arena.bounds(GameConfig, this.elapsed, this.world.size) : null;
     ctx.strokeStyle = this.region.vignette;
     ctx.lineWidth = 26;
-    ctx.strokeRect(13, 13, this.world.size - 26, this.world.size - 26);
+    if (wallBounds) {
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#ff5a4f';
+      ctx.fillRect(0, 0, this.world.size, wallBounds.minY);
+      ctx.fillRect(0, wallBounds.maxY, this.world.size, this.world.size - wallBounds.maxY);
+      ctx.fillRect(0, wallBounds.minY, wallBounds.minX, wallBounds.maxY - wallBounds.minY);
+      ctx.fillRect(wallBounds.maxX, wallBounds.minY, this.world.size - wallBounds.maxX, wallBounds.maxY - wallBounds.minY);
+      ctx.restore();
+      ctx.strokeRect(wallBounds.minX - 13, wallBounds.minY - 13,
+        (wallBounds.maxX - wallBounds.minX) + 26, (wallBounds.maxY - wallBounds.minY) + 26);
+    } else {
+      ctx.strokeRect(13, 13, this.world.size - 26, this.world.size - 26);
+    }
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#ffffff66';
     ctx.strokeRect(24, 24, this.world.size - 48, this.world.size - 48);
