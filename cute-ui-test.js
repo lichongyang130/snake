@@ -56,6 +56,17 @@ async function assertHomeMotionArt(page, label) {
     const transform = mascot.style.getPropertyValue('transform');
     const priority = mascot.style.getPropertyPriority('transform');
     mascot.style.setProperty('transform', 'none', 'important');
+    // Also flatten the decorative 2.5D depth for this measurement:
+    // getScreenCTM and getBoundingClientRect flatten perspective differently,
+    // and the check is about the art itself, not the scene tilt.
+    const page = document.querySelector('#page-home');
+    const stage = page.querySelector('.home-stage');
+    const heroArt = page.querySelector('.hero-art');
+    const savedDepth = [[page, 'perspective'], [stage, 'transform'], [heroArt, 'transform']]
+      .map(([el, prop]) => [el, prop, el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)]);
+    page.style.setProperty('perspective', 'none', 'important');
+    stage.style.setProperty('transform', 'none', 'important');
+    heroArt.style.setProperty('transform', 'none', 'important');
     const rect = img.getBoundingClientRect();
     const scale = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
     const left = rect.left + (rect.width - img.naturalWidth * scale) / 2;
@@ -71,6 +82,10 @@ async function assertHomeMotionArt(page, label) {
     });
     if (transform) mascot.style.setProperty('transform', transform, priority);
     else mascot.style.removeProperty('transform');
+    for (const [el, prop, value, prio] of savedDepth) {
+      if (value) el.style.setProperty(prop, value, prio);
+      else el.style.removeProperty(prop);
+    }
     return {
       eyeSourcesLoaded,
       eyeBoxes: eyes.map((eye) => ['x', 'y', 'width', 'height'].map((name) => Number(eye.getAttribute(name)))),
@@ -137,6 +152,20 @@ async function testSoloFlow(browser, { label, viewport, touch, changeSkin = fals
     assert.equal(art.navColors, 6, 'home navigation should retain the six reference colors');
     assert.deepEqual(art.clippedInfo, [], `normal player information should remain readable at ${label}`);
     await assertHomeMotionArt(page, label);
+    const ambient = await page.evaluate(() => {
+      const canvas = document.querySelector('#homeAmbient');
+      if (!canvas) return null;
+      const style = getComputedStyle(canvas);
+      return {
+        decorative: canvas.getAttribute('aria-hidden') === 'true',
+        passThrough: style.pointerEvents === 'none',
+        visible: canvas.clientWidth > 0 && canvas.clientHeight > 0,
+      };
+    });
+    assert(ambient, 'home must keep its ambient depth canvas');
+    assert(ambient.decorative, 'ambient canvas must stay decorative');
+    assert(ambient.passThrough, 'ambient canvas must not intercept input');
+    assert(ambient.visible, 'ambient canvas must fill the art stage');
     if (viewport.height > viewport.width) {
       const [copy, mascotArea] = await Promise.all([
         page.locator('.home-copy').boundingBox(), page.locator('.hero-art').boundingBox(),

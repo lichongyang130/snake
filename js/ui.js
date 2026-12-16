@@ -621,6 +621,7 @@ const UI = {
 
     this.refreshAll();
     this._animatePreviews();
+    this._initHome3D();
   },
 
   _rememberTutorial() {
@@ -734,6 +735,7 @@ const UI = {
     if (window.Effects) Effects.setLite(on);
     $('#page-home').classList.toggle('home-motion-off', on);
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
+    if (this._kickHome3D) this._kickHome3D();
     const t = $('#perfToggle');
     if (t) {
       t.textContent = on ? 'ON' : 'OFF';
@@ -786,12 +788,217 @@ const UI = {
     syncVisibility();
   },
 
+  /* 2.5D home scene: a pointer-driven tilt on the art stage plus a
+     depth-projected ambient canvas (glowing orbs and petals drifting at
+     different scales). The tilt only engages while the mouse is over the
+     art stage, so buttons and tests that hover the action rail never move
+     the scene. Static under performance mode or reduced motion. */
+  _initHome3D() {
+    const home = $('#page-home');
+    const stage = home && home.querySelector('.home-stage');
+    const canvas = home && home.querySelector('#homeAmbient');
+    if (!home || !stage || !canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const landscape = window.matchMedia ? window.matchMedia('(min-aspect-ratio: 1/1)') : null;
+    const finePointer = window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
+    const tint = { line: '#d6f4c7', vignette: '#73b997', sprite: null };
+    const state = { tx: 0, ty: 0, cx: 0, cy: 0, raf: 0, last: 0, w: 0, h: 0, dpr: 1, parts: [] };
+
+    const isStatic = () => !!this.save.perf || (motion && motion.matches) ||
+      home.classList.contains('home-motion-off');
+    const tiltAllowed = () => !isStatic() &&
+      (!landscape || landscape.matches) && (!finePointer || finePointer.matches);
+
+    const seed = () => {
+      state.parts = [];
+      for (let i = 0; i < 24; i++) {
+        state.parts.push({ kind: 'orb', x: Math.random(), y: Math.random(),
+          z: 0.2 + Math.random() * 0.8, r: 2 + Math.random() * 4.5,
+          vx: (Math.random() - 0.5) * 0.02, vy: -0.006 - Math.random() * 0.01,
+          ph: Math.random() * 6.28 });
+      }
+      for (let i = 0; i < 9; i++) {
+        state.parts.push({ kind: 'petal', x: Math.random(), y: Math.random(),
+          z: 0.45 + Math.random() * 0.55, r: 3 + Math.random() * 3,
+          vx: (Math.random() - 0.5) * 0.024, vy: -0.005 - Math.random() * 0.009,
+          ph: Math.random() * 6.28, rot: Math.random() * 6.28,
+          vr: (Math.random() - 0.5) * 0.04 });
+      }
+    };
+
+    const hex = (value) => {
+      const match = /^#([0-9a-f]{6})$/i.exec(value || '');
+      if (!match) return [255, 255, 255];
+      const n = parseInt(match[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+
+    const buildSprite = () => {
+      const [r, g, b] = hex(tint.line);
+      const sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 48;
+      const sctx = sprite.getContext('2d');
+      if (!sctx) { tint.sprite = null; return; }
+      const grad = sctx.createRadialGradient(24, 24, 0, 24, 24, 24);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.95)`);
+      grad.addColorStop(0.4, `rgba(${r}, ${g}, ${b}, 0.35)`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 48, 48);
+      tint.sprite = sprite;
+    };
+
+    const resize = () => {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      if (!w || !h) return false;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (canvas.width === pw && canvas.height === ph) return true;
+      canvas.width = pw;
+      canvas.height = ph;
+      state.w = w;
+      state.h = h;
+      state.dpr = dpr;
+      return true;
+    };
+
+    const stop = (clear) => {
+      if (state.raf) cancelAnimationFrame(state.raf);
+      state.raf = 0;
+      state.last = 0;
+      state.tx = 0;
+      state.ty = 0;
+      state.cx = 0;
+      state.cy = 0;
+      stage.style.setProperty('--tilt-x', '0deg');
+      stage.style.setProperty('--tilt-y', '0deg');
+      if (clear) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    const draw = (now) => {
+      state.raf = 0;
+      if (document.hidden || !home.classList.contains('active') || isStatic()) {
+        stop(true);
+        return;
+      }
+      if (!tiltAllowed()) {
+        state.tx = 0;
+        state.ty = 0;
+      }
+      if (!resize()) {
+        state.raf = requestAnimationFrame(draw);
+        return;
+      }
+      if (!state.parts.length) seed();
+      if (!tint.sprite) buildSprite();
+      if (!tint.sprite) {
+        state.raf = requestAnimationFrame(draw);
+        return;
+      }
+      const dt = Math.min(50, now - (state.last || now)) / 16.7;
+      state.last = now;
+      state.cx += (state.tx - state.cx) * Math.min(1, 0.14 * dt);
+      state.cy += (state.ty - state.cy) * Math.min(1, 0.14 * dt);
+      if (Math.abs(state.cx) < 0.02) state.cx = 0;
+      if (Math.abs(state.cy) < 0.02) state.cy = 0;
+      stage.style.setProperty('--tilt-x', `${state.cx.toFixed(3)}deg`);
+      stage.style.setProperty('--tilt-y', `${state.cy.toFixed(3)}deg`);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      ctx.clearRect(0, 0, state.w, state.h);
+      const [pr, pg, pb] = hex(tint.vignette);
+      for (const p of state.parts) {
+        p.x += (p.vx / 60) * dt;
+        p.y += (p.vy / 60) * dt;
+        if (p.x < -0.05) p.x = 1.05;
+        else if (p.x > 1.05) p.x = -0.05;
+        if (p.y < -0.05) p.y = 1.05;
+        if (p.kind === 'petal') p.rot += p.vr * dt;
+        // Depth parallax: nearer motes travel further with the tilt.
+        const bob = Math.sin(now / 1100 + p.ph) * 5;
+        const sx = p.x * state.w + state.cx * p.z * 1.6;
+        const sy = p.y * state.h + state.cy * p.z * 1.6 + bob;
+        const scale = 0.55 + p.z * 0.8;
+        const alpha = Math.min(0.55, 0.12 + p.z * 0.4);
+        if (p.kind === 'orb') {
+          const size = p.r * scale * 4;
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(tint.sprite, sx - size / 2, sy - size / 2, size, size);
+        } else {
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.fillStyle = `rgba(${pr}, ${pg}, ${pb}, 0.9)`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * scale, p.r * scale * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
+      state.raf = requestAnimationFrame(draw);
+    };
+
+    const kick = () => {
+      if (state.raf) return;
+      if (document.hidden || !home.classList.contains('active') || isStatic()) {
+        stop(true);
+        return;
+      }
+      state.last = 0;
+      state.raf = requestAnimationFrame(draw);
+    };
+    this._kickHome3D = kick;
+    this._home3DTint = (line, vignette) => {
+      if (line) tint.line = line;
+      if (vignette) tint.vignette = vignette;
+      tint.sprite = null;
+      kick();
+    };
+
+    home.addEventListener('pointermove', (event) => {
+      if (event.pointerType && event.pointerType !== 'mouse') return;
+      if (!tiltAllowed()) {
+        state.tx = 0;
+        state.ty = 0;
+        return;
+      }
+      const rect = stage.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) {
+        state.tx = 0;
+        state.ty = 0;
+        return;
+      }
+      const px = (event.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+      const py = (event.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+      state.tx = Math.max(-8, Math.min(8, px * 10));
+      state.ty = Math.max(-6, Math.min(6, -py * 8));
+    }, { passive: true });
+    home.addEventListener('pointerleave', () => {
+      state.tx = 0;
+      state.ty = 0;
+    }, { passive: true });
+    document.addEventListener('visibilitychange', kick);
+    const onQueryChange = () => kick();
+    for (const query of [motion, landscape, finePointer]) {
+      if (!query) continue;
+      if (query.addEventListener) query.addEventListener('change', onQueryChange);
+      else if (query.addListener) query.addListener(onQueryChange);
+    }
+    kick();
+  },
+
   refreshHome() {
     const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
     const skin = Sprites.skinDefs.find((item) => item.id === this.save.skin);
     const skinName = skin ? skin.name : 'Blue Snake';
     $('#homePlayer').textContent = this.save.playerName;
     $('#homeRegion').textContent = region.name;
+    if (this._home3DTint) this._home3DTint(region.line, region.vignette);
     $('#homeBest').textContent = fmtNum(this.save.best);
     $('#homeSkin').textContent = skinName;
     $('#heroCanvas').setAttribute('aria-label', `Equipped skin preview: ${skinName}`);

@@ -311,3 +311,36 @@
   #page-home .butterfly-flight { left: 84%; top: 29%; }
   #page-home .flower-friend-right { right: 4%; bottom: 17%; }
 }
+
+/* ---------- 2.5D home scene: pointer tilt, depth layers, ambient canvas ----------
+   The whole art stage rotates a few degrees toward the cursor while the copy,
+   mascot and status bar sit on separate z-planes, so they slide against each
+   other like a paper diorama. Depth planes are a landscape luxury: portrait
+   layouts keep their pixel-exact geometry. Performance mode and the system
+   reduced-motion choice flatten the scene and hide the particle canvas. */
+#page-home { perspective: 1400px; }
+#page-home .home-ambient {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none;
+}
+#page-home .home-stage {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
+}
+@media (min-aspect-ratio: 1/1) {
+  #page-home .home-copy { transform: translateZ(36px); }
+  #page-home .hero-art { transform: translateZ(22px); }
+  #page-home .home-status { transform: translateZ(14px); }
+}
+#page-home.home-motion-off .home-stage,
+#page-home.home-motion-off .home-copy,
+#page-home.home-motion-off .hero-art,
+#page-home.home-motion-off .home-status { transform: none !important; }
+#page-home.home-motion-off .home-ambient { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #page-home .home-stage,
+  #page-home .home-copy,
+  #page-home .hero-art,
+  #page-home .home-status { transform: none !important; }
+  #page-home .home-ambient { display: none; }
+}
