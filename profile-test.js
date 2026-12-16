@@ -91,7 +91,7 @@ async function testLayouts(browser) {
       assert.equal(await page.textContent('#profileItemCount'), '5 / 20 DISCOVERED');
       assert.equal(await page.textContent('#profileRunCount'), '3 RECORDED');
       assert((await page.textContent('#collectionSummary')).includes('5 / 20 items discovered'));
-      assert((await page.textContent('#collectionSummary')).includes('3 / 10 skins owned'));
+      assert((await page.textContent('#collectionSummary')).includes('3 / 12 skins owned'));
       assert.equal(await page.locator('#itemCollection .collection-item').count(), 20);
       assert.equal(await page.locator('#itemCollection .is-found').count(), 5);
       assert((await page.textContent('#collectionBoss')).includes('Encounters 2  |  Defeated 1'));
@@ -164,7 +164,7 @@ async function testEmptyAndLegacy(browser) {
     assert.equal(await page.textContent('#profileAchievementCount'), '0 / 6 EARNED');
     assert.equal(await page.textContent('#profileItemCount'), '0 / 20 DISCOVERED');
     assert.equal(await page.textContent('#profileRunCount'), '0 RECORDED');
-    assert((await page.textContent('#collectionSummary')).includes('1 / 10 skins owned'));
+    assert((await page.textContent('#collectionSummary')).includes('1 / 12 skins owned'));
     assert((await page.textContent('#historyList')).includes('No recorded runs yet.'));
     assert((await page.textContent('#collectionBoss')).includes('Encounters 0  |  Defeated 0'));
     await screenshot(page, 'empty');

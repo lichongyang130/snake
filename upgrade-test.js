@@ -75,7 +75,7 @@ async function testProgressAndShop(browser) {
     assert.equal(await page.evaluate(() => window.__UI.save.playerName), 'Nova');
 
     await page.click('#page-home .home-actions [data-page="shop"]');
-    assert.equal(await page.locator('[data-preview-skin]').count(), 10);
+    assert.equal(await page.locator('[data-preview-skin]').count(), 12);
     await page.click('[data-preview-skin="snow-fox"]');
     assert.equal(await page.textContent('#skinName'), 'Snow Fox');
     await page.click('#skinAction');

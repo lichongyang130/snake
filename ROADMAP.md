@@ -63,10 +63,14 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   unit tests (phase machine, draw dispatch) and two `boss-test.js`
   sections (battle + dive/shield). Online-adventure client presentation
   and playtest tuning remain open with that feature.
-- [BUILDABLE-HERE] Content depth — rare/legendary skins: new skins need real
-  art assets (head/body/tail) and a skin-shop test update; the existing ten
-  already span Common→Legendary with aura effects. Playtest tuning throughout
-  awaits real player data.
+- [x] Content depth — rare/legendary skins: added `shadow-lynx` (Rare) and
+  `aurora-phoenix` (Legendary) with real head/body/tail sprites plus shop
+  card and portrait art (`assets/skins/`, `assets/cute/`), new catalog
+  entries with aura copy, and the reference shop grid reflowed to four rows
+  for twelve skins. Covered by the reworked `skins-test.js` (12 cards,
+  prices 0–3300, purchase/collection/price flows) with count updates in the
+  storybook, upgrade and profile suites. Playtest tuning throughout awaits
+  real player data.
 - [x] Data-driven balance config (`js/config.js`): all economy / gameplay
   numbers centralized and ready for remote config injection. Ongoing tuning
   needs playtest data.
