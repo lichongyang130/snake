@@ -128,7 +128,7 @@ async function testLayouts(browser) {
           page.locator('#modalQuests .quest-wallet').boundingBox(), page.locator('#modalQuests .mission-tabs').boundingBox(),
         ]);
         assert(wallet.x >= 0 && wallet.x + wallet.width <= width && !overlap(wallet, tabs), 'long balances stay on screen and away from tabs');
-        assert.equal(await page.textContent('#modalQuests .quest-wallet .coins'), '9999999999999');
+        assert.equal(await page.textContent('#modalQuests .quest-wallet .coins'), '9,999,999,999,999');
       }
       await activate('#missionTabWeekly');
       assert.equal(await page.getAttribute('#missionTabWeekly', 'aria-selected'), 'true');

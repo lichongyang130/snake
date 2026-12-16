@@ -1,5 +1,14 @@
 /* ============ Bootstrap ============ */
 (function () {
+  /* Last-resort visibility for crashes: the toast only fires once the UI is
+   * up, and the original error still reaches the console and error hooks. */
+  const reportCrash = (message) => {
+    try {
+      if (window.UI && typeof UI.toast === 'function' && document.getElementById('toast')) UI.toast(message);
+    } catch (e) { /* UI not ready yet */ }
+  };
+  window.addEventListener('error', () => reportCrash('Something broke. Reload the page if it keeps happening.'));
+  window.addEventListener('unhandledrejection', () => reportCrash('A background task failed. Progress may be incomplete.'));
   Analytics.init();
   if (window.I18n) I18n.init();
   const canvas = document.getElementById('canvas');

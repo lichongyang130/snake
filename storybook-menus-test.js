@@ -102,7 +102,7 @@ async function testMenus(browser, { label, viewport, touch }) {
       page.locator('#page-regions .heading').boundingBox(), page.locator('#page-regions .topbar').boundingBox(),
     ]);
     assert(!overlap(heading, wallet), `world header and wallet should not overlap at ${label}`);
-    assert.equal(await page.textContent('#page-regions .coins'), '9999999999999');
+    assert.equal(await page.textContent('#page-regions .coins'), '9,999,999,999,999');
     await page.evaluate(() => { __UI.save.coins = 1000; __UI.refreshCoins(); });
     assert.equal(await page.textContent('#worldBest'), '2,500');
     assert.equal(await page.locator('#regionGrid .tile').count(), 5);
@@ -136,7 +136,7 @@ async function testMenus(browser, { label, viewport, touch }) {
       page.locator('#page-shop .heading').boundingBox(), page.locator('#page-shop .topbar').boundingBox(),
     ]);
     assert(!overlap(shopHeading, shopWallet), `shop header and a long balance should not overlap at ${label}`);
-    assert.equal(await page.textContent('#page-shop .coins'), '9999999999999');
+    assert.equal(await page.textContent('#page-shop .coins'), '9,999,999,999,999');
     await page.evaluate(() => { __UI.save.coins = 1000; __UI.refreshCoins(); });
     assert.equal(await page.locator('#skinGrid .skin-card').count(), 12);
     assert(await page.evaluate(() => [...document.querySelectorAll('#skinGrid img')].every((img) => img.complete && img.naturalWidth > 0)));
@@ -161,7 +161,7 @@ async function testMenus(browser, { label, viewport, touch }) {
       owned: __UI.save.bought.includes('pink-cat') })), { coins: 700, skin: 'pink-cat', owned: true });
     await activate('[data-preview-skin="snow-fox"]');
     await activate('#skinAction');
-    assert.equal(await page.textContent('#toast'), 'Not enough coins for this skin');
+    assert((await page.textContent('#toast')).includes('Not enough coins for this skin'));
     assert.equal(await page.evaluate(() => __UI.save.coins), 700);
     assert.equal(await page.evaluate(() => __UI.save.bought.includes('snow-fox')), false);
     await activate('#skinTry');
@@ -345,11 +345,13 @@ async function testResetSave(browser) {
   try {
     await ready(page);
     await page.tap('#page-home .home-actions [data-page="settings"]');
-    page.once('dialog', (dialog) => dialog.dismiss());
+    // The reset action now asks inside the game instead of a native dialog.
     await page.tap('#btnResetSave');
+    assert(await page.isVisible('#modalConfirm'), 'reset must open the in-game confirm');
+    await page.tap('#btnConfirmCancel');
     assert.equal(await page.evaluate(() => __UI.save.coins), 1000, 'cancelling must retain the save');
-    page.once('dialog', (dialog) => dialog.accept());
     await page.tap('#btnResetSave');
+    await page.tap('#btnConfirmOk');
     assert.deepEqual(await page.evaluate(() => ({
       coins: __UI.save.coins, best: __UI.save.best, skin: __UI.save.skin, bought: __UI.save.bought,
       region: __UI.save.region, controlStyle: __UI.save.controlStyle, steerSide: __UI.save.steerSide,

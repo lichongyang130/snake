@@ -18,12 +18,12 @@
 }
 #page-home .home-header-actions { display: flex; align-items: center; flex: none; gap: 7px; pointer-events: auto; }
 #page-home .home-icon {
-  width: 36px; height: 36px; flex: none; border-radius: 12px; font-size: 15px;
+  width: 36px; height: 36px; flex: none; border-radius: var(--r-lg); font-size: 15px;
   background: #fff8e7ed; color: #815739;
 }
 #page-home .home-wallet {
   min-width: 96px; max-width: 190px; min-height: 39px; height: auto;
-  padding: 7px 13px; gap: 8px; border-radius: 999px;
+  padding: 7px 13px; gap: 8px; border-radius: var(--r-full);
   background: linear-gradient(#fff9e5, #fce7bd); color: #633a28;
   font-size: clamp(13px, 1.2vw, 19px); line-height: 1; font-weight: 1000;
 }
@@ -61,7 +61,7 @@
 #page-home .home-region {
   position: static; flex: 0 1 auto; min-width: 0; max-width: 68%;
   display: flex; align-items: center; gap: 8px; padding: 6px 10px;
-  border: 2px solid #d7b18c; border-radius: 999px; background: #fff8e9f2;
+  border: 2px solid #d7b18c; border-radius: var(--r-full); background: #fff8e9f2;
   color: #87664f; box-shadow: inset 0 1px white, 0 3px 7px #70513d38;
   font-size: 9px; letter-spacing: .06em; line-height: 1.05; white-space: nowrap;
 }
@@ -70,7 +70,7 @@
 #page-home .region-divider { width: 1px; height: 22px; flex: none; margin: 0 2px; background: #d0b096; }
 #page-home .equipped-skin {
   display: flex; align-items: center; flex: none; gap: 2px; min-width: 0; max-width: 38%;
-  padding: 3px 9px 3px 3px; border: 1px solid #dfc29f; border-radius: 999px;
+  padding: 3px 9px 3px 3px; border: 1px solid #dfc29f; border-radius: var(--r-full);
   background: #fff8e9ed; box-shadow: 0 3px 7px #70513d28;
 }
 #page-home .equipped-skin canvas { display: block; width: 65px; height: 35px; flex: none; }
@@ -104,7 +104,7 @@
 #page-home .home-nav-button { position: relative; line-height: 1.1; font-weight: 1000; }
 #page-home .play-button {
   flex: 1.05 1 0; min-height: 56px; width: 100%; padding: .3em .7em !important;
-  border: 2px solid #bb843c; border-radius: 16px;
+  border: 2px solid #bb843c; border-radius: var(--r-lg);
   background: linear-gradient(#fff3ad, #ffd36e 70%, #f6bd57); color: #724210;
   box-shadow: inset 0 2px #fffce4, inset 0 -3px #d99c48a8, 0 4px 0 #bd8240, 0 6px 10px #86623b55;
   font-size: clamp(17px, 1.9vw, 29px) !important; letter-spacing: 0;
@@ -113,7 +113,7 @@
 #page-home .online-button, #page-home .private-button {
   display: flex; flex: .75 1 0; align-items: center; justify-content: center;
   align-self: center; width: 78%; min-height: 44px; padding: 5px 9px;
-  border-radius: 999px; font-size: clamp(12px, 1.2vw, 19px); letter-spacing: 0; text-align: center;
+  border-radius: var(--r-full); font-size: clamp(12px, 1.2vw, 19px); letter-spacing: 0; text-align: center;
 }
 #page-home .online-button {
   border: 2px solid #55a489; background: linear-gradient(#c7f9df, #8fdcbb 72%, #75cbaa);
@@ -146,7 +146,8 @@
   fill: #fff5db; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 #page-home .launch-foot { flex: none; color: #8d7158; font-size: clamp(7px, .65vw, 10px); line-height: 1.2; white-space: nowrap; }
-#page-home .guide-link { color: #825e44; text-decoration: none; display: inline-block; padding: 5px 7px; margin: -5px -7px; }
+#page-home .guide-link { color: var(--ink-strong); text-decoration: none; display: inline-block; padding: 5px 7px; margin: -5px -7px; }
+#page-home .guide-link:active { transform: translateY(1px); opacity: .8; }
 #page-home .guide-link:hover { text-decoration: underline; }
 #page-home button:focus-visible { outline: 3px solid #8d5260; outline-offset: 2px; }
 
@@ -224,10 +225,10 @@
   #page-home .home-actions { top: 14%; right: 3%; bottom: 3%; width: 36%; gap: 4px; padding: 6px 8px; }
   #page-home .launch-heading .eyebrow { font-size: 7px; }
   #page-home .launch-heading h2 { margin-top: 1px; font-size: 13px; }
-  #page-home .play-button { min-height: 34px; padding: 3px 7px !important; border-radius: 10px; font-size: 14px !important; }
+  #page-home .play-button { min-height: 34px; padding: 3px 7px !important; border-radius: var(--r-md); font-size: 14px !important; }
   #page-home .online-button, #page-home .private-button { min-height: 28px; padding: 3px 6px; font-size: 10px; }
   #page-home .home-nav { min-height: 90px; gap: 4px; }
-  #page-home .home-nav-button { flex-direction: row; min-height: 0; gap: 4px; padding: 2px; border-radius: 8px; font-size: 8px; }
+  #page-home .home-nav-button { flex-direction: row; min-height: 0; gap: 4px; padding: 2px; border-radius: var(--r-md); font-size: 8px; }
   #page-home .nav-symbol { width: 14px; height: 14px; }
   #page-home .launch-foot { font-size: 7px; }
 }

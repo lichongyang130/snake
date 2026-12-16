@@ -147,7 +147,7 @@ async function checkLayouts(browser) {
       ]);
       assert(!overlap(title, wallet) && !overlap(wallet, gift), `long balance covers the heading at ${label}`);
       assert(wallet.x >= 0 && wallet.x + wallet.width <= width + 1, `long balance leaves viewport at ${label}`);
-      assert.equal(await page.textContent('#modalSupplies .coins'), '9999999999999');
+      assert.equal(await page.textContent('#modalSupplies .coins'), '9,999,999,999,999');
       await page.evaluate(() => { __UI.save.coins = 245; __UI.refreshCoins(); });
       await activate('[data-refund="1"]');
       assert.equal(await page.textContent('#modalSupplies .coins'), '285');

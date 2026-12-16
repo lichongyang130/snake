@@ -80,7 +80,7 @@ async function testLayouts(browser) {
       assert.equal(await page.textContent('#profileXp'), '30 / 160 XP');
       assert.equal(await page.getAttribute('#profileXpBar', 'aria-valuenow'), '30');
       assert.equal(await page.getAttribute('#profileXpBar', 'aria-valuemax'), '160');
-      assert.equal(await page.textContent('#statBest'), '5000');
+      assert.equal(await page.textContent('#statBest'), '5,000');
       assert.equal(await page.textContent('#statKills'), '58');
       assert.equal(await page.textContent('#statGames'), '3');
       assert.equal(await page.textContent('#statSkin'), 'Pink Cat');
@@ -201,10 +201,10 @@ async function testRealRun(browser) {
     assert(await page.isVisible('#modalEnd'));
     await activate('#btnHome'); await open(activate);
     assert.equal(await page.textContent('#statGames'), '1');
-    assert.equal(await page.textContent('#statBest'), '1234');
+    assert.equal(await page.textContent('#statBest'), '1,234');
     assert.equal(await page.textContent('#profileItemCount'), '2 / 20 DISCOVERED');
     assert((await page.textContent('#collectionBoss')).includes('Encounters 1  |  Defeated 1'));
-    assert((await page.textContent('#historyList')).includes('1234'));
+    assert((await page.textContent('#historyList')).includes('1,234'));
     assert.equal(await page.textContent('#profileRunCount'), '1 RECORDED');
     assert.equal(await page.locator('#itemCollection .is-found').count(), 2);
     await page.reload({ waitUntil: 'networkidle' });

@@ -95,6 +95,7 @@ async function testProgressAndShop(browser) {
     await page.click('#page-home .home-actions [data-page="shop"]');
     await page.click('[data-preview-skin="tiger"]');
     await page.click('#skinAction');
+    if (await page.locator('#modalConfirm.show').count()) await page.click('#btnConfirmOk');
     assert.equal(await page.evaluate(() => window.__UI.save.coins), 100);
     assert.equal(await page.evaluate(() => window.__UI.save.skin), 'tiger');
     assert(await page.evaluate(() => window.__UI.save.bought.includes('tiger')));
@@ -252,7 +253,7 @@ async function testProgressAndShop(browser) {
     assert.deepEqual(cycleChecks, { reward: 25, duplicate: 0, nextXp: 0, rollback: true, weekend: true, weekday: false });
     await page.click('#btnSeasonClose');
     await page.click('#page-home .home-actions [data-page="stats"]');
-    assert((await page.textContent('#historyList')).includes(String(expected.score)));
+    assert((await page.textContent('#historyList')).includes(expected.score.toLocaleString('en-US')));
     assert((await page.textContent('#achievementList')).includes('Shadow Breaker'));
     assert.deepEqual(errors, []);
     console.log('Migration, skins, real rewards, sharing, history, check-in and local pass passed');

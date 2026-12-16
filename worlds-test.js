@@ -63,7 +63,7 @@ async function checkLayouts(browser) {
         `world heading and wallet must not overlap at ${label}`);
       if (touch) assert(back.width >= 44 && back.height >= 44, `back button needs a touch target at ${label}`);
       assert.equal(await page.textContent('#worldBest'), '2,500');
-      assert.equal(await page.textContent('#page-regions .coins'), '9999999999999');
+      assert.equal(await page.textContent('#page-regions .coins'), '9,999,999,999,999');
       assert.equal(await page.locator('#regionGrid .tile').count(), 5);
       assert.equal(await page.locator('#regionGrid .world-lock').count(), 3);
       assert(await page.evaluate(() => [...document.querySelectorAll('#regionGrid img')]

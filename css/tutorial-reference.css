@@ -60,7 +60,7 @@
 #modalTutorial .tutorial-feature p { margin-top: .22cqw; font-size: 1.18cqw; line-height: 1.1; }
 #modalTutorial .tutorial-button {
   position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center;
-  margin: 0; padding: 0 10px; border: .2cqw solid; border-radius: 999px;
+  margin: 0; padding: 0 10px; border: .2cqw solid; border-radius: var(--r-full);
   color: white; font-family: inherit; font-weight: 1000; text-align: center;
   text-shadow: 0 2px 0 #a85847aa, 0 3px 4px #7b493b66;
   cursor: pointer; line-height: .94;

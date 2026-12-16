@@ -19,14 +19,14 @@
 #gameHud .boss-badge img { width: 115%; height: 115%; object-fit: contain; }
 #gameHud .boss-bar {
   position: relative; flex: 1; height: 27px; padding: 3px; border: 3px solid #e8c8a5;
-  border-radius: 999px; background: #613257; box-shadow: 0 3px 0 #a77760, inset 0 1px 4px #3a203c;
+  border-radius: var(--r-full); background: #613257; box-shadow: 0 3px 0 #a77760, inset 0 1px 4px #3a203c;
   overflow: hidden;
 }
 #gameHud .boss-hp { height: 100%; border-radius: inherit; background: linear-gradient(#e997eb, #b24db4 55%, #963f9d); box-shadow: inset 0 2px #f6c2f2aa; }
 #gameHud #bossHpText { position: absolute; inset: 0 8px 0 25px; display: grid; place-items: center; color: #fffbed; font: 700 11px/1 system-ui, sans-serif; text-shadow: 0 1px 3px #4d2545; }
 #gameHud .boss-msg {
   display: table; max-width: 95%; min-width: 45%; margin: 3px auto 0; padding: 4px 12px;
-  border: 2px solid #d4af91; border-radius: 10px; background: #fff5e7;
+  border: 2px solid #d4af91; border-radius: var(--r-md); background: #fff5e7;
   box-shadow: inset 0 1px #fff, 0 3px 0 #b38b74; color: #75412d;
   font-size: clamp(10px, 1.1vw, 15px); line-height: 1.1;
 }

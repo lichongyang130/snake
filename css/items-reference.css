@@ -98,7 +98,7 @@
 #modalSupplies .supply-wallet {
   position: absolute; z-index: 3; right: 2.4%; top: 4%; min-width: 14.5%; max-width: 21%; min-height: 6.4%;
   display: flex; align-items: center; justify-content: center; gap: .35em; padding: .2em .75em .2em .25em;
-  border: 2px solid #c69462; border-radius: 999px; background: linear-gradient(#fff9eb, #ffe8c9);
+  border: 2px solid #c69462; border-radius: var(--r-full); background: linear-gradient(#fff9eb, #ffe8c9);
   color: #713c29; box-shadow: inset 0 2px #fffdf5, 0 3px 0 #ac7a53, 0 5px 8px #79564c50;
   font: 900 clamp(16px, 1.9vw, 26px)/1 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
@@ -130,7 +130,7 @@
 #modalSupplies .supply-slot-copy b { display: block; font: 900 clamp(10px, 1.05vw, 15px)/1.16 system-ui, sans-serif; text-transform: uppercase; }
 #modalSupplies .supply-slot-copy small { display: block; margin-top: 7px; color: #a28e72; font: 900 clamp(9px, .8vw, 11px)/1 system-ui, sans-serif; }
 #modalSupplies .supply-slot button {
-  min-width: 0; min-height: 44px; padding: 4px 8px; border: 3px solid #a17ac7; border-radius: 999px;
+  min-width: 0; min-height: 44px; padding: 4px 8px; border: 3px solid #a17ac7; border-radius: var(--r-full);
   background: linear-gradient(#f4dfff, #d4b6ef); color: #75402d;
   box-shadow: inset 0 2px #fff9, 0 3px 0 #8d6ab4, 0 4px 7px #71586b45;
   font: 900 clamp(10px, 1vw, 14px)/1 system-ui, sans-serif; text-align: center;
@@ -145,7 +145,7 @@
   box-shadow: inset 0 0 0 2px #fffaf0; color: #713c29; text-align: center;
 }
 #modalSupplies .supply-option:hover:not(:disabled) { border-color: #79b99d; background: linear-gradient(#fbfff5, #e2f5df); }
-#modalSupplies .supply-option:disabled { opacity: 1; filter: none; cursor: default; color: #8c7565; }
+#modalSupplies .supply-option:disabled { opacity: 1; filter: none; cursor: default; color: var(--ink-mid); }
 #modalSupplies .supply-option img { width: clamp(48px, 5.5vw, 72px); height: clamp(48px, 5.5vw, 72px); max-width: 75%; object-fit: contain; flex: none; filter: drop-shadow(0 3px 2px #77614d40); }
 #modalSupplies .supply-option b { display: block; font: 900 clamp(11px, 1vw, 14px)/1 system-ui, sans-serif; }
 #modalSupplies .supply-option small { display: block; margin-top: 3px; color: #b58b6b; font: 900 clamp(10px, .9vw, 12px)/1 system-ui, sans-serif; }
@@ -153,7 +153,7 @@
 #modalSupplies .supply-dialog .choices { flex: none; margin: 12px 0 0; }
 #modalSupplies .supply-dialog .choices .btn {
   flex: none; width: min(215px, 70%); min-height: 44px; padding: 6px 18px;
-  border: 3px solid #69ad91; border-radius: 999px; background: linear-gradient(#d7f9e4, #9bdfc0);
+  border: 3px solid #69ad91; border-radius: var(--r-full); background: linear-gradient(#d7f9e4, #9bdfc0);
   color: #79452d; box-shadow: inset 0 2px #fff9, 0 3px 0 #579c7c, 0 5px 8px #795f4c45;
   font: 900 16px/1 system-ui, sans-serif;
 }

@@ -22,7 +22,7 @@
 #modalEnd .result-stat { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-width: 0; min-height: 30px; gap: 6px; padding: 5px 8px; border: 2px solid #e1c3a0; border-radius: 9px; background: #fff9edf5; color: #78442f; }
 #modalEnd .result-stat b { min-width: 0; color: #75412d; overflow-wrap: anywhere; font: 900 12px/1.1 system-ui, sans-serif; text-align: right; }
 #modalEnd .result-stat small { margin: 0; color: #926850; font: 900 10px/1.1 system-ui, sans-serif; text-align: left; }
-#modalEnd .result-reward { grid-column: 1 / -1; padding: 8px 10px; border: 2px solid #d5a35a; border-radius: 10px; background: linear-gradient(#fff1ca, #ffe7aa); color: #805434; font: 700 11px/1.35 system-ui, sans-serif; }
+#modalEnd .result-reward { grid-column: 1 / -1; padding: 8px 10px; border: 2px solid #d5a35a; border-radius: var(--r-md); background: linear-gradient(#fff1ca, #ffe7aa); color: #805434; font: 700 11px/1.35 system-ui, sans-serif; }
 #modalEnd .result-reward b { color: #75412d; font-size: 12px; }
 #modalEnd .unlock-note, #modalEnd .share-result { margin: 6px 0 0; color: #8a5d39; font: 800 11px/1.3 system-ui, sans-serif !important; overflow-wrap: anywhere; }
 #modalEnd .unlock-note:empty, #modalEnd .share-result:empty { display: none; }
@@ -51,12 +51,12 @@
   #modalEnd .result-stat { min-height: 46px; padding: 4px; }
   #modalEnd .result-reward { font-size: 10px; }
   #modalEnd .choices { margin: 9px 0 4px; gap: 6px; }
-  #modalEnd .choices .btn { min-height: 44px; border-radius: 12px; font-size: 12px; }
+  #modalEnd .choices .btn { min-height: 44px; border-radius: var(--r-lg); font-size: 12px; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   #modalEnd .result-stage { width: min(660px, 96%); }
   #modalEnd .result-mascot { display: none; }
-  #modalEnd .result-dialog { padding: 9px 14px; border-radius: 16px; }
+  #modalEnd .result-dialog { padding: 9px 14px; border-radius: var(--r-lg); }
   #modalEnd h2 { font-size: 18px; }
   #modalEnd .result-kicker { margin: 2px 0; font-size: 9px; }
   #modalEnd .result-score { margin: 2px 0; font-size: 24px; }
@@ -65,5 +65,5 @@
   #modalEnd .result-stat b, #modalEnd .result-stat small { font-size: 9px; }
   #modalEnd .result-reward { padding: 4px; font-size: 10px; }
   #modalEnd .choices { margin: 7px 0 4px; gap: 6px; }
-  #modalEnd .choices .btn { min-height: 44px; border-radius: 12px; font-size: 11px; }
+  #modalEnd .choices .btn { min-height: 44px; border-radius: var(--r-lg); font-size: 11px; }
 }
