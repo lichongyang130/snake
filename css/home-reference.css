@@ -146,7 +146,7 @@
   fill: #fff5db; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 #page-home .launch-foot { flex: none; color: #8d7158; font-size: clamp(7px, .65vw, 10px); line-height: 1.2; white-space: nowrap; }
-#page-home .guide-link { color: #825e44; text-decoration: none; }
+#page-home .guide-link { color: #825e44; text-decoration: none; display: inline-block; padding: 5px 7px; margin: -5px -7px; }
 #page-home .guide-link:hover { text-decoration: underline; }
 #page-home button:focus-visible { outline: 3px solid #8d5260; outline-offset: 2px; }
 

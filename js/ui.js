@@ -655,9 +655,12 @@ const UI = {
     const game = this._activeGame();
     if (!game || !game.running || game.paused) return;
     game.pause();
+    const touchFirst = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
     $('#pauseMessage').textContent = game.online
       ? 'The online match continues while this menu is open. Click RESUME to regain control.'
-      : 'Click RESUME, then use the arrow keys, WASD, mouse, or on-screen controls.';
+      : touchFirst
+        ? 'Click RESUME, then drag anywhere to steer, or use the on-screen controls.'
+        : 'Click RESUME, then use the arrow keys, WASD, mouse, or on-screen controls.';
     openModal('modalPause');
     $('#btnResume').focus({ preventScroll: true });
   },
@@ -1356,7 +1359,7 @@ const UI = {
         `<p>${escapeHtml(String(q.desc || ''))}</p><div class="quest-bar" role="progressbar" aria-label="${escapeHtml(title)} progress" aria-valuemin="0" aria-valuemax="${target}" aria-valuenow="${progress}"><div class="quest-fill" style="width:${pct}%"></div></div>` +
         `<span class="quest-count">${progress} / ${target}</span></div><span class="quest-reward" aria-hidden="true">+${reward}</span>` +
         `<button class="btn quest-claim${done && !q.claimed && !blocked ? ' gold' : ''}" data-id="${escapeHtml(String(q.id))}" aria-label="${escapeHtml(`${title}: ${action}`)}" ${q.claimed || !done || blocked ? 'disabled' : ''}>` +
-        `${q.claimed ? 'DONE' : blocked ? 'CHECK CLOCK' : done ? 'CLAIM' : `<span class="quest-lock-label">LOCKED</span><span class="quest-amount">+${reward}</span>`}</button></div>`;
+        `${q.claimed ? 'DONE' : blocked ? 'CHECK CLOCK' : done ? 'CLAIM' : `<span class="quest-lock-label">IN PROGRESS</span><span class="quest-amount">+${reward}</span>`}</button></div>`;
     }).join('');
     list.querySelectorAll('.quest-claim').forEach((button) => button.addEventListener('click', () => {
       const reward = Quests.claim(button.dataset.id);
@@ -1523,8 +1526,8 @@ const UI = {
     $('#endStats').innerHTML =
       stat(mode === 'online' ? 'ROOM PLACE' : 'ARENA PLACE', placeLabel) +
       stat('KOs', kills) + stat('PEAK LENGTH', peakLength === null ? 'N/A' : peakLength) +
-      stat('SURVIVED', time === null ? 'N/A' : `${time}s`) + stat('FINAL LENGTH', length) +
-      stat('GENES CHOSEN', geneLabel) + stat('BOSSES DEFEATED', bossLabel) +
+      stat('SURVIVED', time === null ? 'N/A' : time < 1 ? '<1s' : `${time}s`) + stat('FINAL LENGTH', length) +
+      stat(evolutions === 1 ? 'GENE CHOSEN' : 'GENES CHOSEN', geneLabel) + stat('BOSSES DEFEATED', bossLabel) +
       stat('PERSONAL BEST', s.best.toLocaleString('en-US')) +
       `<div class="result-reward"><b>+${reward} COINS</b> &nbsp; ` +
       (mode === 'online' ? `Run ${baseCoins} (genes and bosses unavailable)` : `Run ${baseCoins} + genes ${geneCoins} + boss ${bossCoins}`) +
@@ -1598,14 +1601,14 @@ const UI = {
     $('#worldBest').textContent = best;
     $('#worldCurrentName').textContent = current.name.toUpperCase();
     $('#worldCurrentInfo').textContent = this.save.best < current.unlockAt
-      ? `REQUIRES BEST ${current.unlockAt.toLocaleString('en-US')}`
-      : current.unlockAt ? `UNLOCKED AT BEST ${current.unlockAt.toLocaleString('en-US')}` : 'UNLOCKED FROM THE START';
+      ? `NEED BEST ${current.unlockAt.toLocaleString('en-US')}`
+      : current.unlockAt ? `UNLOCKED AT BEST ${current.unlockAt.toLocaleString('en-US')}` : 'OPEN FROM THE START';
     const lock = `<svg class="world-lock" viewBox="0 0 48 58" aria-hidden="true"><path d="M12 25v-7C12 8 17 3 24 3s12 5 12 15v7h-7v-7c0-5-2-7-5-7s-5 2-5 7v7Z"/><rect x="5" y="22" width="38" height="32" rx="7"/><circle cx="24" cy="35" r="4"/><path d="m24 38-2 7h4Z"/></svg>`;
     grid.innerHTML = REGIONS.map((r) => {
       const unlocked = this.save.best >= r.unlockAt;
       const selected = this.save.region === r.id;
       const threshold = r.unlockAt.toLocaleString('en-US');
-      const status = selected ? 'SELECTED' : unlocked ? 'UNLOCKED' : `BEST ${threshold}`;
+      const status = selected ? 'SELECTED' : unlocked ? 'UNLOCKED' : `NEED BEST ${threshold}`;
       const accessibleStatus = unlocked ? 'World unlocked' : `Best ${best} / ${threshold}`;
       const image = r.id === 'meadow' && selected ? 'meadow-selected' : artwork[r.id];
       return `<article class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-world="${r.id}">
@@ -1680,16 +1683,17 @@ const UI = {
     const focusedSkin = grid.contains(document.activeElement) ? document.activeElement.dataset.previewSkin : null;
     const shortNames = {
       'blue-snake': 'BLUE', 'pink-cat': 'CAT', tiger: 'TIGER', 'snow-fox': 'FOX',
-      'emerald-viper': 'VIPER', 'golden-king': 'KING', 'crimson-shark': 'SHARK',
-      'frost-dragon': 'DRAGON', 'galaxy-worm': 'GALAXY', 'lava-serpent': 'LAVA',
+      'shadow-lynx': 'SHADOW LYNX', 'emerald-viper': 'VIPER', 'golden-king': 'KING',
+      'crimson-shark': 'SHARK', 'frost-dragon': 'DRAGON', 'galaxy-worm': 'GALAXY',
+      'lava-serpent': 'LAVA', 'aurora-phoenix': 'AURORA PHOENIX',
     };
     grid.innerHTML = skins.map((sk) => {
       const hasSkin = this.save.bought.includes(sk.id);
       const isEquipped = this.save.skin === sk.id;
       const isSelected = selected.id === sk.id;
       const label = isEquipped ? 'equipped' : hasSkin ? 'owned' : `${sk.price} coins`;
-      const badge = isEquipped ? (sk.id === 'blue-snake' ? 'IN USE' : 'EQUIPPED')
-        : isSelected ? (hasSkin ? 'OWNED' : 'SELECTED') : (sk.id === 'blue-snake' ? 'OWNED' : '');
+        const badge = isEquipped ? (sk.id === 'blue-snake' ? 'IN USE' : 'EQUIPPED')
+          : isSelected ? (hasSkin ? 'OWNED' : 'PREVIEW') : (sk.id === 'blue-snake' ? 'OWNED' : '');
       return `<button type="button" class="skin-card${isSelected ? ' is-preview' : ''}${hasSkin ? ' is-owned' : ''}${isEquipped ? ' is-equipped' : ''}" data-preview-skin="${sk.id}" aria-pressed="${isSelected}" aria-label="${sk.name}, ${sk.rarity}, ${label}${isSelected ? ', selected for preview' : ''}">
         ${badge ? `<span class="skin-badge" aria-hidden="true">${badge}</span>` : ''}
         <span class="skin-art"><img src="assets/cute/skin-shop-card-${sk.id}.webp" alt=""></span>

@@ -307,8 +307,9 @@ async function checkTrial(browser, touch) {
 }
 
 (async () => {
+  const args = chromiumPkg.args.filter((a) => !['--use-gl=angle', '--use-angle=swiftshader', '--in-process-gpu', '--enable-unsafe-swiftshader'].includes(a));
   const browser = await chromium.launch({ executablePath: await chromiumPkg.executablePath(),
-    args: chromiumPkg.args, headless: true });
+    args, headless: true });
   try {
     await checkLayouts(browser);
     await checkPurchaseAndSave(browser, false);

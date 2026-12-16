@@ -241,7 +241,7 @@ async function testSoloFlow(browser, { label, viewport, touch, changeSkin = fals
     await activate('#btnPause');
     assert(await page.isVisible('#modalPause'));
     assert.equal(await page.evaluate(() => __game.paused), true);
-    assert((await page.textContent('#pauseMessage')).includes('arrow keys'));
+    assert((await page.textContent('#pauseMessage')).includes(touch ? 'on-screen controls' : 'arrow keys'));
     assert.equal(await page.evaluate(() => document.activeElement.id), 'btnResume');
     const elapsed = await page.evaluate(() => __game.elapsed);
     await page.waitForTimeout(180);
