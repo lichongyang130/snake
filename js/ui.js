@@ -108,9 +108,10 @@ const UI = {
   },
 
   /* ---------------- Boot ---------------- */
-  init(game, onlineGame) {
+  init(game, onlineGame, trustedGame) {
     this.game = game;
     this.onlineGame = onlineGame || null;
+    this.trustedGame = trustedGame || null;
     this._lastMode = 'solo';
     this._missionTab = 'today';
     this._pendingTrialSkin = null;
@@ -171,6 +172,9 @@ const UI = {
     };
     $('#btnOnline').addEventListener('click', () => beginOnline(this._inviteCode ? { roomCode: this._inviteCode } : {}));
     $('#btnPrivate').addEventListener('click', () => beginOnline({ createPrivate: true }));
+    $('#btnTrusted').addEventListener('click', () => { AudioSys.init(); AudioSys.click(); this.startTrustedAdventure(); });
+    this.refreshLaunch();
+    if (window.RemoteConfig && RemoteConfig.onChange) RemoteConfig.onChange(() => this.refreshLaunch());
     $('#btnInvite').addEventListener('click', () => this.openInvite());
     $('#btnInviteClose').addEventListener('click', () => {
       closeModal('modalInvite');
@@ -561,8 +565,10 @@ const UI = {
       $('#bossHud').classList.toggle('show', active);
       if (!active) $('#bossHp').style.width = '100%';
       // The boss object is cleared before the defeat hook, so remember the
-      // type at encounter time for the collection entry and the title.
-      if (active) this._bossType = game.bossType || (game.boss && game.boss.type) || 'shadow-serpent';
+      // type at encounter time for the collection entry and the title. Read
+      // the active run so solo, room and trusted runs all report their own.
+      const activeGame = this._activeGame() || game;
+      if (active) this._bossType = activeGame.bossType || (activeGame.boss && activeGame.boss.type) || 'shadow-serpent';
       const hawk = this._bossType === 'storm-hawk';
       $('.boss-title').textContent = hawk ? 'BOSS: STORM HAWK' : 'BOSS: SHADOW SERPENT';
       $('#bossBar').setAttribute('aria-label', hawk ? 'Storm Hawk health' : 'Shadow Serpent health');
@@ -591,6 +597,7 @@ const UI = {
       this.toast(message || 'Connection to the room was lost');
     };
     if (this.onlineGame) Object.assign(this.onlineGame.hooks, game.hooks);
+    if (this.trustedGame) Object.assign(this.trustedGame.hooks, game.hooks);
 
     // Apply saved settings
     AudioSys.sfxOn = this.save.sfx;
@@ -640,6 +647,7 @@ const UI = {
   },
 
   _activeGame() {
+    if (this._lastMode === 'trusted' && this.trustedGame) return this.trustedGame;
     return this._lastMode === 'online' && this.onlineGame ? this.onlineGame : this.game;
   },
 
@@ -697,6 +705,7 @@ const UI = {
   _leaveMatch() {
     this.game.stop();
     if (this.onlineGame) this.onlineGame.stop();
+    if (this.trustedGame) this.trustedGame.stop();
     NetClient.disconnect();
   },
 
@@ -813,6 +822,48 @@ const UI = {
     }
   },
 
+  /* Server-authoritative solo run, gated by the onlineAdventure feature. */
+  async startTrustedAdventure() {
+    this._lastMode = 'trusted';
+    this._currentTrialSkin = null;
+    closeModal('modalPause');
+    closeModal('modalEnd');
+    $('#rankTitle').textContent = 'TRUSTED RUN';
+    $('#rankList').textContent = '';
+    $('#btnInvite').hidden = true;
+    $('#challengeHud').hidden = true;
+    this._shownScore = 0;
+    this._resetBossHud();
+    const region = REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    const regionIndex = Math.max(0, REGIONS.findIndex((r) => r.id === region.id));
+    // Same world-driven boss alternation as the solo client.
+    const bossType = regionIndex % 2 === 1 ? 'storm-hawk' : 'shadow-serpent';
+    this.showPage('game');
+    this._applyLandscapeLock();
+    AudioSys.playMusic('game');
+    try {
+      await this.trustedGame.startOnlineAdventure({
+        skin: this.save.skin, name: this.save.playerName, region, bossType,
+      });
+      $('#adventureHud').hidden = false;
+      this._effectSignature = null;
+      this._hudUpdateAt = 0;
+      this.renderAdventureHud(this.trustedGame);
+    } catch (e) {
+      this.trustedGame.stop();
+      NetClient.disconnectAdventure();
+      this.showPage('home');
+      this.toast((e && e.message) || 'Connection failed - play solo instead');
+    }
+  },
+
+  /* The trusted-run entry appears only when remote config enables it. */
+  refreshLaunch() {
+    const btn = $('#btnTrusted');
+    if (!btn) return;
+    btn.hidden = !(window.RemoteConfig && RemoteConfig.feature('onlineAdventure'));
+  },
+
   openInvite() {
     if (!NetClient.privateCode || !this.onlineGame.running) return;
     const url = new URL(location.href);
@@ -839,7 +890,8 @@ const UI = {
   },
 
   restartMatch() {
-    if (this._lastMode === 'online') this.startOnline(this._lastOnlineOptions);
+    if (this._lastMode === 'trusted') this.startTrustedAdventure();
+    else if (this._lastMode === 'online') this.startOnline(this._lastOnlineOptions);
     else if (this._lastMode === 'challenge') this.startDailyChallenge();
     else this.startGame(this._currentTrialSkin);
   },
@@ -1144,12 +1196,15 @@ const UI = {
 
   /* ---------------- Gene evolution ---------------- */
   showUpgrade(fromBoss) {
-    const s = this.game.player;
+    // Operate on the active run: solo, classic room or the trusted run.
+    const g = this._activeGame() || this.game;
+    const s = g.player;
+    const levelOf = (u) => (g.geneLevel ? g.geneLevel(u.id)
+      : u.id === 'shield' ? s.up.shield : u.id === 'growth' ? 0 : (s.up[u.id] || 0));
     // Pick 3 random upgrades, respecting level caps
     let pool = UPGRADE_POOL.filter((u) => {
       if (u.id === 'growth') return true;
-      const lvl = u.id === 'shield' ? s.up.shield : s.up[u.id] || 0;
-      return lvl < u.max;
+      return levelOf(u) < u.max;
     });
     const picks = [];
     while (picks.length < 3 && pool.length) {
@@ -1159,7 +1214,7 @@ const UI = {
     }
 
     $('#upgradeCards').innerHTML = picks.map((u, i) => {
-      const lvl = u.id === 'shield' ? s.up.shield : u.id === 'growth' ? '' : (s.up[u.id] || 0);
+      const lvl = u.id === 'growth' ? '' : levelOf(u);
       const lvlText = u.id === 'growth' ? 'Instant' : `Lv ${lvl} / ${u.max}`;
       return `<div class="upgrade-card" data-idx="${i}">
         <img src="assets/ui/${u.icon}.png" alt="${u.name}">
@@ -1174,13 +1229,16 @@ const UI = {
         const u = picks[Number(card.dataset.idx)];
         if (!u) return;
         AudioSys.select();
-        u.apply(this.game.player);
-        this.game.evolutions = (this.game.evolutions || 0) + 1;
+        u.apply(g.player);
+        // The trusted run sends the pick to the server, which owns the real
+        // gene level and may refuse it at the gate.
+        if (g.onlineEvolve) g.onlineEvolve(u.id);
+        g.evolutions = (g.evolutions || 0) + 1;
         if (window.Quests) Quests.event('evolve', 1);
         Analytics.evolutionPick(u.id);
         closeModal('modalUpgrade');
         if (fromBoss) this.toast(`${u.name} acquired!`);
-        this.game.resume();
+        g.resume();
       }, { once: true });
     });
 
@@ -1380,6 +1438,10 @@ const UI = {
 
   /* ---------------- End of match ---------------- */
   showEnd(summary) {
+    // A trusted run can end while the pause menu or a bonus evolution dialog
+    // is open (the server keeps ticking); the result screen wins.
+    closeModal('modalPause');
+    closeModal('modalUpgrade');
     const s = this.save;
     const E = GameConfig.economy;
     const num = (n) => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;

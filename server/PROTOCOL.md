@@ -73,7 +73,7 @@ Client → server:
 
 | Message | Payload | Notes |
 | --- | --- | --- |
-| `join` | `{name?, seed?, bossAt?}` | creates the socket's solo run |
+| `join` | `{name?, seed?, bossAt?, bossType?}` | creates the socket's solo run; `bossType` picks the regional boss |
 | `input` | `{a, b}` | steering angle + boost flag; flood-guarded (60/s) |
 | `skill` | `{slot: 0\|1}` | activates a carried skill; server consumes it |
 | `evolve` | `{choice}` | Gene Evolution pick; rejected unless score gate and caps pass |

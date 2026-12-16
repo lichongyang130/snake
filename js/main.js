@@ -5,10 +5,11 @@
   const canvas = document.getElementById('canvas');
   const game = new Game(canvas);
   const onlineGame = new OnlineGame(canvas);
+  const trustedGame = new OnlineAdventureGame(canvas);
 
   // Preload sprites, then wire up the UI
   Sprites.load().then(() => {
-    UI.init(game, onlineGame);
+    UI.init(game, onlineGame, trustedGame);
     console.log('SNAKE: Evolution Adventure ready.');
     setupCloud();
   });
@@ -48,6 +49,7 @@
   // Debug/testing hooks
   window.__game = game;
   window.__online = onlineGame;
+  window.__trusted = trustedGame;
   window.__UI = UI;
 
   // First user gesture unlocks WebAudio on mobile browsers

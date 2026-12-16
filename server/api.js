@@ -35,6 +35,7 @@ const DEFAULT_FEATURES = {
   cloudSync: false,           // staged rollout via {percent} in flags.json
   leaderboardSubmit: false,
   missionsTrusted: false,     // progress evidence is client-reported until then
+  onlineAdventure: false,     // server-authoritative solo runs in the client
   reportButton: true,
 };
 

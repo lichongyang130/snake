@@ -1088,6 +1088,84 @@ test('client hawk boss draws procedurally with the shared Boss interface', () =>
   assert(gameSrc.includes("challenge.id === 'shadow') && regionIndex"), 'shadow challenge keeps the serpent');
 });
 
+/* ---------------- Batch 7: trusted online adventure client ---------------- */
+test('net: adventure namespace join, messages and teardown', () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync('js/net.js', 'utf8');
+  const emitted = [];
+  const sockets = [];
+  const makeSocket = () => {
+    const handlers = {};
+    const socket = {
+      connected: true,
+      namespace: null,
+      on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return socket; },
+      once(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return socket; },
+      off(ev) { delete handlers[ev]; return socket; },
+      emit(ev, payload) { emitted.push({ ev, payload }); },
+      removeAllListeners() { for (const key of Object.keys(handlers)) delete handlers[key]; },
+      disconnect() { socket.disconnected = true; },
+      fire(ev, data) { for (const fn of handlers[ev] || []) fn(data); },
+      handlers,
+    };
+    sockets.push(socket);
+    return socket;
+  };
+  const ioStub = (namespace) => { const s = makeSocket(); s.namespace = namespace; return s; };
+
+  const NetClient = new Function('window', 'sessionStorage', 'io', `${src}
+    return window.NetClient;`)({}, { getItem: () => null, setItem: () => {}, removeItem: () => {} }, ioStub);
+
+  // No io loaded -> unavailable path is a clean rejection.
+  assert.strictEqual(NetClient.available(), true);
+
+  const pending = NetClient.connectAdventure({ name: 'Ada', seed: 'seed-1', bossAt: 1900, bossType: 'storm-hawk' });
+  assert.equal(sockets[0].namespace, '/adventure', 'opens the adventure namespace');
+  const join = emitted.find((m) => m.ev === 'join');
+  assert(join, 'join emitted');
+  assert.deepEqual(join.payload, { name: 'Ada', seed: 'seed-1', bossAt: 1900, bossType: 'storm-hawk' });
+  sockets[0].fire('adv_welcome', { world: { tick: 0 }, summary: { score: 0 } });
+  assert.strictEqual(NetClient.advJoined, true);
+
+  NetClient.sendAdventureInput(1.2345, true);
+  NetClient.sendAdventureSkill(1);
+  NetClient.sendAdventureEvolve('growth');
+  const inputs = emitted.filter((m) => m.ev === 'input');
+  assert.deepEqual(inputs[inputs.length - 1].payload, { a: 1.235, b: 1 });
+  const skill = emitted.filter((m) => m.ev === 'skill');
+  assert.deepEqual(skill[skill.length - 1].payload, { slot: 1 });
+  const evolve = emitted.filter((m) => m.ev === 'evolve');
+  assert.deepEqual(evolve[evolve.length - 1].payload, { choice: 'growth' });
+
+  NetClient.leaveAdventure();
+  assert(emitted.some((m) => m.ev === 'leave'), 'leave emitted before teardown');
+  assert.strictEqual(NetClient.advJoined, false, 'teardown clears the joined flag');
+  assert.strictEqual(NetClient.advSocket, null, 'socket released');
+});
+
+test('trusted adventure: feature default, entry wiring and client authority split', () => {
+  const fs = require('node:fs');
+  const api = fs.readFileSync('server/api.js', 'utf8');
+  assert(/onlineAdventure:\s*false/.test(api), 'onlineAdventure ships disabled (staged rollout)');
+
+  const html = fs.readFileSync('index.html', 'utf8');
+  assert(html.includes('id="btnTrusted" hidden'), 'trusted entry exists and starts hidden');
+  assert(html.includes('js/online-adventure.js'), 'trusted client script is loaded');
+
+  const ui = fs.readFileSync('js/ui.js', 'utf8');
+  assert(ui.includes('startTrustedAdventure('), 'UI can start a trusted run');
+  assert(ui.includes("RemoteConfig.feature('onlineAdventure')"), 'entry follows the remote-config flag');
+  assert(ui.includes("g.onlineEvolve"), 'evolution dialog forwards picks to the active run');
+  assert(ui.includes("closeModal('modalPause');\n    closeModal('modalUpgrade');"), 'result screen wins over pause/evolve dialogs');
+
+  const client = fs.readFileSync('js/online-adventure.js', 'utf8');
+  assert(client.includes('class OnlineAdventureGame extends OnlineGame'), 'reuses the online prediction base');
+  assert(client.includes('blockCollision() { return false; }'), 'no client-side death authority');
+  assert(client.includes('NetClient.sendAdventureSkill'), 'skills are server messages');
+  assert(client.includes('_serverNextEvolveAt'), 'evolution gate follows the server');
+  assert(client.includes("d.boss.type === 'storm-hawk'"), 'boss snapshots drive the shared renderer');
+});
+
 test('api: shutdown', async () => {
   if (!apiServer) return;
   await new Promise((resolve) => apiServer.close(resolve));

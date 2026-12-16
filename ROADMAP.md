@@ -61,8 +61,9 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   dive-only lethality in `js/game.js`, a procedural renderer (no new
   art), HUD title/messages and its own collection bucket. Covered by
   unit tests (phase machine, draw dispatch) and two `boss-test.js`
-  sections (battle + dive/shield). Online-adventure client presentation
-  and playtest tuning remain open with that feature.
+  sections (battle + dive/shield). The trusted online-adventure client
+  presentation now ships behind its own feature flag; playtest tuning
+  remains open with that feature.
 - [x] Content depth — rare/legendary skins: added `shadow-lynx` (Rare) and
   `aurora-phoenix` (Legendary) with real head/body/tail sprites plus shop
   card and portrait art (`assets/skins/`, `assets/cute/`), new catalog
@@ -144,8 +145,11 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
   `server/adventure-sim.js` owns all 20 pickups, slow-zone hazards, skill
   slots, Gene Evolution gates and bosses (Shadow Serpent + Storm Hawk);
   `/adventure` namespace with input-only messages (`server/adventure.js`),
-  documented in `server/PROTOCOL.md`, unit-tested. The client's online
-  adventure presentation is separate follow-up work.
+  documented in `server/PROTOCOL.md`, unit-tested. The trusted client
+  presentation ships behind the `onlineAdventure` remote-config feature
+  (default off): snapshot-driven world, prediction for feel only, the
+  server-owned evolution gate, and the server's end summary presented as
+  a solo-arena run (`js/online-adventure.js`).
 - [x] Authoritative game server prototype (`server/`): 30 Hz Node.js
   simulation (movement/eating/collisions/bots), Socket.IO transport with
   long-polling fallback, single-room lifecycle, bot fill
