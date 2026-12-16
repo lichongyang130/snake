@@ -21,6 +21,7 @@ const crypto = require('crypto');
 const { Server } = require('socket.io');
 const { GameSim, WORLD } = require('./game-sim');
 const { createApi } = require('./api');
+const { attachAdventure } = require('./adventure');
 const Moderation = require('../js/moderation');
 const { JsonlFile } = require('./store');
 
@@ -104,6 +105,10 @@ const io = new Server(server, {
 
 /* REST API (accounts, cloud save, rewards, safety, admin) on the same port. */
 const api = createApi({ dataDir: path.join(__dirname, 'data') });
+
+/* Authoritative solo-adventure runs on the /adventure namespace. */
+const adventure = attachAdventure(io);
+adventure.start();
 
 /* Anti-cheat anomaly flags: humans never sustain more than SCORE_RATE_LIMIT
  * points per second (the same gate the score API applies). Violations are

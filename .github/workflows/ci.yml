@@ -19,18 +19,21 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in js/*.js server/*.js smoke-test.js steering-test.js upgrade-test.js adventure-test.js v2-test.js cute-ui-test.js storybook-menus-test.js tutorial-test.js gameplay-test.js worlds-test.js skins-test.js items-test.js missions-test.js challenge-test.js profile-test.js boss-test.js results-test.js; do
+          for f in js/*.js server/*.js unit-test.js smoke-test.js steering-test.js upgrade-test.js adventure-test.js v2-test.js cute-ui-test.js storybook-menus-test.js tutorial-test.js gameplay-test.js worlds-test.js skins-test.js items-test.js missions-test.js challenge-test.js profile-test.js boss-test.js results-test.js; do
             node --check "$f"
           done
 
       - name: Verify English project text (except localized design catalog)
         run: python3 tools/check_english.py
 
+      - name: Unit tests (no browser, no server)
+        run: npm run test:unit
+
       - name: Start game server
         run: node server/index.js &
 
-      - name: Headless browser tests
-        run: npm test
+      - name: Headless browser tests (E2E)
+        run: npm run test:e2e
 
       - name: Upload screenshots
         if: always()
