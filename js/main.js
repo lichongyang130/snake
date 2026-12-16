@@ -1,6 +1,7 @@
 /* ============ Bootstrap ============ */
 (function () {
   Analytics.init();
+  if (window.I18n) I18n.init();
   const canvas = document.getElementById('canvas');
   const game = new Game(canvas);
   const onlineGame = new OnlineGame(canvas);

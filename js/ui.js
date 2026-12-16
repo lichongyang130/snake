@@ -50,7 +50,10 @@ const UI = {
       if (!Number.isFinite(s[key]) || s[key] < 0) s[key] = defaults[key];
     }
     if (typeof s.playerName !== 'string') s.playerName = defaults.playerName;
-    s.playerName = s.playerName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) || defaults.playerName;
+    const cleanName = typeof Moderation !== 'undefined'
+      ? Moderation.sanitizeNickname(s.playerName)
+      : { name: s.playerName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) };
+    s.playerName = cleanName.name || defaults.playerName;
     if (!Array.isArray(s.bought)) s.bought = ['blue-snake'];
     s.bought = [...new Set([...s.bought, 'blue-snake'])];
     if (!Sprites.skinDefs.some((skin) => skin.id === s.skin)) s.skin = 'blue-snake';
@@ -360,7 +363,11 @@ const UI = {
 
     // Settings
     $('#nameInput').addEventListener('change', (event) => {
-      this.save.playerName = event.target.value.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) || 'Player';
+      const clean = typeof Moderation !== 'undefined'
+        ? Moderation.sanitizeNickname(event.target.value)
+        : { name: event.target.value.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 14) };
+      this.save.playerName = clean.name || 'Player';
+      if (clean.name && clean.name !== event.target.value) event.target.value = this.save.playerName;
       this.persist();
       this.refreshSettings();
     });
