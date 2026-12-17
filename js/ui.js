@@ -37,6 +37,7 @@ const UI = {
       best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8, voiceOn: true, voiceVol: 0.9,
+      greetedOn: '',
       perf: false, render3d: false, tutorialSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
@@ -72,6 +73,7 @@ const UI = {
     if (typeof s.sfxVol !== 'number') s.sfxVol = defaults.sfxVol;
     if (typeof s.voiceOn !== 'boolean') s.voiceOn = defaults.voiceOn;
     if (typeof s.voiceVol !== 'number') s.voiceVol = defaults.voiceVol;
+    if (typeof s.greetedOn !== 'string') s.greetedOn = defaults.greetedOn;
     if (typeof s.perf !== 'boolean') s.perf = false;
     if (typeof s.render3d !== 'boolean') s.render3d = false;
     if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
@@ -770,6 +772,7 @@ const UI = {
     if (name !== 'game') AudioSys.playMusic('menu');
     if (name === 'home') {
       this.refreshHome();
+      this._greetOncePerDay();
       // Keep the match from running invisibly in the background
       if (this.game.running && !$('#modalEnd').classList.contains('show')) {
         this.game.stop();
@@ -781,6 +784,31 @@ const UI = {
       }
     }
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
+  },
+
+  /* First home show of each UTC day speaks a greeting: brand-new explorers
+     get home_greet, returning players home_return. The stamp is only written
+     once the line actually plays, so a still-loading or muted voice bank
+     retries on the next visit instead of losing the greeting. */
+  _greetOncePerDay() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.save.greetedOn === today) return;
+    if (!AudioSys.voice.loaded) {
+      if (this._greetVoicePending) return;
+      this._greetVoicePending = true;
+      AudioSys.loadVoice().then(() => {
+        if (AudioSys.voice.loaded) {
+          this._greetVoicePending = false;
+          this._greetOncePerDay();
+        }
+      });
+      return;
+    }
+    const line = this.save.games > 0 ? 'home_return' : 'home_greet';
+    if (AudioSys.playVoice(line)) {
+      this.save.greetedOn = today;
+      this.persist();
+    }
   },
 
   _leaveMatch() {
