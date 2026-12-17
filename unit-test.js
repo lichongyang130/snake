@@ -221,6 +221,57 @@ test('rules mirror: check-in cycle matches js/retention.js across missed days', 
   }
 });
 
+test('growth: item and boss tiers track use and defeat counts', () => {
+  const LocalProgress = loadBrowserGlobal('./js/progress.js', 'LocalProgress');
+  assert.equal(LocalProgress.itemTier(0), null);
+  assert.equal(LocalProgress.itemTier(2), null);
+  assert.equal(LocalProgress.itemTier(3), 'NOVICE');
+  assert.equal(LocalProgress.itemTier(9), 'NOVICE');
+  assert.equal(LocalProgress.itemTier(10), 'ADEPT');
+  assert.equal(LocalProgress.itemTier(24), 'ADEPT');
+  assert.equal(LocalProgress.itemTier(25), 'MASTERY');
+  assert.equal(LocalProgress.itemTier(9999), 'MASTERY');
+  assert.equal(LocalProgress.itemTier(NaN), null, 'broken counts never badge');
+  assert.equal(LocalProgress.bossTier(0), null);
+  assert.equal(LocalProgress.bossTier(1), 'BRONZE');
+  assert.equal(LocalProgress.bossTier(2), 'BRONZE');
+  assert.equal(LocalProgress.bossTier(3), 'SILVER');
+  assert.equal(LocalProgress.bossTier(10), 'GOLD');
+});
+
+test('growth: collection milestones report progress and pay out once', () => {
+  const LocalProgress = loadBrowserGlobal('./js/progress.js', 'LocalProgress');
+  const save = {
+    coins: 50,
+    collection: {
+      items: {
+        mushroom: { collected: 7, used: 7 },
+        shield: { collected: 3, used: 2 },
+        magnet: { collected: 2, used: 1 },
+      },
+      bosses: { shadow: { encountered: 2, defeated: 1 } },
+    },
+  };
+  assert.deepEqual(LocalProgress.totals(save), { discovered: 3, uses: 10, defeats: 1 });
+  const rows = LocalProgress.milestones(save);
+  assert.equal(rows.length, 6);
+  const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
+  assert.equal(byId['find-3'].ready, true, 'three discoveries unlock the first milestone');
+  assert.equal(byId['find-10'].ready, false);
+  assert.equal(byId['use-25'].ready, false, 'ten uses stay short of twenty-five');
+  assert.equal(byId['boss-1'].ready, true, 'one boss defeat unlocks the boss milestone');
+  assert.equal(byId['boss-5'].ready, false);
+  assert.equal(byId['find-3'].claimed, false);
+  assert.equal(LocalProgress.claimMilestone(save, 'find-10'), 0, 'locked milestones never pay');
+  assert.equal(LocalProgress.claimMilestone(save, 'not-a-milestone'), 0, 'unknown ids never pay');
+  assert.equal(LocalProgress.claimMilestone(save, 'find-3'), 100);
+  assert.equal(save.coins, 150, 'the claim banks its coins');
+  assert.equal(LocalProgress.claimMilestone(save, 'find-3'), 0, 'a claim pays only once');
+  assert.equal(save.coins, 150, 'a repeated claim never double-pays');
+  assert.equal(LocalProgress.milestones(save).find((row) => row.id === 'find-3').claimed, true);
+  assert.deepEqual(LocalProgress.totals({}), { discovered: 0, uses: 0, defeats: 0 }, 'broken saves normalize');
+});
+
 test('rules mirror: season period and xp formula match js/season.js', () => {
   const LocalSeason = loadBrowserGlobal('./js/season.js', 'LocalSeason');
   const rules = require('./server/rules.js');

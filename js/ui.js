@@ -242,6 +242,19 @@ const UI = {
       closeModal('modalQuests');
     });
     $('#btnCheckin').addEventListener('click', () => this.claimCheckin());
+    const milestoneList = $('#milestoneList');
+    if (milestoneList) {
+      milestoneList.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-milestone]');
+        if (!button || button.disabled) return;
+        AudioSys.click();
+        const reward = this.commitLocalReward(() => LocalProgress.claimMilestone(this.save, button.dataset.milestone));
+        if (!reward) return;
+        AudioSys.coin();
+        Analytics.track('milestone_claim', { id: button.dataset.milestone, coins: reward });
+        this.toast(`Milestone complete +${reward} coins`);
+      });
+    }
     const missionTabs = [...document.querySelectorAll('[data-mission-tab]')];
     missionTabs.forEach((button, index) => {
       button.addEventListener('click', () => {
@@ -2180,20 +2193,37 @@ const UI = {
       const collected = Number.isFinite(entry.collected) ? Math.max(0, Math.floor(entry.collected)) : 0;
       const used = Number.isFinite(entry.used) ? Math.max(0, Math.floor(entry.used)) : 0;
       const found = collected > 0 || used > 0;
-      return `<div class="collection-item${found ? ' is-found' : ''}"><img src="assets/powerups/${item.id}.svg" alt=""><div><b>${item.name}</b><small>${found ? `Found ${collected} &bull; Used ${used}` : 'Not discovered yet'}</small></div></div>`;
+      const tier = LocalProgress.itemTier(used);
+      const badge = found && tier ? `<span class="tier-badge tier-${tier.toLowerCase()}">${tier}</span>` : '';
+      return `<div class="collection-item${found ? ' is-found' : ''}"><img src="assets/powerups/${item.id}.svg" alt=""><div><b>${item.name}</b><small>${found ? `Found ${collected} &bull; Used ${used}` : 'Not discovered yet'}</small>${badge}</div></div>`;
     }).join('');
     const shadow = s.collection.bosses.shadow || {};
     const encounters = Number.isFinite(shadow.encountered) ? Math.max(0, Math.floor(shadow.encountered)) : 0;
     const defeats = Number.isFinite(shadow.defeated) ? Math.max(0, Math.floor(shadow.defeated)) : 0;
-    let bossLine = `SHADOW SERPENT  |  Encounters ${encounters}  |  Defeated ${defeats}`;
+    // Boss names, tiers and counts are static strings plus integers, so the
+    // badge spans are safe to interpolate.
+    const shadowTier = LocalProgress.bossTier(defeats);
+    let bossLine = `SHADOW SERPENT${shadowTier ? ` <span class="tier-badge tier-${shadowTier.toLowerCase()}">${shadowTier}</span>` : ''}  |  Encounters ${encounters}  |  Defeated ${defeats}`;
     const hawk = s.collection.bosses.hawk;
     if (hawk && ((Number.isFinite(hawk.encountered) && hawk.encountered > 0) ||
                  (Number.isFinite(hawk.defeated) && hawk.defeated > 0))) {
       const hawkEncounters = Number.isFinite(hawk.encountered) ? Math.max(0, Math.floor(hawk.encountered)) : 0;
       const hawkDefeats = Number.isFinite(hawk.defeated) ? Math.max(0, Math.floor(hawk.defeated)) : 0;
-      bossLine += `  //  STORM HAWK  |  Encounters ${hawkEncounters}  |  Defeated ${hawkDefeats}`;
+      const hawkTier = LocalProgress.bossTier(hawkDefeats);
+      bossLine += `  //  STORM HAWK${hawkTier ? ` <span class="tier-badge tier-${hawkTier.toLowerCase()}">${hawkTier}</span>` : ''}  |  Encounters ${hawkEncounters}  |  Defeated ${hawkDefeats}`;
     }
-    $('#collectionBoss').textContent = bossLine;
+    $('#collectionBoss').innerHTML = bossLine;
+    // Growth system: milestone rows with a live progress bar and claim button.
+    const milestoneList = $('#milestoneList');
+    if (milestoneList) {
+      milestoneList.innerHTML = LocalProgress.milestones(s).map((m) => {
+        const shown = Math.min(m.current, m.target);
+        const pct = Math.min(100, Math.round((m.current / m.target) * 100));
+        const state = m.claimed ? 'CLAIMED' : m.ready ? `CLAIM +${m.coins}` : 'LOCKED';
+        const rowClass = m.claimed ? ' is-claimed' : m.ready ? ' is-ready' : '';
+        return `<div class="milestone-row${rowClass}"><div class="milestone-info"><b>${m.label}</b><small>${shown} / ${m.target}</small></div><div class="milestone-bar" aria-hidden="true"><span style="width:${pct}%"></span></div><button type="button" data-milestone="${m.id}"${m.ready && !m.claimed ? '' : ' disabled'}>${state}</button></div>`;
+      }).join('');
+    }
     const runs = s.history.filter((run) => run && typeof run === 'object').slice(0, 20);
     $('#profileRunCount').textContent = `${runs.length} RECORDED`;
     $('#historyList').innerHTML = runs.length ? runs.map((run) => {

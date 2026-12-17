@@ -57,6 +57,26 @@
 #page-stats .collection-item img { width: 40px; height: 40px; }
 #page-stats .collection-item b { color: #75412d; font: 900 10px/1.2 system-ui, sans-serif; }
 #page-stats .collection-item small { color: #a17b60; font: 800 9px/1.2 system-ui, sans-serif; }
+/* Growth badges: item usage tiers and boss medals. */
+#page-stats .tier-badge { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; font: 900 8px/1.5 system-ui, sans-serif; letter-spacing: .04em; color: #fff; background: #9aa0b5; }
+#page-stats .tier-badge.tier-novice { background: #57b86a; }
+#page-stats .tier-badge.tier-adept { background: #3f8fe0; }
+#page-stats .tier-badge.tier-mastery { background: #9457d6; }
+#page-stats .tier-badge.tier-bronze { background: #c07a3d; }
+#page-stats .tier-badge.tier-silver { background: #8fa3b8; }
+#page-stats .tier-badge.tier-gold { background: #d9a514; }
+/* Collection milestones: label, progress bar and one-time claim button. */
+#page-stats .milestone-list { display: grid; gap: 7px; margin-top: 8px; }
+#page-stats .milestone-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px 10px; border: 2px solid #e3c6a7; border-radius: 11px; background: #fff9ed; }
+#page-stats .milestone-info { min-width: 0; }
+#page-stats .milestone-info b { display: block; color: #75412d; font: 900 11px/1.25 system-ui, sans-serif; }
+#page-stats .milestone-info small { color: #a17b60; font: 800 9px/1.2 system-ui, sans-serif; }
+#page-stats .milestone-bar { width: clamp(44px, 10vw, 110px); height: 8px; border-radius: 999px; background: #efdcc3; overflow: hidden; }
+#page-stats .milestone-bar span { display: block; height: 100%; background: linear-gradient(90deg, #7fd0a5, #57b86a); }
+#page-stats .milestone-row button { min-height: 30px; padding: 5px 10px; border: 2px solid #70ae91; border-radius: 9px; background: linear-gradient(#e6fff0, #a5e3c4); color: #46624f; font: 900 10px/1 system-ui, sans-serif; }
+#page-stats .milestone-row button:disabled { border-color: #d8c4a8; background: #f1e6d4; color: #a4917c; }
+#page-stats .milestone-row.is-ready button { border-color: #d9a514; background: linear-gradient(#fff3cf, #ffd97a); color: #7a5410; }
+#page-stats .milestone-row.is-claimed button { border-color: #c9d8c2; background: #eef5e9; color: #8ba383; }
 #page-stats .profile-local-note { margin: 18px 0 0; color: #a48267; font: 900 10px/1.2 system-ui, sans-serif; text-align: center; }
 #page-stats .profile-back { display: block; min-width: 160px; min-height: 44px; margin: 10px auto 3px; padding: 8px 18px; border: 2px solid #70ae91; border-radius: var(--r-lg); background: linear-gradient(#e6fff0, #a5e3c4); color: #5c6647; box-shadow: inset 0 2px #fff9, 0 3px 0 #6da589; font: 900 12px/1 system-ui, sans-serif; text-shadow: none; }
 #page-stats :focus-visible { outline: 3px solid #ad635f; outline-offset: 2px; }

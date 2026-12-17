@@ -14,6 +14,9 @@ window.LocalProgress = {
     if (!save.collection || typeof save.collection !== 'object' || Array.isArray(save.collection)) save.collection = {};
     if (!save.collection.items || typeof save.collection.items !== 'object' || Array.isArray(save.collection.items)) save.collection.items = {};
     if (!save.collection.bosses || typeof save.collection.bosses !== 'object' || Array.isArray(save.collection.bosses)) save.collection.bosses = {};
+    // Claimed milestone ids: an array so save-merge unions it and a claim
+    // can never be rolled back by an older snapshot.
+    if (!Array.isArray(save.collection.claims)) save.collection.claims = [];
     return save.progress;
   },
 
@@ -59,5 +62,90 @@ window.LocalProgress = {
     const boss = save.collection.bosses[key] = { ...old, encountered: count(old.encountered), defeated: count(old.defeated) };
     if (action === 'encounter') boss.encountered++;
     if (action === 'defeat') boss.defeated++;
+  },
+
+  /* Growth badges: usage tiers for items and medal tiers for bosses. */
+  ITEM_TIERS: [
+    { id: 'NOVICE', min: 3 },
+    { id: 'ADEPT', min: 10 },
+    { id: 'MASTERY', min: 25 },
+  ],
+  BOSS_TIERS: [
+    { id: 'BRONZE', min: 1 },
+    { id: 'SILVER', min: 3 },
+    { id: 'GOLD', min: 10 },
+  ],
+
+  itemTier(used) {
+    const count = Number.isFinite(used) ? Math.max(0, Math.floor(used)) : 0;
+    let best = null;
+    for (const tier of this.ITEM_TIERS) if (count >= tier.min) best = tier.id;
+    return best;
+  },
+
+  bossTier(defeated) {
+    const count = Number.isFinite(defeated) ? Math.max(0, Math.floor(defeated)) : 0;
+    let best = null;
+    for (const tier of this.BOSS_TIERS) if (count >= tier.min) best = tier.id;
+    return best;
+  },
+
+  /* Collection milestones: one-time coin rewards for discovery, item-use
+     and boss-defeat totals. The label text is static English. */
+  MILESTONES: [
+    { id: 'find-3', label: 'Discover 3 items', kind: 'discovered', target: 3, coins: 100 },
+    { id: 'find-10', label: 'Discover 10 items', kind: 'discovered', target: 10, coins: 300 },
+    { id: 'use-25', label: 'Use items 25 times', kind: 'uses', target: 25, coins: 150 },
+    { id: 'use-100', label: 'Use items 100 times', kind: 'uses', target: 100, coins: 400 },
+    { id: 'boss-1', label: 'Defeat a boss', kind: 'defeats', target: 1, coins: 150 },
+    { id: 'boss-5', label: 'Defeat bosses 5 times', kind: 'defeats', target: 5, coins: 350 },
+  ],
+
+  totals(save) {
+    this.ensure(save);
+    const items = Object.values(save.collection.items);
+    let discovered = 0;
+    let uses = 0;
+    for (const entry of items) {
+      if (!entry || typeof entry !== 'object') continue;
+      const collected = Number.isFinite(entry.collected) ? Math.max(0, Math.floor(entry.collected)) : 0;
+      const used = Number.isFinite(entry.used) ? Math.max(0, Math.floor(entry.used)) : 0;
+      if (collected > 0 || used > 0) discovered++;
+      uses += used;
+    }
+    let defeats = 0;
+    for (const entry of Object.values(save.collection.bosses)) {
+      if (entry && typeof entry === 'object' && Number.isFinite(entry.defeated)) {
+        defeats += Math.max(0, Math.floor(entry.defeated));
+      }
+    }
+    return { discovered, uses, defeats };
+  },
+
+  milestones(save) {
+    const totals = this.totals(save);
+    const claims = save.collection.claims;
+    return this.MILESTONES.map((def) => {
+      const current = totals[def.kind] || 0;
+      return {
+        ...def,
+        current,
+        ready: current >= def.target,
+        claimed: claims.includes(def.id),
+      };
+    });
+  },
+
+  /* Pays out a ready, unclaimed milestone once. Returns the coins granted
+     or 0 when the claim is invalid, so callers can branch on the result. */
+  claimMilestone(save, id) {
+    this.ensure(save);
+    const def = this.MILESTONES.find((item) => item.id === id);
+    if (!def) return 0;
+    const status = this.milestones(save).find((item) => item.id === id);
+    if (!status || !status.ready || status.claimed) return 0;
+    save.collection.claims.push(def.id);
+    save.coins = (Number.isFinite(save.coins) ? save.coins : 0) + def.coins;
+    return def.coins;
   },
 };
