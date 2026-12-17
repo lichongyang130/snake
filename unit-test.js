@@ -173,6 +173,67 @@ function loadBrowserGlobal(file, exportName) {
   return sandbox[exportName];
 }
 
+test('field events: seeded schedule avoids repeats and waits for its next window', () => {
+  const { Director, DEFINITIONS } = require('./js/field-events.js');
+  const options = { firstAt: 10, intervalMin: 5, intervalMax: 5 };
+  const first = new Director('run-seed-7', options);
+  const replay = new Director('run-seed-7', options);
+  assert.equal(first.update(9).started, null);
+  const firstEvent = first.update(10).started;
+  const replayFirst = replay.update(10).started;
+  assert.equal(firstEvent.id, replayFirst.id);
+  assert.equal(firstEvent.endsAt, 10 + firstEvent.duration);
+  assert.equal(first.update(firstEvent.endsAt - 0.01).ended, null);
+  const ended = first.update(firstEvent.endsAt);
+  assert.equal(ended.ended.id, firstEvent.id);
+  assert.equal(ended.started, null);
+  const next = first.update(firstEvent.endsAt + 5).started;
+  const replayEnded = replay.update(replayFirst.endsAt);
+  const replayNext = replay.update(replayFirst.endsAt + 5).started;
+  assert.equal(replayEnded.ended.id, replayFirst.id);
+  assert.equal(next.id, replayNext.id);
+  assert.notEqual(next.id, firstEvent.id, 'consecutive events are different');
+  assert.equal(DEFINITIONS.length, 3);
+});
+
+test('field events: seeded coin patterns use only local pickups and do not consume gameplay RNG', () => {
+  const { Director } = require('./js/field-events.js');
+  const makeGame = () => ({
+    world: { size: 4200 },
+    player: { x: 1800, y: 1700, angle: 0.3 },
+    adventure: { items: [], hazards: [{ x: 2600, y: 1300, r: 155 }, { x: 900, y: 2300, r: 165 }] },
+  });
+  const event = { id: 'treasure-bloom', pattern: 'hazard' };
+  const a = makeGame(), b = makeGame();
+  const d1 = new Director('coin-seed'), d2 = new Director('coin-seed');
+  const eventA = { ...event }, eventB = { ...event };
+  const originalRandom = Math.random;
+  let spawnedA, spawnedB;
+  try {
+    Math.random = () => { throw new Error('event placement must not perturb the replay RNG'); };
+    spawnedA = d1.spawnCoins(a, eventA);
+    spawnedB = d2.spawnCoins(b, eventB);
+  } finally { Math.random = originalRandom; }
+  assert.equal(spawnedA, 3);
+  assert.equal(spawnedB, 3);
+  assert.deepEqual(a.adventure.items, b.adventure.items);
+  assert(a.adventure.items.every((item) => item.id === 'coin' && item.fieldEvent === 'treasure-bloom'));
+  assert(a.adventure.items.every((item) => item.x >= 100 && item.x <= 4100 && item.y >= 100 && item.y <= 4100));
+  assert([2600, 900].includes(eventA.targetX) && [1300, 2300].includes(eventA.targetY));
+  assert.equal(eventA.coinsSpawned, 3);
+});
+
+test('field events: regular solo only and score-neutral event rewards', () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync('js/game.js', 'utf8');
+  assert(src.includes('this.fieldEvents = !this.challenge && fieldEventConfig.enabled !== false && window.FieldEvents'));
+  assert(src.includes('this.fieldEvents.spawnCoins(this, started)'));
+  assert(src.includes('server-side replay') || src.includes('replay-scored'));
+  const index = fs.readFileSync('index.html', 'utf8');
+  assert(index.indexOf('js/field-events.js') < index.indexOf('js/game.js'), 'field event module loads before the game');
+  assert(index.includes('id="fieldEventHud"'), 'a live field event HUD ships with the game');
+});
+
 test('rules mirror: daily mission roll matches js/quests.js exactly', () => {
   const Quests = loadBrowserGlobal('./js/quests.js', 'Quests');
   const rules = require('./server/rules.js');

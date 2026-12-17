@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
+
+def repoRoot = rootProject.projectDir.parentFile
+
+def stageWebAssets = tasks.register('stageWebAssets', Sync) {
+    from(repoRoot) {
+        include 'index.html'
+        include '3d.html'
+        include 'css/**'
+        include 'js/**'
+        include 'assets/**'
+        include 'vendor/**'
+    }
+    from(new File(repoRoot, 'node_modules/socket.io/client-dist/socket.io.js')) {
+        into 'vendor'
+    }
+    into layout.buildDirectory.dir('generated/web-assets/www')
+}
+
+android {
+    namespace 'com.evolutionadventure.snake'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.evolutionadventure.snake'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '3.1.0'
+    }
+
+    sourceSets {
+        main.assets.srcDir(layout.buildDirectory.dir('generated/web-assets'))
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn stageWebAssets
+}

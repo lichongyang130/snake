@@ -1352,6 +1352,7 @@ const UI = {
     }
     $('#hudLength').textContent = Math.floor(g.player.lengthSegs);
     $('#hudKills').textContent = g.player.kills;
+    this.renderFieldEventHud(g);
     if (g.adventure && g.elapsed >= (this._hudUpdateAt || 0)) {
       this._hudUpdateAt = g.elapsed + 0.1;
       this.renderAdventureHud(g);
@@ -1405,6 +1406,30 @@ const UI = {
       if ($('#bossMessage').textContent !== msg) $('#bossMessage').textContent = msg;
     }
     this._updateOffArrow(g);
+  },
+
+  renderFieldEventHud(g) {
+    const panel = $('#fieldEventHud');
+    const event = g && g.fieldEvents && g.fieldEvents.active;
+    if (!event || g.challenge || !g.player || !g.player.alive) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    $('#fieldEventTitle').textContent = event.title;
+    const remaining = Math.max(0, Math.ceil(event.endsAt - g.elapsed));
+    const remainingCoins = g.adventure
+      ? g.adventure.items.filter((item) => item.fieldEvent === event.id).length : event.coinsSpawned;
+    let detail = `${remainingCoins} COINS · ${remaining}s LEFT`;
+    if (event.pattern === 'hazard' && Number.isFinite(event.targetX) && Number.isFinite(event.targetY)) {
+      const dx = event.targetX - g.player.x, dy = event.targetY - g.player.y;
+      const angle = Math.atan2(dy, dx) - g.player.angle;
+      const directions = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+      const bearing = directions[Math.round((((angle / (Math.PI / 4)) % 8) + 8) % 8) % 8];
+      detail = `${bearing} ${Math.round(Math.hypot(dx, dy))} AWAY · ${remaining}s LEFT`;
+    }
+    const detailEl = $('#fieldEventDetail');
+    if (detailEl.textContent !== detail) detailEl.textContent = detail;
   },
 
   renderAdventureHud(g) {

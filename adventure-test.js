@@ -340,6 +340,64 @@ async function testMechanics(browser) {
   } finally { await context.close(); }
 }
 
+async function testFieldEvents(browser) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 576 } });
+  await context.addInitScript(() => {
+    localStorage.setItem('snake-evo-save-v1', JSON.stringify({
+      best: 0, coins: 0, skin: 'blue-snake', bought: ['blue-snake'], tutorialSeen: true,
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    await ready(page);
+    await page.evaluate(() => {
+      GameConfig.bots.count = 0;
+      GameConfig.world.foodCount = 0;
+      GameConfig.snake.spawnGuard = 120;
+    });
+    await page.click('#btnStart');
+    await page.waitForFunction(() => __game.running && __game.fieldEvents);
+    const started = await page.evaluate(() => {
+      const game = __game;
+      const scoreBefore = game.player.score;
+      game.fieldEvents.nextAt = game.elapsed;
+      game._updateFieldEvents();
+      __UI.renderFieldEventHud(game);
+      const event = game.fieldEvents.active;
+      const tokens = game.adventure.items.filter((item) => item.fieldEvent === event.id);
+      return {
+        id: event.id,
+        scoreBefore,
+        scoreAfter: game.player.score,
+        tokens: tokens.map((item) => item.id),
+        visible: !document.querySelector('#fieldEventHud').hidden,
+        title: document.querySelector('#fieldEventTitle').textContent,
+        detail: document.querySelector('#fieldEventDetail').textContent,
+      };
+    });
+    assert(['golden-rain', 'coin-trail', 'treasure-bloom'].includes(started.id));
+    assert.deepEqual(started.tokens, ['coin', 'coin', 'coin']);
+    assert.equal(started.scoreAfter, started.scoreBefore, 'field event coins do not affect replay-scored points');
+    assert.equal(started.visible, true);
+    assert(started.title.length > 0);
+    assert(started.id === 'treasure-bloom' ? started.detail.includes('AWAY') : started.detail.includes('COIN'));
+
+    const challengeDisabled = await page.evaluate(() => {
+      const game = __game;
+      game.stop();
+      game.start(REGIONS[0], 'blue-snake', [], { id: 'sprout' });
+      const disabled = game.fieldEvents === null;
+      game.stop();
+      return disabled;
+    });
+    assert.equal(challengeDisabled, true, 'daily challenge runs do not gain random event rewards');
+    assert.deepEqual(errors, []);
+    console.log('Adventure field events: scheduled coin event, live HUD, score neutrality and challenge isolation passed');
+  } finally { await context.close(); }
+}
+
 function overlaps(a, b) {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
@@ -418,6 +476,7 @@ async function testTouchLayout(browser, viewport) {
   try {
     await testInventoryAndRewards(browser);
     await testMechanics(browser);
+    await testFieldEvents(browser);
     await testTouchLayout(browser, { width: 390, height: 844 });
     await testTouchLayout(browser, { width: 568, height: 320 });
   } finally { await browser.close(); }

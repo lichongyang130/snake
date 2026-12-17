@@ -23,6 +23,13 @@
 #gameHud .center-score small { color: #744b31; letter-spacing: 0; font-weight: 700; }
 #gameHud .hud-metrics b { color: inherit; }
 #gameHud .rank strong { color: #5a301b; letter-spacing: 0; }
+#gameHud .field-event-hud {
+  border: 2px solid #e2b64f; background: linear-gradient(#fff8dd, #ffeab9);
+  color: #71451f; box-shadow: inset 0 1px #fff, 0 3px 0 #ba8d3a, 0 5px 10px #486b493d;
+}
+#gameHud .field-event-hud small { color: #a46d27; }
+#gameHud .field-event-hud strong { color: #78451e; }
+#gameHud .field-event-hud span { color: #795d3f; }
 #gameHud .rank div.row { padding: 0 .25em; line-height: 1.22; }
 #gameHud .rank div.row.you { background: #ffe17a; color: #5c321c; border-radius: var(--r-full); }
 #gameHud #btnPause {

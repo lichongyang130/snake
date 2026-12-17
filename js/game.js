@@ -78,6 +78,12 @@ class Game {
     this.bossSpawned = false;
     this.elapsed = 0;
     this.trace = { seed: Math.random().toString(36).slice(2, 10), events: [], partial: false };
+    // Daily challenge runs stay deterministic; field events are for regular
+    // solo adventures only and never affect online or replay-scored matches.
+    const fieldEventConfig = GameConfig.fieldEvents || {};
+    this.fieldEvents = !this.challenge && fieldEventConfig.enabled !== false && window.FieldEvents
+      ? new FieldEvents.Director(this.trace.seed, fieldEventConfig) : null;
+    this.fieldEvent = null;
     this.evolutions = 0;
     this.bossKills = 0;
     this.rivalKills = 0;
@@ -397,6 +403,7 @@ class Game {
     if (this.adventure) this.adventure.update(dt);
     // A projectile can defeat the boss and open an evolution modal mid-tick.
     if (this.paused) return;
+    this._updateFieldEvents();
     this._steerPlayer(dt);
     this._recordTrace();
 
@@ -519,6 +526,21 @@ class Game {
     }
 
     if (this.hooks.updateHud) this.hooks.updateHud(this);
+  }
+
+  _updateFieldEvents() {
+    if (!this.fieldEvents || !this.player || !this.player.alive) return;
+    const { started, ended } = this.fieldEvents.update(this.elapsed);
+    if (ended) {
+      this.fieldEvent = null;
+      if (this.hooks.onFieldEvent) this.hooks.onFieldEvent(null, 'end', ended);
+    }
+    if (started) {
+      const count = this.fieldEvents.spawnCoins(this, started);
+      this.fieldEvent = started;
+      if (this.hooks.onFieldEvent) this.hooks.onFieldEvent(started, 'start');
+      if (count && this.hooks.toast) this.hooks.toast(`${started.title}! ${started.message}`);
+    }
   }
 
   _spawnFood() {
