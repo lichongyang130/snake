@@ -90,8 +90,10 @@ function challengeForDate(date) {
  * The device-local pink-cat compensation (+100 coins for players who already
  * own the skin at claim day 3) stays client-side: it depends on the local
  * collection state the server does not track. The server mirrors the base
- * cycle rewards only. */
+ * cycle rewards plus the consecutive-streak milestones. */
 const CHECKIN_REWARDS = [15, 20, 25, 30, 40, 50, 75];
+/* Mirror of LocalRetention.streakMilestones: consecutive-day bonuses. */
+const STREAK_MILESTONES = { 3: 30, 7: 80, 14: 200 };
 
 function checkinStatus(player, now = Date.now()) {
   const todayStr = today(now);
@@ -104,7 +106,9 @@ function checkinStatus(player, now = Date.now()) {
     ? daily.cycleDay : last && streak ? ((streak - 1) % 7) + 1 : 0;
   const nextDay = cycleDay >= 7 ? 1 : cycleDay + 1;
   const nextStreak = days === 1 ? streak + 1 : 1;
-  return { today: todayStr, days, streak, cycleDay, nextDay, nextStreak, reward: CHECKIN_REWARDS[nextDay - 1] };
+  const streakBonus = STREAK_MILESTONES[nextStreak] || 0;
+  return { today: todayStr, days, streak, cycleDay, nextDay, nextStreak,
+    reward: CHECKIN_REWARDS[nextDay - 1] + streakBonus, streakBonus };
 }
 
 /* ---- local practice pass (mirror of LocalSeason) ---- */

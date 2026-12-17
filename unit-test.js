@@ -272,6 +272,37 @@ test('growth: collection milestones report progress and pay out once', () => {
   assert.deepEqual(LocalProgress.totals({}), { discovered: 0, uses: 0, defeats: 0 }, 'broken saves normalize');
 });
 
+test('retention: streak milestones and the returner gift pay correctly', () => {
+  const LocalRetention = loadBrowserGlobal('./js/retention.js', 'LocalRetention');
+  const now = Date.UTC(2026, 0, 7, 12);
+  // Claiming into a 3-day streak adds the milestone on top of the cycle day.
+  const save = { bought: [], coins: 0, daily: { lastClaim: '2026-01-06', streak: 2, cycleDay: 2 } };
+  const status = LocalRetention.status(save, now);
+  assert.equal(status.nextStreak, 3, 'a one-day gap continues the streak');
+  assert.equal(status.streakBonus, 30, 'the 3-day streak milestone is due');
+  assert.equal(status.reward, 55, 'reward = cycle day 25 + streak bonus 30');
+  const claim = LocalRetention.claim(save, now);
+  assert.equal(claim.streakBonus, 30, 'the claim reports its milestone payout');
+  assert.equal(save.coins, 55, 'the milestone coins reach the wallet');
+  const next = LocalRetention.status(save, now + 86400000);
+  assert.equal(next.streakBonus, 0, 'the milestone pays only on the exact streak');
+  // The server mirror agrees on bonus and total (pink-cat stays client-only).
+  const rules = require('./server/rules.js');
+  const server = rules.checkinStatus({ retention: { lastClaim: '2026-01-06', streak: 2, cycleDay: 2 } }, now);
+  assert.equal(server.streakBonus, 30);
+  assert.equal(server.reward, status.reward - status.bonusCoins);
+
+  // Returner gift: stamped every boot, tiered, once per absence, no clock skew.
+  const boot = {};
+  assert.equal(LocalRetention.returnerReward(boot, now), 0, 'a new save only records its stamp');
+  assert.equal(boot.lastSeen, now);
+  assert.equal(LocalRetention.returnerReward(boot, now + 2 * 86400000), 0, 'two days away pays nothing');
+  assert.equal(LocalRetention.returnerReward(boot, now + 5 * 86400000), 250, 'three days away pays 250');
+  assert.equal(LocalRetention.returnerReward(boot, now + 6 * 86400000), 0, 'the gift pays once per absence');
+  assert.equal(LocalRetention.returnerReward(boot, now + 13 * 86400000), 500, 'a week away pays 500');
+  assert.equal(LocalRetention.returnerReward(boot, now + 12 * 86400000), 0, 'a backwards clock never pays');
+});
+
 test('rules mirror: season period and xp formula match js/season.js', () => {
   const LocalSeason = loadBrowserGlobal('./js/season.js', 'LocalSeason');
   const rules = require('./server/rules.js');

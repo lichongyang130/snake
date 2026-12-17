@@ -106,6 +106,8 @@ async function testLayouts(browser) {
       assert((await page.locator('#checkinDays [role="listitem"]').nth(6).getAttribute('aria-label')).includes('Giant Mushroom'));
       assert.equal(await page.textContent('#btnCheckin'), 'CLAIM +25');
       assert((await page.textContent('#checkinNote')).includes('Pink Cat'));
+      assert.equal(await page.textContent('#utcCountdown'), 'NEXT RESET IN 12:00:00',
+        'the check-in card counts down to the next UTC midnight');
       assert.equal(await page.locator('#questList .quest-row').count(), 3);
       assert(await page.isDisabled('[data-id="day-done"]'));
       assert(await page.isEnabled('[data-id="day-ready"]'));
@@ -253,11 +255,16 @@ async function testCycleAndUtc(browser) {
   try {
     await activate('#btnQuests');
     const offsets = [0, 60000, 3 * day + 60000, 4 * day + 60000, 5 * day + 60000, 6 * day + 60000, 7 * day + 60000];
-    const payouts = [15, 20, 25, 30, 40, 50, 75];
+    // Day 5 lands on a 3-day streak (+30 milestone); the rest are base rewards.
+    const payouts = [15, 20, 25, 30, 70, 50, 75];
     let total = 0;
     for (let i = 0; i < payouts.length; i++) {
       await setTime(page, start + offsets[i]);
       assert.equal(await page.textContent('#btnCheckin'), `CLAIM +${payouts[i]}`);
+      if (i === 4) {
+        assert((await page.textContent('#checkinNote')).includes('Streak milestone at 3 days: +30 coins'),
+          'the upcoming streak milestone is announced');
+      }
       if (i === 6) {
         await failStorage(page);
         await activate('#btnCheckin');
@@ -271,18 +278,27 @@ async function testCycleAndUtc(browser) {
       assert(await page.isDisabled('#btnCheckin'), 'cannot claim twice in one UTC day');
       assert.equal(await page.evaluate(() => __UI.save.daily.cycleDay), i + 1);
       if (i === 2) assert(await page.evaluate(() => __UI.save.bought.includes('pink-cat')), 'day three unlocks Pink Cat after missed days');
+      if (i === 4) {
+        assert((await page.textContent('#toast')).includes('streak milestone +30'),
+          'the milestone payout is called out in the claim toast');
+      }
     }
     assert.deepEqual(await page.evaluate(() => __UI.save.giftInbox.slice()), ['giant']);
-    assert.equal(total, 255);
+    assert.equal(total, 285);
     await setTime(page, start + 6 * day + 60000);
     assert.equal(await page.textContent('#btnCheckin'), 'UNAVAILABLE');
     assert(await page.isDisabled('#btnCheckin'));
     assert((await page.textContent('#checkinStreak')).includes('clock'));
     await setTime(page, start + 8 * day + 60000);
     assert.equal(await page.locator('#checkinDays .is-done').count(), 0, 'a new cycle starts on the next eligible day');
-    for (const [n, reward] of [[8, 15], [9, 20], [10, 125]]) {
+    // Day 9 of the run lands on a 7-day streak (+80 milestone).
+    for (const [n, reward] of [[8, 15], [9, 100], [10, 125]]) {
       await setTime(page, start + n * day + 60000);
       assert.equal(await page.textContent('#btnCheckin'), `CLAIM +${reward}`);
+      if (n === 9) {
+        assert((await page.textContent('#checkinNote')).includes('Streak milestone at 7 days: +80 coins'),
+          'the 7-day milestone is announced before claiming');
+      }
       if (n === 10) assert((await page.textContent('#checkinNote')).includes('100 bonus coins'));
       await activate('#btnCheckin');
       total += reward;
@@ -302,6 +318,25 @@ async function testCycleAndUtc(browser) {
     assert.equal(await page.locator('#weeklyList .quest-claim').first().textContent(), 'CHECK CLOCK');
     assert.deepEqual(errors, []);
     console.log('Missions UTC: seven claims, missed days, clock rollback, gifts, duplicate protection and owned-skin compensation passed');
+  } finally { await context.close(); }
+}
+
+async function testReturner(browser) {
+  const viewport = { width: 1376, height: 768 };
+  const seed = {
+    coins: 120, tutorialSeen: true, bought: ['blue-snake'], skin: 'blue-snake', region: 'meadow',
+    daily: { lastClaim: '', streak: 0, cycleDay: 0 },
+    lastSeen: Date.UTC(2026, 0, 3, 12), // four days before DATE
+  };
+  const { context, page, errors } = await makePage(browser, { viewport, seed });
+  try {
+    assert.equal(await page.evaluate(() => __UI.save.coins), 370, 'four days away pays the 250 welcome-back gift');
+    assert((await page.textContent('#toast')).includes('Welcome back! +250 coins'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__UI && window.__UI.save);
+    assert.equal(await page.evaluate(() => __UI.save.coins), 370, 'the gift pays once per absence');
+    assert.deepEqual(errors, []);
+    console.log('Retention returner: tiered welcome-back gift, stamped once per absence passed');
   } finally { await context.close(); }
 }
 
@@ -338,6 +373,7 @@ async function testPeriodsAndChallenge(browser) {
     await testClaims(browser, true);
     await testKeyboard(browser);
     await testCycleAndUtc(browser);
+    await testReturner(browser);
     await testPeriodsAndChallenge(browser);
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

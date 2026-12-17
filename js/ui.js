@@ -133,6 +133,16 @@ const UI = {
     // ?render=3d seeds the in-memory save so deep links and tests can open
     // the arena in the experimental 3D layer without touching stored data.
     if (new URLSearchParams(location.search).get('render') === '3d') this.save.render3d = true;
+    // Returning-player gift: tiers out after 3 / 7 days away, once per gap.
+    const returner = LocalRetention.returnerReward(this.save);
+    if (returner > 0) {
+      this.save.coins += returner;
+      Analytics.track('returner_reward', { coins: returner });
+      this.toast(`Welcome back! +${returner} coins`);
+    }
+    this.persist();
+    this._tickUtcCountdown();
+    setInterval(() => this._tickUtcCountdown(), 1000);
     this._applyPerf();
     this._applyRender3d();
     this._applyControls();
@@ -1730,6 +1740,19 @@ const UI = {
   /* ---------------- Local check-in, missions and shared daily rules ---------------- */
   _checkinStatus() { return LocalRetention.status(this.save); },
 
+  /* Live countdown to the next 00:00 UTC reset (mission/check-in day). */
+  _tickUtcCountdown() {
+    const el = $('#utcCountdown');
+    if (!el) return;
+    const now = Date.now();
+    const remaining = Math.max(0, Math.ceil((Math.ceil(now / 86400000) * 86400000 - now) / 1000));
+    const hours = String(Math.floor(remaining / 3600)).padStart(2, '0');
+    const minutes = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
+    const seconds = String(remaining % 60).padStart(2, '0');
+    const text = `NEXT RESET IN ${hours}:${minutes}:${seconds}`;
+    if (el.textContent !== text) el.textContent = text;
+  },
+
   renderCheckin() {
     const state = this._checkinStatus();
     const button = $('#btnCheckin');
@@ -1752,10 +1775,13 @@ const UI = {
       return;
     }
     $('#checkinStreak').textContent = `Day ${state.nextDay} of 7 reward`;
-    $('#checkinNote').textContent = state.nextDay === 3
+    const milestone = LocalRetention.streakMilestones[state.nextStreak] || 0;
+    $('#checkinNote').textContent = (state.nextDay === 3
       ? state.bonusCoins ? 'Pink Cat already owned: includes 100 bonus coins.' : 'Includes the Pink Cat skin.'
       : state.nextDay === 7 ? 'Includes a Giant Mushroom starter gift.'
-        : 'Missed days do not erase progress. One claim per UTC day.';
+        : 'Missed days do not erase progress. One claim per UTC day.')
+      + (milestone ? ` Streak milestone at ${state.nextStreak} days: +${milestone} coins.` : '');
+    this._tickUtcCountdown();
     button.textContent = `CLAIM +${state.reward}`;
     button.disabled = false;
   },
@@ -1767,9 +1793,10 @@ const UI = {
     this.renderCheckin();
     if (hadFocus) $('[data-mission-tab="today"]').focus({ preventScroll: true });
     AudioSys.coin();
-    Analytics.track('checkin_claim', { day: reward.day, coins: reward.coins });
+    Analytics.track('checkin_claim', { day: reward.day, coins: reward.coins, streakBonus: reward.streakBonus || 0 });
     const extra = reward.skin ? ' and Pink Cat unlocked!' : reward.gift ? ' and a Giant Mushroom gift!' : ' coins';
-    this.toast(`Daily check-in +${reward.coins}${extra}`);
+    const streakNote = reward.streakBonus ? ` (streak milestone +${reward.streakBonus})` : '';
+    this.toast(`Daily check-in +${reward.coins}${extra}${streakNote}`);
   },
 
   renderMissionList(selector, kind) {
