@@ -134,6 +134,20 @@ class SnakeMesh {
     }
     scene.add(this.head);
     this._skin = null;
+    this._eyeMats = this.head.children
+      .filter((child) => child.material)
+      .map((child) => child.material);
+    this._fade = 1;
+  }
+
+  /* Death dissolve: fade every material then let the ghost sink away. */
+  setFade(alpha) {
+    this._fade = alpha;
+    for (const mat of [this.material, ...this._eyeMats]) {
+      mat.transparent = alpha < 1;
+      mat.opacity = alpha;
+      mat.depthWrite = alpha > 0.5;
+    }
   }
 
   /* Rebuild the tube from head-first trail points (world x, y). */
@@ -212,7 +226,9 @@ class SnakeMesh {
     this.head.visible = true;
     this.head.position.set(headP.x, r * 0.92, headP.y);
     this.head.rotation.y = Math.atan2(headP.x - ahead.x, headP.y - ahead.y);
-    this.head.scale.setScalar(r);
+    // Growth pulse (eat / evolution) briefly swells the head.
+    const pulse = snake.growthPulse > 0 ? 1 + snake.growthPulse * 0.25 : 1;
+    this.head.scale.setScalar(r * pulse);
   }
 
   dispose(scene) {
@@ -226,6 +242,69 @@ class SnakeMesh {
       if (child.geometry) child.geometry.dispose();
       if (child.material) child.material.dispose();
     }
+  }
+}
+
+/* Pooled candy sparks: eat pops, boss hits, boost trail, death puffs. */
+class Sparks {
+  constructor(scene, count = 110) {
+    this.items = [];
+    this._geom = new THREE.SphereGeometry(1, 6, 5);
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: '#ffd36e', transparent: true, opacity: 1, depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this._geom, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      this.items.push({
+        mesh, mat, vel: new THREE.Vector3(), life: 0, max: 1, base: 8,
+      });
+    }
+  }
+
+  burst(pos, color, n, speed, up = 0.55, base = 8) {
+    let spawned = 0;
+    for (const spark of this.items) {
+      if (spawned >= n) break;
+      if (spark.life > 0) continue;
+      spawned++;
+      spark.mesh.visible = true;
+      spark.mesh.position.copy(pos);
+      spark.mat.color.set(color);
+      spark.mat.opacity = 1;
+      const a = Math.random() * Math.PI * 2;
+      const r = speed * (0.4 + Math.random() * 0.6);
+      spark.vel.set(Math.cos(a) * r, speed * up * (0.5 + Math.random()), Math.sin(a) * r);
+      spark.max = spark.life = 0.35 + Math.random() * 0.35;
+      spark.base = base;
+      spark.mesh.scale.setScalar(base);
+    }
+  }
+
+  update(dt) {
+    for (const spark of this.items) {
+      if (spark.life <= 0) continue;
+      spark.life -= dt;
+      if (spark.life <= 0) {
+        spark.mesh.visible = false;
+        continue;
+      }
+      spark.vel.y -= 320 * dt;
+      spark.mesh.position.x += spark.vel.x * dt;
+      spark.mesh.position.y += spark.vel.y * dt;
+      spark.mesh.position.z += spark.vel.z * dt;
+      if (spark.mesh.position.y < 4) spark.mesh.position.y = 4;
+      const k = spark.life / spark.max;
+      spark.mesh.scale.setScalar(spark.base * k);
+      spark.mat.opacity = k;
+    }
+  }
+
+  dispose(scene) {
+    for (const spark of this.items) scene.remove(spark.mesh);
+    this.items.length = 0;
+    this._geom.dispose();
   }
 }
 
@@ -347,6 +426,43 @@ class Renderer3D {
     this.boss.visible = false;
     this.scene.add(this.boss);
 
+    // --- stage 4 feedback layers ---
+    this.sparks = new Sparks(this.scene);
+    this.ghosts = [];          // dying snakes fading out
+    this.shieldBubble = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 20, 14),
+      new THREE.MeshStandardMaterial({
+        color: '#8be4ff', emissive: '#8be4ff', emissiveIntensity: 0.35,
+        transparent: true, opacity: 0.18, depthWrite: false, roughness: 0.2,
+      }),
+    );
+    this.shieldBubble.visible = false;
+    this.scene.add(this.shieldBubble);
+    this.growthRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.09, 6, 40),
+      new THREE.MeshBasicMaterial({
+        color: '#fff8b9', transparent: true, opacity: 0.9, depthWrite: false,
+      }),
+    );
+    this.growthRing.rotation.x = -Math.PI / 2;
+    this.growthRing.visible = false;
+    this.scene.add(this.growthRing);
+    this.evoRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.12, 8, 44),
+      new THREE.MeshBasicMaterial({
+        color: '#ffd23e', transparent: true, opacity: 0.85, depthWrite: false,
+      }),
+    );
+    this.evoRing.rotation.x = -Math.PI / 2;
+    this.evoRing.visible = false;
+    this.scene.add(this.evoRing);
+
+    this._lastT = 0;
+    this._lastScore = -1;
+    this._lastBossHp = null;
+    this._lastBossAlive = false;
+    this._lastBossPos = new THREE.Vector3();
+
     this._target = new THREE.Vector3();
     this._size = { w: 0, h: 0, dpr: 0 };
     this._skyRegion = null;
@@ -461,9 +577,106 @@ class Renderer3D {
     }
     for (const [snake, mesh] of this.snakes) {
       if (!live.has(snake)) {
-        mesh.dispose(this.scene);
+        // Death dissolve: keep the mesh as a fading ghost instead of a pop.
         this.snakes.delete(snake);
+        mesh.setFade(1);
+        this.ghosts.push({ mesh, alpha: 1 });
+        this.sparks.burst(
+          new THREE.Vector3(snake.x, snake.radius || 13, snake.y),
+          '#7d4bbd', 8, 120, 0.5, 7,
+        );
       }
+    }
+  }
+
+  _updateGhosts(dt) {
+    for (let i = this.ghosts.length - 1; i >= 0; i--) {
+      const ghost = this.ghosts[i];
+      ghost.alpha -= dt * 2.2;
+      if (ghost.alpha <= 0) {
+        ghost.mesh.dispose(this.scene);
+        this.ghosts.splice(i, 1);
+        continue;
+      }
+      ghost.mesh.setFade(ghost.alpha);
+      ghost.mesh.mesh.position.y -= 46 * dt;
+      ghost.mesh.head.position.y -= 46 * dt;
+    }
+  }
+
+  /* Stage 4 gameplay feedback: shields, growth, evolution, combat pops. */
+  _syncFx(game, dt) {
+    const player = game.player;
+    const adv = game.adventure;
+
+    // Shield bubble: gene charges or the Bubble Shield / Evolution Star.
+    const shielded = !!player && player.alive && !!(
+      (player.up && player.up.shield > 0) ||
+      (adv && (adv.has('shield') || adv.has('evolution'))));
+    this.shieldBubble.visible = shielded;
+    if (shielded && player.trail && player.trail[0]) {
+      const h = player.trail[0];
+      this.shieldBubble.position.set(h.x, player.radius, h.y);
+      const k = 1 + Math.sin(performance.now() / 240) * 0.05;
+      this.shieldBubble.scale.setScalar(player.radius * 2.4 * k);
+    }
+
+    // Growth ring: brief expanding arc on eat (mirrors the 2D effect).
+    const pulse = player && player.growthPulse > 0 ? player.growthPulse : 0;
+    this.growthRing.visible = pulse > 0;
+    if (pulse > 0 && player.trail && player.trail[0]) {
+      const h = player.trail[0];
+      this.growthRing.position.set(h.x, 8, h.y);
+      this.growthRing.scale.setScalar(player.radius * (2.3 + (0.7 - pulse)));
+      this.growthRing.material.opacity = Math.min(1, pulse * 1.4);
+    }
+
+    // Evolution Star aura: rotating gold ring under the player.
+    const evolving = !!adv && adv.has('evolution') && !!player && player.alive;
+    this.evoRing.visible = evolving;
+    if (evolving && player.trail && player.trail[0]) {
+      const h = player.trail[0];
+      this.evoRing.position.set(h.x, 6, h.y);
+      this.evoRing.scale.setScalar(player.radius * 3.1);
+      this.evoRing.rotation.z += dt * 3;
+    }
+
+    // --- combat / pickup triggers ---
+    const head = player && player.trail && player.trail[0]
+      ? new THREE.Vector3(player.trail[0].x, player.radius, player.trail[0].y)
+      : null;
+    const score = player ? player.score : 0;
+    if (this._lastScore >= 0 && score > this._lastScore && head) {
+      this.sparks.burst(head, '#ffd36e', 8, 130);
+    }
+    this._lastScore = score;
+
+    if (player && player.boosting && player.alive && head && this.frames % 3 === 0) {
+      this.sparks.burst(head, '#ffb347', 1, 45, 0.2, 5);
+    }
+
+    const boss = game.boss;
+    if (boss && boss.alive) {
+      const bp = new THREE.Vector3(boss.x, (boss.radius || 120) * 0.9, boss.y);
+      if (this._lastBossHp != null && boss.hp < this._lastBossHp) {
+        this.sparks.burst(bp, '#ff5a4f', 10, 190, 0.5, 9);
+        this.boss.material.emissiveIntensity = 1.4; // hit flash
+      }
+      this._lastBossHp = boss.hp;
+      this._lastBossPos.copy(bp);
+      this._lastBossAlive = true;
+    } else {
+      if (this._lastBossAlive) {
+        // Boss finish: golden reward burst where it fell.
+        this.sparks.burst(this._lastBossPos, '#ffd23e', 22, 240, 0.8, 11);
+        this.sparks.burst(this._lastBossPos, '#ff5a4f', 14, 200, 0.6, 9);
+      }
+      this._lastBossHp = null;
+      this._lastBossAlive = false;
+    }
+    if (this.boss.material.emissiveIntensity > 0.3) {
+      this.boss.material.emissiveIntensity =
+        Math.max(0.3, this.boss.material.emissiveIntensity - dt * 4);
     }
   }
 
@@ -539,6 +752,12 @@ class Renderer3D {
     try {
       this._syncSize(game);
       this._syncScene(game);
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - (this._lastT || now)) / 1000) || 0.016;
+      this._lastT = now;
+      this._syncFx(game, dt);
+      this.sparks.update(dt);
+      this._updateGhosts(dt);
       this.renderer.render(this.scene, this.camera);
       this.frames++;
       const player = game.player;
@@ -559,6 +778,14 @@ class Renderer3D {
   dispose() {
     for (const [, mesh] of this.snakes) mesh.dispose(this.scene);
     this.snakes.clear();
+    for (const ghost of this.ghosts) ghost.mesh.dispose(this.scene);
+    this.ghosts.length = 0;
+    this.sparks.dispose(this.scene);
+    for (const mesh of [this.shieldBubble, this.growthRing, this.evoRing]) {
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
     const disposeAll = (list) => {
       for (const mesh of list) {
         if (mesh.geometry) mesh.geometry.dispose();
