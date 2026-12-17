@@ -67,6 +67,8 @@ async function testInventoryAndRewards(browser) {
       GameConfig.bots.count = 0;
       GameConfig.world.foodCount = 0;
       GameConfig.snake.spawnGuard = 120;
+      GameConfig.combo.rewards = {};
+      GameConfig.runObjectives.enabled = false;
       Date.now = () => Date.UTC(2026, 0, 5, 12); // Monday, no weekend bonus
     });
     await page.click('#btnStart');
@@ -398,6 +400,78 @@ async function testFieldEvents(browser) {
   } finally { await context.close(); }
 }
 
+async function testRunObjectiveAndCombo(browser) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 576 } });
+  await context.addInitScript(() => {
+    localStorage.setItem('snake-evo-save-v1', JSON.stringify({
+      best: 0, coins: 0, skin: 'blue-snake', bought: ['blue-snake'], tutorialSeen: true,
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    await ready(page);
+    await page.evaluate(() => {
+      GameConfig.bots.count = 0;
+      GameConfig.world.foodCount = 0;
+      GameConfig.snake.spawnGuard = 120;
+    });
+    await page.click('#btnStart');
+    await page.waitForFunction(() => __game.running && __game.runObjective);
+    const result = await page.evaluate(() => {
+      const game = __game, player = game.player;
+      game.runObjective.type = 'eat';
+      game.runObjective.title = 'SNACK ATTACK';
+      game.runObjective.description = 'Eat 5 food orbs';
+      game.runObjective.target = 5;
+      game.runObjective.reward = 30;
+      game.runObjective.progress = 0;
+      game.runObjective.complete = false;
+      game.comboCount = 0;
+      game.comboBest = 0;
+      game._lastComboAt = -Infinity;
+      game._comboPaid.clear();
+      game.adventure.coins = 0;
+      const scoreBefore = player.score;
+      const walletBefore = __UI.save.coins;
+      for (let index = 0; index < 5; index++) {
+        game.elapsed = 10 + index * 0.5;
+        game.foods = [{ x: player.x, y: player.y, r: 4, value: 0.2, score: 1, glow: 0 }];
+        game._eatFood();
+      }
+      __UI.renderRunObjectiveHud(game);
+      __UI.renderComboHud(game);
+      const summary = game._summary();
+      const walletAfterCombo = __UI.save.coins;
+      game.stop();
+      __UI.showEnd(summary);
+      return {
+        objective: summary.objective,
+        comboBest: summary.comboBest,
+        scoreDelta: player.score - scoreBefore,
+        walletBefore,
+        walletAfterCombo,
+        goalVisible: !document.querySelector('#runObjectiveHud').hidden,
+        comboVisible: !document.querySelector('#comboHud').hidden,
+      };
+    });
+    assert.equal(result.objective.complete, true);
+    assert.equal(result.objective.progress, 5);
+    assert.equal(result.comboBest, 5);
+    assert.equal(result.scoreDelta, 5, 'combo bonuses do not inflate replay-scored points');
+    assert.equal(result.walletAfterCombo, result.walletBefore + 3, 'the five-eat combo grants its small local coin bonus');
+    assert.equal(result.goalVisible, true);
+    assert.equal(result.comboVisible, true);
+    await page.waitForSelector('#modalEnd.show');
+    assert((await page.textContent('.result-reward')).includes('+ goal 30'));
+    assert.equal(await page.evaluate(() => __UI.save.coins), result.walletBefore + 43,
+      'completed run goal pays once on top of the base finish coins');
+    assert.deepEqual(errors, []);
+    console.log('Run goals and combos: progress HUD, threshold coins, score neutrality and one-time finish reward passed');
+  } finally { await context.close(); }
+}
+
 function overlaps(a, b) {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
@@ -477,6 +551,7 @@ async function testTouchLayout(browser, viewport) {
     await testInventoryAndRewards(browser);
     await testMechanics(browser);
     await testFieldEvents(browser);
+    await testRunObjectiveAndCombo(browser);
     await testTouchLayout(browser, { width: 390, height: 844 });
     await testTouchLayout(browser, { width: 568, height: 320 });
   } finally { await browser.close(); }

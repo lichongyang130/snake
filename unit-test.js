@@ -234,6 +234,39 @@ test('field events: regular solo only and score-neutral event rewards', () => {
   assert(index.includes('id="fieldEventHud"'), 'a live field event HUD ships with the game');
 });
 
+test('run objectives: each solo goal is seeded, capped and pays only on completion', () => {
+  const { Objective, DEFINITIONS } = require('./js/run-objectives.js');
+  const a = new Objective('goal-seed'), b = new Objective('goal-seed');
+  assert.equal(a.id, b.id);
+  assert.equal(a.target, b.target);
+  assert.equal(DEFINITIONS.length, 5);
+  const foodGoal = new Objective('goal-seed');
+  foodGoal.type = 'eat'; foodGoal.target = 3; foodGoal.progress = 0; foodGoal.complete = false;
+  assert.equal(foodGoal.record('ko'), false);
+  assert.equal(foodGoal.record('eat', 2), false);
+  assert.equal(foodGoal.record('eat', 4), true);
+  assert.deepEqual(foodGoal.snapshot(), {
+    id: foodGoal.id, title: foodGoal.title, description: foodGoal.description,
+    type: 'eat', target: 3, progress: 3, reward: foodGoal.reward, complete: true,
+  });
+  assert.equal(foodGoal.record('eat'), false, 'a completed goal cannot pay twice');
+  const survivor = new Objective('survive-goal');
+  survivor.type = 'survive'; survivor.target = 10; survivor.progress = 0; survivor.complete = false;
+  assert.equal(survivor.update(9.9), false);
+  assert.equal(survivor.update(10), true);
+});
+
+test('combo rewards are local currency and never change replay-scored game stats', () => {
+  const fs = require('node:fs');
+  const game = fs.readFileSync('js/game.js', 'utf8');
+  assert(game.includes('this._advanceCombo()'));
+  assert(game.includes('this.adventure.coins += reward'));
+  assert(game.includes('!this.challenge && !this._comboPaid.has(this.comboCount)'));
+  assert(game.includes('comboBest: this.comboBest'));
+  const index = fs.readFileSync('index.html', 'utf8');
+  assert(index.includes('id="comboHud"') && index.includes('id="runObjectiveHud"'));
+});
+
 test('rules mirror: daily mission roll matches js/quests.js exactly', () => {
   const Quests = loadBrowserGlobal('./js/quests.js', 'Quests');
   const rules = require('./server/rules.js');

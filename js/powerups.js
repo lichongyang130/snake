@@ -113,6 +113,7 @@ class AdventurePowerups {
 
   _collected(item) {
     this.itemsCollected++;
+    if (this.game.recordRunObjective) this.game.recordRunObjective('collect', 1);
     if (this.game.hooks.onItem) this.game.hooks.onItem(item.id, 'collect', item.type === 'instant');
     if (window.Quests) Quests.event('collect', 1);
     if (window.Analytics) Analytics.track('item_collect', { item: item.id });
@@ -166,6 +167,7 @@ class AdventurePowerups {
     if (!item) return false;
     this.slots[index] = null;
     this.itemsUsed++;
+    if (g.recordRunObjective) g.recordRunObjective('use', 1);
     // Opposite size transformations replace one another instead of stacking.
     if (id === 'mini') delete this.effects.giant;
     if (id === 'giant') delete this.effects.mini;

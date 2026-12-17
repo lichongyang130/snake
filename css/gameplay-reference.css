@@ -30,6 +30,14 @@
 #gameHud .field-event-hud small { color: #a46d27; }
 #gameHud .field-event-hud strong { color: #78451e; }
 #gameHud .field-event-hud span { color: #795d3f; }
+#gameHud .run-objective-hud {
+  border: 2px solid #d6b37d; background: linear-gradient(#fffaf0, #faedd5);
+  color: #704a36; box-shadow: inset 0 1px #fff, 0 3px 0 #b48a5b, 0 5px 9px #486b493d;
+}
+#gameHud .run-objective-hud small { color: #a46d27; }
+#gameHud .run-objective-track { background: #dfd4bd; }
+#gameHud .combo-hud { border: 2px solid #e3aa51; background: linear-gradient(#fff2c6, #ffe1a0); color: #805022; }
+#gameHud .combo-hud span { color: #775a37; }
 #gameHud .rank div.row { padding: 0 .25em; line-height: 1.22; }
 #gameHud .rank div.row.you { background: #ffe17a; color: #5c321c; border-radius: var(--r-full); }
 #gameHud #btnPause {
