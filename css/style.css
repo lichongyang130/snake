@@ -232,6 +232,20 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 .field-event-hud small { color: #f4c76f; font-size: 8px; font-weight: 900; letter-spacing: .14em; }
 .field-event-hud strong { font-size: clamp(10px, 1.2vw, 14px); letter-spacing: .04em; }
 .field-event-hud span { font-size: clamp(9px, 1vw, 11px); font-weight: 800; }
+.run-objective-hud, .combo-hud {
+  position: absolute; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px;
+  border: 1px solid #e0bb7a; border-radius: 12px; background: #fff8e9ed;
+  color: #704c32; box-shadow: 0 3px 9px #3b5e3e35; text-shadow: none; pointer-events: none;
+}
+.run-objective-hud { right: calc(3% + env(safe-area-inset-right, 0px)); top: calc(31% + env(safe-area-inset-top, 0px)); width: min(225px, 31vw); }
+.run-objective-hud small { color: #ac7835; font-size: 8px; font-weight: 900; letter-spacing: .13em; }
+.run-objective-hud strong { font-size: clamp(10px, 1.2vw, 14px); }
+.run-objective-hud span { font-size: 10px; font-weight: 800; }
+.run-objective-track { height: 5px; overflow: hidden; border-radius: 4px; background: #e6dcc5; }
+.run-objective-track i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #66bd91, #f1bd53); transition: width .18s ease; }
+.combo-hud { left: calc(3% + env(safe-area-inset-left, 0px)); top: calc(31% + env(safe-area-inset-top, 0px)); min-width: 130px; border-color: #e8a95d; background: linear-gradient(#fff3d4, #ffe1a0); color: #805022; }
+.combo-hud strong { font-size: clamp(11px, 1.3vw, 15px); }
+.combo-hud span { font-size: 9px; font-weight: 900; }
 .boss-bar {
   height: 12px; background: #300c35;
   border: 2px solid #ff80b9; border-radius: var(--r-lg); overflow: hidden;

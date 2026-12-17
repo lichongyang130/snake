@@ -1352,11 +1352,13 @@ const UI = {
     }
     $('#hudLength').textContent = Math.floor(g.player.lengthSegs);
     $('#hudKills').textContent = g.player.kills;
-    this.renderFieldEventHud(g);
-    if (g.adventure && g.elapsed >= (this._hudUpdateAt || 0)) {
+    if (g.elapsed >= (this._hudUpdateAt || 0)) {
       this._hudUpdateAt = g.elapsed + 0.1;
-      this.renderAdventureHud(g);
-      if (g.challenge) {
+      this.renderFieldEventHud(g);
+      this.renderRunObjectiveHud(g);
+      this.renderComboHud(g);
+      if (g.adventure) this.renderAdventureHud(g);
+      if (g.adventure && g.challenge) {
         const value = DailyChallenge.progress(g.challenge, g._summary());
         $('#challengeHud').textContent = `${g.challenge.objective}: ${value} / ${g.challenge.target}`;
       }
@@ -1430,6 +1432,36 @@ const UI = {
     }
     const detailEl = $('#fieldEventDetail');
     if (detailEl.textContent !== detail) detailEl.textContent = detail;
+  },
+
+  renderRunObjectiveHud(g) {
+    const panel = $('#runObjectiveHud');
+    const objective = g && g.runObjective;
+    if (!objective || g.challenge || !g.player || !g.player.alive) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    $('#runObjectiveTitle').textContent = objective.title;
+    $('#runObjectiveProgress').textContent = `${objective.progress} / ${objective.target}`;
+    $('#runObjectiveBar').style.width = `${Math.max(0, Math.min(100, objective.progress / objective.target * 100))}%`;
+  },
+
+  renderComboHud(g) {
+    const panel = $('#comboHud');
+    const windowSec = (GameConfig.combo && GameConfig.combo.windowSec) || 4;
+    const remaining = g && g.comboCount ? windowSec - (g.elapsed - g._lastComboAt) : 0;
+    if (!g || !g.comboCount || g.comboCount < 3 || remaining <= 0 || !g.player.alive) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    $('#comboTitle').textContent = `FOOD COMBO x${g.comboCount}`;
+    const rewards = GameConfig.combo && GameConfig.combo.rewards || {};
+    const next = Object.keys(rewards).map(Number).filter((target) => target > g.comboCount).sort((a, b) => a - b)[0];
+    $('#comboDetail').textContent = next
+      ? `NEXT BONUS AT ${next} · ${remaining.toFixed(1)}s`
+      : `KEEP IT GOING · ${remaining.toFixed(1)}s`;
   },
 
   renderAdventureHud(g) {
@@ -2009,6 +2041,9 @@ const UI = {
     const bossScore = Number.isFinite(summary.bossScore) ? num(summary.bossScore) : null;
     const lootCoins = mode === 'solo' ? num(summary.lootCoins) : 0;
     const bonusXp = mode === 'solo' ? num(summary.bonusXp) : 0;
+    const runObjective = mode === 'solo' && !summary.challenge && summary.objective &&
+      typeof summary.objective === 'object' ? summary.objective : null;
+    const objectiveCoins = runObjective && runObjective.complete ? num(runObjective.reward) : 0;
     const baseCoins = Math.max(E.coinMin, Math.floor(score / E.coinDivisor));
     const geneCoins = (evolutions || 0) * E.evolutionCoins;
     const bossCoins = (bossKills || 0) * E.bossCoins;
@@ -2021,7 +2056,7 @@ const UI = {
       challenge: summary.challenge.id, completed: challengeResult.completed, expired: challengeResult.expired,
     });
     const weekendCoins = !pass.blocked && mode === 'solo' && LocalSeason.isWeekend(now) ? E.weekendSoloCoins : 0;
-    const finishCoins = baseCoins + geneCoins + bossCoins + weekendCoins;
+    const finishCoins = baseCoins + geneCoins + bossCoins + weekendCoins + objectiveCoins;
     const reward = finishCoins + lootCoins;
     const oldBest = s.best;
     s.best = Math.max(oldBest, score);
@@ -2042,7 +2077,8 @@ const UI = {
     s.history.unshift({
       date: new Date(now).toISOString(), mode: challengeResult ? 'challenge' : mode, region: region.id, score, kills, time,
       length, peakLength, placement, population, evolutions, bossKills, reward,
-      lootCoins, bonusXp, weekendCoins, passXp: pass.gain, playerXp,
+      lootCoins, bonusXp, weekendCoins, objective: runObjective, comboBest: num(summary.comboBest),
+      passXp: pass.gain, playerXp,
       challenge: challengeResult ? summary.challenge : null,
     });
     s.history = s.history.slice(0, 20);
@@ -2111,11 +2147,14 @@ const UI = {
       stat('PERSONAL BEST', s.best.toLocaleString('en-US')) +
       `<div class="result-reward"><b>+${reward} COINS</b> &nbsp; ` +
       (mode === 'online' ? `Run ${baseCoins} (genes and bosses unavailable)` : `Run ${baseCoins} + genes ${geneCoins} + boss ${bossCoins}`) +
+      (objectiveCoins ? ` + goal ${objectiveCoins}` : '') +
       (weekendCoins ? ` + weekend ${weekendCoins}` : '') +
       (lootCoins ? ` + found ${lootCoins} (already banked)` : '') +
       (bossScore ? `<br>Boss score bonus: +${bossScore} (included above)` : '') +
       (pass.blocked ? '<br>Local pass unavailable: check device clock.' : `<br>Local practice pass: +${pass.gain} XP${bonusXp ? ` (includes ${bonusXp} crystal XP)` : ''}`) +
       `<br>Local player level: +${playerXp} XP` +
+      (runObjective ? `<br>${escapeHtml(runObjective.title || 'Run Goal')}: ${runObjective.complete ? `COMPLETE (+${objectiveCoins} coins)` : `${num(runObjective.progress)} / ${num(runObjective.target)}`}` : '') +
+      (num(summary.comboBest) >= 3 ? `<br>Best food combo: x${num(summary.comboBest)}` : '') +
       (challengeResult ? challengeResult.expired ? '<br>Challenge expired at the UTC reset.' :
         challengeResult.claimed ? '<br>Challenge reward already claimed. You can play again.' :
           challengeResult.completed ? '<br>Challenge complete! Claim in Daily Challenge.' :

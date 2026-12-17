@@ -47,6 +47,15 @@ window.GameConfig = {
     coinLifetime: 32,
   },
 
+  runObjectives: {
+    enabled: true,
+  },
+
+  combo: {
+    windowSec: 4,
+    rewards: { 5: 3, 10: 6, 20: 12 },
+  },
+
   evolution: {
     firstAt: 350,
     step: 420,

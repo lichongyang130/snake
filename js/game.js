@@ -84,6 +84,13 @@ class Game {
     this.fieldEvents = !this.challenge && fieldEventConfig.enabled !== false && window.FieldEvents
       ? new FieldEvents.Director(this.trace.seed, fieldEventConfig) : null;
     this.fieldEvent = null;
+    const objectiveConfig = GameConfig.runObjectives || {};
+    this.runObjective = !this.challenge && objectiveConfig.enabled !== false && window.RunObjectives
+      ? new RunObjectives.Objective(this.trace.seed) : null;
+    this.comboCount = 0;
+    this.comboBest = 0;
+    this._lastComboAt = -Infinity;
+    this._comboPaid = new Set();
     this.evolutions = 0;
     this.bossKills = 0;
     this.rivalKills = 0;
@@ -403,6 +410,14 @@ class Game {
     if (this.adventure) this.adventure.update(dt);
     // A projectile can defeat the boss and open an evolution modal mid-tick.
     if (this.paused) return;
+    if (this.player.alive) {
+      if (this.runObjective) this.runObjective.update(this.elapsed);
+      const comboWindow = (GameConfig.combo && GameConfig.combo.windowSec) || 4;
+      if (this.comboCount && this.elapsed - this._lastComboAt > comboWindow) {
+        this.comboCount = 0;
+        this._comboPaid.clear();
+      }
+    }
     this._updateFieldEvents();
     this._steerPlayer(dt);
     this._recordTrace();
@@ -543,6 +558,31 @@ class Game {
     }
   }
 
+  recordRunObjective(type, amount = 1) {
+    if (!this.runObjective) return false;
+    const completed = this.runObjective.record(type, amount);
+    if (completed && this.hooks.toast) this.hooks.toast(`RUN GOAL COMPLETE! +${this.runObjective.reward} COINS`);
+    return completed;
+  }
+
+  _advanceCombo() {
+    const cfg = GameConfig.combo || {};
+    const windowSec = Number.isFinite(cfg.windowSec) ? cfg.windowSec : 4;
+    this.comboCount = this.elapsed - this._lastComboAt <= windowSec ? this.comboCount + 1 : 1;
+    this._lastComboAt = this.elapsed;
+    this.comboBest = Math.max(this.comboBest, this.comboCount);
+    this.recordRunObjective('eat', 1);
+
+    const reward = cfg.rewards && cfg.rewards[this.comboCount];
+    if (reward && !this.challenge && !this._comboPaid.has(this.comboCount)) {
+      this._comboPaid.add(this.comboCount);
+      if (this.adventure) this.adventure.coins += reward;
+      if (this.hooks.onCoinPickup) this.hooks.onCoinPickup(reward);
+      if (window.AudioSys) AudioSys.coin();
+      if (this.hooks.toast) this.hooks.toast(`${this.comboCount} FOOD COMBO! +${reward} COINS`);
+    }
+  }
+
   _spawnFood() {
     const F = GameConfig.food;
     const big = Math.random() < F.bigChance;
@@ -597,6 +637,7 @@ class Game {
             Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
             if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
             if (window.Quests) Quests.event('eat', 1);
+            this._advanceCombo();
           }
         }
       }
@@ -750,6 +791,7 @@ class Game {
         this.rivalKills++;
         if (window.AudioSys) AudioSys.kill();
         if (window.Quests) Quests.event('ko', 1);
+        this.recordRunObjective('ko', 1);
         this._koStreak = this.elapsed - this._lastKoAt <= 6 ? this._koStreak + 1 : 1;
         this._lastKoAt = this.elapsed;
         const streak = this._koStreak === 2 ? 'DOUBLE KO! ' : this._koStreak >= 3 ? `${this._koStreak}x KO STREAK! ` : '';
@@ -844,6 +886,8 @@ class Game {
       itemsCollected: this.adventure ? this.adventure.itemsCollected : 0,
       itemsUsed: this.adventure ? this.adventure.itemsUsed : 0,
       challenge: this.challenge ? { id: this.challenge.id, date: this.challenge.date } : null,
+      objective: this.runObjective ? this.runObjective.snapshot() : null,
+      comboBest: this.comboBest,
       mode: 'solo',
     };
   }

@@ -119,6 +119,16 @@ local coin-pickup reward. Daily Challenges and online matches are excluded.
 These rewards do not change score, kills or boss results used by replay-validated
 leaderboards.
 
+## Run goals and food combos
+
+Regular solo adventures also draw one seed-stable optional goal, such as eating
+food, collecting items, using skills, knocking out rivals or surviving for a
+short time. Completing it grants a one-time local coin reward at the end of the
+run. Daily Challenges and online matches do not receive a run goal. Eating
+several food orbs within four seconds builds a visible combo; 5, 10 and 20 food
+streaks grant small local coin bonuses. Combo rewards do not add score and are
+disabled during Daily Challenges.
+
 ## Progress and results
 
 - Ten cosmetic skins with rarity labels, full-snake previews, coin purchases,
