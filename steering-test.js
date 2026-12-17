@@ -21,7 +21,7 @@ async function openGame(page, mode, touch = false, url = 'http://localhost:8000/
   }
   const activate = touch ? (selector) => page.tap(selector) : (selector) => page.click(selector);
   await activate(mode === 'solo' ? '#btnStart' : '#btnOnline');
-  if (await page.isVisible('#modalTutorial')) await activate('#btnTutorialOk');
+  if (await page.isVisible('#modalTutorial')) await activate('#btnTutorialSkip');
   await page.waitForFunction((online) => {
     const game = online ? window.__online : window.__game;
     return game.running && game.player && game.player.alive && !game.paused &&
@@ -205,7 +205,7 @@ async function testEmbeddedPreview(browser) {
     await frame.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
     await frame.evaluate(() => { GameConfig.bots.count = 0; GameConfig.world.foodCount = 0; });
     await preview.locator('#btnStart').click();
-    if (await preview.locator('#modalTutorial').isVisible()) await preview.locator('#btnTutorialOk').click();
+    if (await preview.locator('#modalTutorial').isVisible()) await preview.locator('#btnTutorialSkip').click();
     await frame.waitForFunction(() => window.__game.running && window.__game.player.alive);
     assert(await frame.evaluate(() => document.hasFocus() && document.activeElement.id === 'canvas'),
       'starting in an iframe should focus the game canvas');

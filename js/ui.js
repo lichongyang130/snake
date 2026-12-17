@@ -2,6 +2,18 @@
 
 const SAVE_KEY = 'snake-evo-save-v1';
 const STEER_DIRECTIONS = { up: -Math.PI / 2, left: Math.PI, right: 0, down: Math.PI / 2 };
+const ROOKIE_GUIDE_STEPS = [
+  { image: 'assets/cute/onboarding-01-steer.png', title: 'STEER YOUR SNAKE',
+    copy: 'Use WASD or the Arrow Keys. On touch screens, drag anywhere or use the on-screen arrows.' },
+  { image: 'assets/cute/onboarding-02-eat-grow.png', title: 'EAT & GROW',
+    copy: 'Collect glowing food orbs to grow longer. A longer body gives you more room to boost.' },
+  { image: 'assets/cute/onboarding-03-boost.png', title: 'BOOST WITH CARE',
+    copy: 'Hold Space or the boost button to move faster. Boosting consumes your length, so use it wisely.' },
+  { image: 'assets/cute/onboarding-04-avoid.png', title: 'AVOID COLLISIONS',
+    copy: 'Avoid the walls and every snake’s body—including your own. One collision ends your run.' },
+  { image: 'assets/cute/onboarding-05-items-skills.png', title: 'USE ITEMS & EVOLVE',
+    copy: 'Solo runs include adventure items. Store up to two skills; press 1 or 2, or tap a slot, to use one. Earn gene choices as your score grows.' },
+];
 
 const UPGRADE_POOL = [
   { id: 'speed',      icon: 'icon-speed',      name: 'Speed Gene',
@@ -175,7 +187,20 @@ const UI = {
       }
       this.startGame();
     });
-    $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); AudioSys.playVoice('tutorial_ready'); this._finishTutorial(false); });
+    $('#btnTutorialBack').addEventListener('click', () => {
+      if (this._tutorialStep <= 0) return;
+      AudioSys.select();
+      this._renderTutorialStep(this._tutorialStep - 1);
+    });
+    $('#btnTutorialOk').addEventListener('click', () => {
+      AudioSys.select();
+      if (this._tutorialStep < ROOKIE_GUIDE_STEPS.length - 1) {
+        this._renderTutorialStep(this._tutorialStep + 1);
+        return;
+      }
+      AudioSys.playVoice('tutorial_ready');
+      this._finishTutorial(false);
+    });
     $('#btnTutorialSkip').addEventListener('click', () => { this._finishTutorial(true); });
     const beginOnline = (options) => {
       if (!NetClient.available()) {
@@ -697,8 +722,25 @@ const UI = {
     }, 'Unable to save guide progress on this device.');
   },
 
+  _renderTutorialStep(index) {
+    this._tutorialStep = Math.max(0, Math.min(ROOKIE_GUIDE_STEPS.length - 1, index));
+    const step = ROOKIE_GUIDE_STEPS[this._tutorialStep];
+    const stepNumber = this._tutorialStep + 1;
+    $('#tutorialStepArt').src = step.image;
+    $('#tutorialStepCounter').textContent = `STEP ${stepNumber} OF ${ROOKIE_GUIDE_STEPS.length}`;
+    $('#tutorialStepHeading').textContent = step.title;
+    $('#tutorialStepDescription').textContent = step.copy;
+    $('#tutorialProgress').setAttribute('aria-valuenow', String(stepNumber));
+    $('#tutorialProgressFill').style.width = `${stepNumber / ROOKIE_GUIDE_STEPS.length * 100}%`;
+    $('#btnTutorialBack').disabled = this._tutorialStep === 0;
+    $('#btnTutorialOk').textContent = this._tutorialStep === ROOKIE_GUIDE_STEPS.length - 1
+      ? 'START ADVENTURE' : 'NEXT';
+  },
+
   _openTutorial(replay = false) {
     this._tutorialReplay = replay;
+    this._renderTutorialStep(0);
+    $('#btnTutorialSkip').textContent = replay ? 'CLOSE' : 'SKIP';
     $('#btnTutorialSkip').setAttribute('aria-label', replay ? 'Close guide' : 'Skip guide and start');
     openModal('modalTutorial');
     // A previous visit on a short screen may have been scrolled to the buttons.
