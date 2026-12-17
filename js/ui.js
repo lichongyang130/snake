@@ -36,7 +36,7 @@ const UI = {
     const defaults = {
       best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
-      sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8,
+      sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8, voiceOn: true, voiceVol: 0.9,
       perf: false, render3d: false, tutorialSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
@@ -70,6 +70,8 @@ const UI = {
     if (s.steerSide !== 'right') s.steerSide = 'left';
     if (typeof s.musicVol !== 'number') s.musicVol = defaults.musicVol;
     if (typeof s.sfxVol !== 'number') s.sfxVol = defaults.sfxVol;
+    if (typeof s.voiceOn !== 'boolean') s.voiceOn = defaults.voiceOn;
+    if (typeof s.voiceVol !== 'number') s.voiceVol = defaults.voiceVol;
     if (typeof s.perf !== 'boolean') s.perf = false;
     if (typeof s.render3d !== 'boolean') s.render3d = false;
     if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
@@ -453,6 +455,27 @@ const UI = {
         AudioSys.click();
       }
     });
+    $('#voiceToggle').addEventListener('click', () => {
+      AudioSys.init();
+      this.save.voiceOn = !this.save.voiceOn;
+      AudioSys.setVoice(this.save.voiceOn);
+      this.persist();
+      this.refreshSettings();
+      if (this.save.voiceOn) AudioSys.playVoice('guide_intro');
+      Analytics.settingsChange('voice', this.save.voiceOn);
+    });
+    $('#voiceVol').addEventListener('input', (e) => {
+      const v = Number(e.target.value) / 100;
+      AudioSys.setVoiceVol(v);
+      this.save.voiceVol = v;
+      $('#voiceVolValue').value = `${Math.round(v * 100)}%`;
+      e.target.style.setProperty('--range-progress', `${Math.round(v * 100)}%`);
+      this.persist();
+      if (!this._voicePreviewAt || Date.now() - this._voicePreviewAt > 800) {
+        this._voicePreviewAt = Date.now();
+        AudioSys.playVoice('guide_intro');
+      }
+    });
     $('#perfToggle').addEventListener('click', () => {
       this.save.perf = !this.save.perf;
       this.persist();
@@ -525,6 +548,8 @@ const UI = {
         AudioSys.setSfx(this.save.sfx);
         AudioSys.setMusicVol(this.save.musicVol);
         AudioSys.setSfxVol(this.save.sfxVol);
+        AudioSys.setVoice(this.save.voiceOn);
+        AudioSys.setVoiceVol(this.save.voiceVol);
         Analytics.resetSave();
         this.refreshAll();
         this.toast('Local save reset.');
@@ -653,6 +678,8 @@ const UI = {
     AudioSys.musicOn = this.save.music;
     AudioSys.setSfxVol(this.save.sfxVol);
     AudioSys.setMusicVol(this.save.musicVol);
+    AudioSys.setVoice(this.save.voiceOn);
+    AudioSys.setVoiceVol(this.save.voiceVol);
 
     this.refreshAll();
     this._animatePreviews();
@@ -2406,6 +2433,13 @@ const UI = {
     $('#sfxVolValue').value = `${Math.round(this.save.sfxVol * 100)}%`;
     $('#musicVol').style.setProperty('--range-progress', `${Math.round(this.save.musicVol * 100)}%`);
     $('#sfxVol').style.setProperty('--range-progress', `${Math.round(this.save.sfxVol * 100)}%`);
+    const vce = $('#voiceToggle');
+    vce.textContent = this.save.voiceOn ? 'ON' : 'OFF';
+    vce.classList.toggle('off', !this.save.voiceOn);
+    vce.setAttribute('aria-pressed', String(!!this.save.voiceOn));
+    $('#voiceVol').value = Math.round(this.save.voiceVol * 100);
+    $('#voiceVolValue').value = `${Math.round(this.save.voiceVol * 100)}%`;
+    $('#voiceVol').style.setProperty('--range-progress', `${Math.round(this.save.voiceVol * 100)}%`);
     this._applyPerf();
     $('#nameInput').value = this.save.playerName;
     $('#controlToggle').textContent = this.save.controlStyle.toUpperCase();

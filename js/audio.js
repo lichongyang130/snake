@@ -9,6 +9,8 @@ window.AudioSys = {
   musicOn: false,
   sfxVol: 0.8,
   musicVol: 0.55,
+  voiceOn: true,
+  voiceVol: 0.9,
 
   _musicGain: null,
   _sfxGain: null,
@@ -144,6 +146,76 @@ window.AudioSys = {
     if (this.ctx && this._sfxGain) {
       this._sfxGain.gain.setTargetAtTime(Math.max(0.0001, this.sfxVol), this.ctx.currentTime, 0.05);
     }
+  },
+
+  /* ---- Voiceover lines (cute English intros; assets/audio/voice) ----
+     Pre-rendered by tools/make_voice.py (Piper TTS) from tools/voice-lines.json
+     plus the AdventureCatalog. loadVoice() reads the manifest and decodes every
+     line; playVoice(id) interrupts the previous line and ducks the music. */
+  voice: { buffers: {}, loaded: false, last: null },
+  _voiceSrc: null,
+  _voiceGain: null,
+
+  async loadVoice() {
+    this.init();
+    if (!this.ctx || this.voice.loaded) return;
+    const probe = document.createElement('audio');
+    const ext = probe.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+    try {
+      const res = await fetch('assets/audio/voice/manifest.json');
+      if (!res.ok) return;
+      const manifest = await res.json();
+      for (const line of manifest.lines) {
+        const clip = await fetch(`assets/audio/voice/${line.id}.${ext}`);
+        if (!clip.ok) continue;
+        const raw = await clip.arrayBuffer();
+        this.voice.buffers[line.id] = await this.ctx.decodeAudioData(raw);
+      }
+      this.voice.loaded = true;
+    } catch (e) {
+      console.warn('Voice load failed, intros stay silent:', e);
+    }
+  },
+
+  setVoice(on) {
+    this.voiceOn = !!on;
+    if (!this.voiceOn) this.stopVoice();
+  },
+
+  setVoiceVol(v) {
+    this.voiceVol = Math.max(0, Math.min(1, v));
+    if (this.ctx && this._voiceGain) {
+      this._voiceGain.gain.setTargetAtTime(this.voiceVol, this.ctx.currentTime, 0.05);
+    }
+  },
+
+  stopVoice() {
+    if (this._voiceSrc) {
+      try { this._voiceSrc.stop(); } catch (e) { /* already stopped */ }
+      this._voiceSrc = null;
+    }
+  },
+
+  playVoice(id) {
+    const buf = this.voice.buffers[id];
+    if (!this.voiceOn || !this.ctx || !buf) return false;
+    this.stopVoice();
+    if (!this._voiceGain) {
+      this._voiceGain = this.ctx.createGain();
+      this._voiceGain.gain.value = this.voiceVol;
+      this._voiceGain.connect(this._limiter);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this._voiceGain);
+    src.onended = () => {
+      if (this._voiceSrc === src) this._voiceSrc = null;
+    };
+    this.duck(0.35, Math.min(buf.duration + 0.2, 5));
+    src.start();
+    this._voiceSrc = src;
+    this.voice.last = id;
+    return true;
   },
 
   /* Temporarily pull the music down (death cam, boss roar) */

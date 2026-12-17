@@ -52,8 +52,9 @@
     }
   }
 
-  // Preload music tracks in the background
+  // Preload music tracks and voice lines in the background
   AudioSys.loadMusic();
+  AudioSys.loadVoice();
 
   // Debug/testing hooks
   window.__game = game;
@@ -65,6 +66,7 @@
   const unlock = () => {
     AudioSys.init();
     AudioSys.loadMusic();
+    AudioSys.loadVoice();
     if (UI.save && UI.save.music) AudioSys.setMusic(true);
     window.removeEventListener('pointerdown', unlock);
     window.removeEventListener('keydown', unlock);

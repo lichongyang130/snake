@@ -1,0 +1,105 @@
+{
+  "voice": "en_US-lessac-medium",
+  "lines": [
+    {
+      "id": "home_greet",
+      "text": "Hi there, explorer! Ready to grow wild?"
+    },
+    {
+      "id": "home_return",
+      "text": "Welcome back! Let's find some magic today."
+    },
+    {
+      "id": "tutorial_intro",
+      "text": "Hi! Steer with the arrows, grab the glowing food, and grow your snake!"
+    },
+    {
+      "id": "tutorial_ready",
+      "text": "Ready? Let's grow wild!"
+    },
+    {
+      "id": "guide_intro",
+      "text": "Tap any item to hear what it does!"
+    },
+    {
+      "id": "item_mushroom",
+      "text": "Growth Mushroom. Instantly grow 15 segments."
+    },
+    {
+      "id": "item_coin",
+      "text": "Coin. Bank 5 coins immediately on this device."
+    },
+    {
+      "id": "item_crystal",
+      "text": "Rainbow Crystal. Grow 12, gain 60 score and 15 pass XP when the run ends."
+    },
+    {
+      "id": "item_lucky",
+      "text": "Lucky Star. Double growth from food for 12 seconds."
+    },
+    {
+      "id": "item_fire",
+      "text": "Fire Flower. Launch fireballs for 7 seconds; slow rivals and hit the boss."
+    },
+    {
+      "id": "item_ice",
+      "text": "Frost Flower. Freeze nearby rivals for 2.5 seconds; slow the boss."
+    },
+    {
+      "id": "item_shield",
+      "text": "Bubble Shield. Block one lethal collision within 12 seconds."
+    },
+    {
+      "id": "item_lightning",
+      "text": "Lightning. Slow nearby rivals for 2.5 seconds with an electric pulse."
+    },
+    {
+      "id": "item_boots",
+      "text": "Wind Boots. Move 40% faster for 8 seconds."
+    },
+    {
+      "id": "item_ghost",
+      "text": "Ghost Fruit. Pass through snakes for 6 seconds; your body cannot KO them."
+    },
+    {
+      "id": "item_magnet",
+      "text": "Magnet Fruit. Pull nearby food toward you for 10 seconds."
+    },
+    {
+      "id": "item_wings",
+      "text": "Sky Wings. Cross slow zones freely for 8 seconds, not walls."
+    },
+    {
+      "id": "item_giant",
+      "text": "Giant Mushroom. Grow wider and shove rivals, but turn more slowly for 8 seconds."
+    },
+    {
+      "id": "item_evolution",
+      "text": "Evolution Star. Golden protection and a low-cost boost for 7 seconds; no contact KOs."
+    },
+    {
+      "id": "item_prism",
+      "text": "Prism Candy. Double score from food for 10 seconds."
+    },
+    {
+      "id": "item_mini",
+      "text": "Mini Macaron. Shrink your collision radius and turn faster for 8 seconds."
+    },
+    {
+      "id": "item_honey",
+      "text": "Honey Jar. Leave a honey puddle that slows rivals and the boss for 10 seconds."
+    },
+    {
+      "id": "item_gust",
+      "text": "Gust Fan. Push nearby rivals away and briefly slow the boss."
+    },
+    {
+      "id": "item_seed",
+      "text": "Garden Seeds. Plant a circle of 8 tasty food orbs nearby."
+    },
+    {
+      "id": "item_comet",
+      "text": "Comet Pepper. Dash at 80% extra speed for 2 seconds; walls still hurt."
+    }
+  ]
+}
