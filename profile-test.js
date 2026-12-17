@@ -95,6 +95,25 @@ async function testLayouts(browser) {
       assert.equal(await page.locator('#itemCollection .collection-item').count(), 20);
       assert.equal(await page.locator('#itemCollection .is-found').count(), 5);
       assert((await page.textContent('#collectionBoss')).includes('Encounters 2  |  Defeated 1'));
+      // Growth badges: usage tiers, boss medal, milestone rows and claiming.
+      assert.equal(await page.locator('#itemCollection .tier-badge').count(), 2, 'two items reach NOVICE');
+      assert.equal((await page.locator('#itemCollection .tier-badge').first().textContent()).trim(), 'NOVICE');
+      assert((await page.textContent('#collectionBoss')).includes('BRONZE'), 'one boss defeat wears the bronze medal');
+      assert.equal(await page.locator('#milestoneList .milestone-row').count(), 6, 'all six milestones render');
+      const find3 = page.locator('#milestoneList button[data-milestone="find-3"]');
+      assert.equal((await find3.textContent()).trim(), 'CLAIM +100', 'three discoveries offer a claim');
+      assert.equal(await page.locator('#milestoneList button[data-milestone="use-25"]').isDisabled(), true,
+        'short milestones stay locked');
+      const coinsBefore = await page.evaluate(() => __UI.save.coins);
+      await find3.click();
+      await page.waitForFunction(
+        () => document.querySelector('#milestoneList button[data-milestone="find-3"]').textContent.includes('CLAIMED'),
+        null, { timeout: 3000 },
+      );
+      assert.equal(await page.evaluate(() => __UI.save.coins), coinsBefore + 100, 'the claim banks its coins');
+      assert.equal(await page.locator('#milestoneList button[data-milestone="find-3"]').isDisabled(), true,
+        'a claimed milestone locks shut');
+      assert((await page.textContent('#collectionBoss')).includes('Encounters 2  |  Defeated 1'));
       assert((await page.textContent('#historyList')).includes('Solo'));
       assert((await page.textContent('#historyList')).includes('Daily challenge'));
       assert((await page.textContent('#historyList')).includes('Online room'));
@@ -167,6 +186,11 @@ async function testEmptyAndLegacy(browser) {
     assert((await page.textContent('#collectionSummary')).includes('1 / 12 skins owned'));
     assert((await page.textContent('#historyList')).includes('No recorded runs yet.'));
     assert((await page.textContent('#collectionBoss')).includes('Encounters 0  |  Defeated 0'));
+    assert.equal(await page.locator('#itemCollection .tier-badge').count(), 0, 'no tiers without usage');
+    assert(!(await page.textContent('#collectionBoss')).includes('BRONZE'), 'no medal without a defeat');
+    assert.equal(await page.locator('#milestoneList .milestone-row').count(), 6, 'milestones still render when empty');
+    assert.equal(await page.locator('#milestoneList button:not([disabled])').count(), 0,
+      'an empty save has nothing ready to claim');
     await screenshot(page, 'empty');
     await page.evaluate(() => {
       __UI.save.history = [{ date: '<img src=x onerror=alert(1)>', mode: 'online', region: 'meadow', score: 45 }];
