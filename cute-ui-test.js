@@ -317,6 +317,11 @@ async function testSoloFlow(browser, { label, viewport, touch, changeSkin = fals
     assert.equal(settled.coins, 288);
     assert.equal(settled.games, 1);
     assert.equal(settled.best, 137);
+    // The results score counts up from zero; wait for it to settle.
+    await page.waitForFunction(
+      () => document.getElementById('endScore').textContent === '137',
+      null, { timeout: 3000 },
+    );
     assert.equal(await page.textContent('#endScore'), '137');
     assert.equal(await page.textContent('#endMode'), 'SOLO ARENA');
     assert((await page.textContent('#endStats')).includes('+13 COINS'));

@@ -686,7 +686,14 @@ class Game {
 
   _kill(victim, killer, reason = 'unknown') {
     if (!victim.alive) return false;
-    if (victim.isPlayer && this.adventure && this.adventure.blockCollision(reason)) return false;
+    if (victim.isPlayer && this.adventure && this.adventure.blockCollision(reason)) {
+      // The hit was absorbed: flash the danger direction at the player.
+      if (this.hooks.hurt) {
+        const source = killer && !killer.isPlayer ? { x: killer.x, y: killer.y } : null;
+        this.hooks.hurt(reason, source);
+      }
+      return false;
+    }
     // This is the live arena placement at the instant of elimination.
     const ranked = victim.isPlayer ? this.snakes.filter((s) => s.alive)
       .sort((a, b) => b.score - a.score || b.lengthSegs - a.lengthSegs) : null;
@@ -726,6 +733,9 @@ class Game {
         const streak = this._koStreak === 2 ? 'DOUBLE KO! ' : this._koStreak >= 3 ? `${this._koStreak}x KO STREAK! ` : '';
         if (this.hooks.toast) {
           this.hooks.toast(`${streak}${victim.name}  +${GameConfig.economy.killScore}`);
+        }
+        if (this.hooks.ko) {
+          this.hooks.ko({ streak: this._koStreak, name: victim.name, score: GameConfig.economy.killScore });
         }
         Effects.spark(victim.x, victim.y, '#ffe148', 6);
         Effects.text(victim.x, victim.y - 22,

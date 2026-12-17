@@ -140,21 +140,18 @@ const UI = {
     // Page navigation
     document.querySelectorAll('[data-page]').forEach((el) => {
       el.addEventListener('click', () => {
-        AudioSys.init(); AudioSys.click();
         this.showPage(el.dataset.page);
         const target = el.dataset.page === 'home' ? $('#btnStart') : $(`#page-${el.dataset.page} .heading button`);
         if (target) target.focus();
       });
     });
     $('#worldConfirm').addEventListener('click', () => {
-      AudioSys.init(); AudioSys.click();
       this.showPage('home');
       $('#btnStart').focus({ preventScroll: true });
     });
 
     // Home
     $('#btnStart').addEventListener('click', () => {
-      AudioSys.init(); AudioSys.click();
       this._lastMode = 'solo';
       this._pendingTrialSkin = null;
       if (!this.save.tutorialSeen) {
@@ -165,9 +162,8 @@ const UI = {
       this.startGame();
     });
     $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); this._finishTutorial(false); });
-    $('#btnTutorialSkip').addEventListener('click', () => { AudioSys.click(); this._finishTutorial(true); });
+    $('#btnTutorialSkip').addEventListener('click', () => { this._finishTutorial(true); });
     const beginOnline = (options) => {
-      AudioSys.init(); AudioSys.click();
       if (!NetClient.available()) {
         this.toast('Online server unavailable - run the Node server');
         return;
@@ -184,7 +180,7 @@ const UI = {
     };
     $('#btnOnline').addEventListener('click', () => beginOnline(this._inviteCode ? { roomCode: this._inviteCode } : {}));
     $('#btnPrivate').addEventListener('click', () => beginOnline({ createPrivate: true }));
-    $('#btnTrusted').addEventListener('click', () => { AudioSys.init(); AudioSys.click(); this.startTrustedAdventure(); });
+    $('#btnTrusted').addEventListener('click', () => { this.startTrustedAdventure(); });
     this.refreshLaunch();
     if (window.RemoteConfig && RemoteConfig.onChange) RemoteConfig.onChange(() => this.refreshLaunch());
     $('#btnInvite').addEventListener('click', () => this.openInvite());
@@ -201,7 +197,7 @@ const UI = {
       this._guidePaused = false;
     });
     $('#btnSupplies').addEventListener('click', () => {
-      AudioSys.init(); AudioSys.click(); this.renderSupplies(); openModal('modalSupplies');
+      AudioSys.init(); this.renderSupplies(); openModal('modalSupplies');
     });
     $('#btnSuppliesClose').addEventListener('click', () => closeModal('modalSupplies'));
     document.querySelectorAll('.ability-slot').forEach((button) => {
@@ -226,28 +222,34 @@ const UI = {
 
     // Local practice pass and daily missions
     $('#btnSeason').addEventListener('click', () => {
-      AudioSys.init(); AudioSys.click();
       this.renderSeason();
       openModal('modalSeason');
     });
     $('#btnSeasonClose').addEventListener('click', () => closeModal('modalSeason'));
     $('#btnQuests').addEventListener('click', () => {
-      AudioSys.init(); AudioSys.click();
       this.renderQuests();
       openModal('modalQuests');
       $('.mission-content').scrollTop = 0;
     });
     $('#btnQuestsClose').addEventListener('click', () => {
-      AudioSys.click();
       closeModal('modalQuests');
     });
+    // One shared click blip for every button (capture phase, so it lands
+    // before any handler-specific sounds). Per-handler AudioSys.click
+    // calls are removed to keep a press single-shot.
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element
+        ? event.target.closest('button, [role="button"]') : null;
+      if (!target || target.disabled) return;
+      AudioSys.init();
+      AudioSys.click();
+    }, true);
     $('#btnCheckin').addEventListener('click', () => this.claimCheckin());
     const milestoneList = $('#milestoneList');
     if (milestoneList) {
       milestoneList.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-milestone]');
         if (!button || button.disabled) return;
-        AudioSys.click();
         const reward = this.commitLocalReward(() => LocalProgress.claimMilestone(this.save, button.dataset.milestone));
         if (!reward) return;
         AudioSys.coin();
@@ -296,16 +298,13 @@ const UI = {
 
     // Pause
     $('#btnPause').addEventListener('click', () => {
-      AudioSys.click();
       this._pauseActiveGame();
     });
     $('#btnResume').addEventListener('click', () => {
-      AudioSys.click();
       closeModal('modalPause');
       this._activeGame().resume();
     });
     $('#btnQuit').addEventListener('click', () => {
-      AudioSys.click();
       closeModal('modalPause');
       this._leaveMatch();
       this.showPage('home');
@@ -314,14 +313,12 @@ const UI = {
 
     // End
     $('#btnRestart').addEventListener('click', () => {
-      AudioSys.click();
       closeModal('modalEnd');
       this.restartMatch();
     });
     $('#btnShare').addEventListener('click', () => this.shareResult());
     window.addEventListener('resize', () => { if ($('#modalEnd').classList.contains('show')) this.updateResultScrollHint(); });
     $('#btnHome').addEventListener('click', () => {
-      AudioSys.click();
       closeModal('modalEnd');
       this._leaveMatch();
       this.showPage('home');
@@ -413,7 +410,6 @@ const UI = {
       this.persist();
       this.refreshSettings();
       Analytics.settingsChange('sfx', this.save.sfx);
-      if (this.save.sfx) AudioSys.click();
     });
     $('#musicToggle').addEventListener('click', () => {
       AudioSys.init();
@@ -430,6 +426,10 @@ const UI = {
       $('#musicVolValue').value = `${Math.round(v * 100)}%`;
       e.target.style.setProperty('--range-progress', `${Math.round(v * 100)}%`);
       this.persist();
+      if (!this._musicPreviewAt || Date.now() - this._musicPreviewAt > 300) {
+        this._musicPreviewAt = Date.now();
+        AudioSys.previewMusic();
+      }
     });
     $('#sfxVol').addEventListener('input', (e) => {
       const v = Number(e.target.value) / 100;
@@ -438,16 +438,18 @@ const UI = {
       $('#sfxVolValue').value = `${Math.round(v * 100)}%`;
       e.target.style.setProperty('--range-progress', `${Math.round(v * 100)}%`);
       this.persist();
+      if (!this._sfxPreviewAt || Date.now() - this._sfxPreviewAt > 300) {
+        this._sfxPreviewAt = Date.now();
+        AudioSys.click();
+      }
     });
     $('#perfToggle').addEventListener('click', () => {
-      AudioSys.click();
       this.save.perf = !this.save.perf;
       this.persist();
       this._applyPerf();
       Analytics.settingsChange('perf', this.save.perf);
     });
     $('#render3dToggle').addEventListener('click', () => {
-      AudioSys.click();
       this.save.render3d = !this.save.render3d;
       this.persist();
       this._applyRender3d();
@@ -464,7 +466,6 @@ const UI = {
       $('#blockInput').value = '';
       this.refreshSettings();
       this.toast(`${name} blocked.`);
-      AudioSys.click();
     });
     $('#btnReport').addEventListener('click', async () => {
       const name = Moderation.sanitizeNickname($('#reportInput').value).name;
@@ -475,15 +476,13 @@ const UI = {
       if (!result || result.error) { this.toast('Could not send the report.'); return; }
       $('#reportInput').value = '';
       this.toast('Report submitted. Thank you.');
-      AudioSys.click();
     });
-    $('#btnReplayTutorial').addEventListener('click', () => { AudioSys.click(); this._openTutorial(true); });
+    $('#btnReplayTutorial').addEventListener('click', () => { this._openTutorial(true); });
     $('#landscapeToggle').addEventListener('click', () => {
       this.save.landscapeLock = !this.save.landscapeLock;
       this.persist();
       this.refreshSettings();
       Analytics.settingsChange('landscapeLock', this.save.landscapeLock);
-      if (this.save.sfx) AudioSys.click();
     });
     $('#controlToggle').addEventListener('click', () => {
       this.save.controlStyle = this.save.controlStyle === 'arrows' ? 'joystick' : 'arrows';
@@ -500,7 +499,6 @@ const UI = {
       this.refreshSettings();
     });
     $('#btnResetSave').addEventListener('click', () => {
-      AudioSys.click();
       openConfirm({
         title: 'RESET LOCAL SAVE?',
         message: 'This erases coins, scores, skins and missions on this device. It cannot be undone.',
@@ -627,6 +625,8 @@ const UI = {
     };
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
     game.hooks.showEnd = (summary) => this.showEnd(summary);
+    game.hooks.ko = (info) => this._koPopup(info);
+    game.hooks.hurt = (reason, source) => this._hitDirection(reason, source);
     game.hooks.autoPause = () => this._pauseActiveGame();
     game.hooks.onRoom = (info) => { $('#btnInvite').hidden = !info.inviteCode; };
     game.hooks.onNetworkError = (message) => {
@@ -1217,7 +1217,6 @@ const UI = {
   },
 
   beginDailyChallenge() {
-    AudioSys.init(); AudioSys.click();
     const status = this._syncDailyChallenge();
     if (status.saveFailed) { this.renderChallenge(); return; }
     if (status.blocked) { this.toast('Check the device clock to play for local challenge rewards'); return; }
@@ -1339,6 +1338,7 @@ const UI = {
               : 'Make it crash into your body!');
       if ($('#bossMessage').textContent !== msg) $('#bossMessage').textContent = msg;
     }
+    this._updateOffArrow(g);
   },
 
   renderAdventureHud(g) {
@@ -1409,7 +1409,6 @@ const UI = {
       AudioSys.select();
     }));
     this.selectGuideItem(AdventureItem('shield') ? 'shield' : AdventureCatalog[0]?.id);
-    AudioSys.init(); AudioSys.click();
     openModal('modalGuide');
     // The scroll container has no layout while the modal is hidden.
     grid.scrollTop = 0;
@@ -1485,10 +1484,118 @@ const UI = {
     }));
   },
 
+  /* KO popup: a short-lived center banner for eliminations and streaks. */
+  _koPopup({ streak = 1, name = '', score = 0 } = {}) {
+    const el = $('#koPopup');
+    if (!el) return;
+    $('#koMain').textContent = streak >= 3 ? `${streak}x KO STREAK!` : streak === 2 ? 'DOUBLE KO!' : 'KO!';
+    $('#koSub').textContent = `${name}  +${score}`;
+    el.hidden = false;
+    el.classList.remove('is-on');
+    void el.offsetWidth; // restart the pop animation on rapid KOs
+    el.classList.add('is-on');
+    clearTimeout(this._koTimer);
+    this._koTimer = setTimeout(() => {
+      el.hidden = true;
+      el.classList.remove('is-on');
+    }, 1100);
+  },
+
+  /* Directional hit flash: point the red edge glow at whatever landed the
+     blow (rival, boss) or at the wall the player struck. */
+  _hitDirection(reason, source) {
+    const el = $('#hitFlash');
+    const g = this.game;
+    if (!el || !g || !g.player) return;
+    let dx = 0;
+    let dy = 0;
+    if (source) {
+      dx = source.x - g.player.x;
+      dy = source.y - g.player.y;
+    } else if (reason === 'boss' && g.boss && g.boss.alive) {
+      dx = g.boss.x - g.player.x;
+      dy = g.boss.y - g.player.y;
+    } else {
+      // Wall: aim at the nearest edge the player ran into.
+      const size = (g.world && g.world.size) || 4200;
+      const edges = [
+        { d: g.player.x, x: -1, y: 0 },
+        { d: size - g.player.x, x: 1, y: 0 },
+        { d: g.player.y, x: 0, y: -1 },
+        { d: size - g.player.y, x: 0, y: 1 },
+      ];
+      edges.sort((a, b) => a.d - b.d);
+      dx = edges[0].x;
+      dy = edges[0].y;
+    }
+    if (!dx && !dy) dy = -1;
+    // CSS gradients measure 0deg toward the top; world and screen share axes.
+    const angle = Math.atan2(dx, -dy) * 180 / Math.PI;
+    el.style.setProperty('--hit-angle', `${angle}deg`);
+    el.classList.remove('is-on');
+    void el.offsetWidth;
+    el.classList.add('is-on');
+    if (window.AudioSys) AudioSys.hurt();
+  },
+
+  /* Off-screen arrow: track the boss, else the nearest rival, whenever the
+     target leaves the visible playfield. */
+  _updateOffArrow(g) {
+    const arrow = $('#offArrow');
+    if (!arrow || !g || !g.player || !g.player.alive) return;
+    let target = null;
+    if (g.boss && g.boss.alive) {
+      target = g.boss;
+    } else {
+      let best = Infinity;
+      for (const snake of g.snakes || []) {
+        if (!snake.alive || snake.isPlayer) continue;
+        const d = Math.hypot(snake.x - g.player.x, snake.y - g.player.y);
+        if (d < best) { best = d; target = snake; }
+      }
+    }
+    const canvas = document.getElementById('canvas');
+    if (!target || !canvas) { arrow.hidden = true; return; }
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+    if (w < 40 || h < 40) { arrow.hidden = true; return; }
+    const scale = w / (g.view || 1200);
+    const sx = (target.x - g.cam.x) * scale + w / 2;
+    const sy = (target.y - g.cam.y) * scale + h / 2;
+    const margin = 46;
+    if (sx >= margin && sx <= w - margin && sy >= margin && sy <= h - margin) {
+      arrow.hidden = true;
+      return;
+    }
+    const cx = w / 2;
+    const cy = h / 2;
+    const dx = sx - cx;
+    const dy = sy - cy;
+    const tx = dx !== 0 ? (w / 2 - margin) / Math.abs(dx) : Infinity;
+    const ty = dy !== 0 ? (h / 2 - margin) / Math.abs(dy) : Infinity;
+    const t = Math.min(tx, ty, 1);
+    const px = rect.left + cx + dx * t;
+    const py = rect.top + cy + dy * t;
+    const deg = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+    arrow.style.left = `${Math.round(px)}px`;
+    arrow.style.top = `${Math.round(py)}px`;
+    arrow.style.transform = `translate(-50%, -50%) rotate(${Math.round(deg)}deg)`;
+    arrow.hidden = false;
+  },
+
   renderLeaderboard(rows) {
-    $('#rankList').innerHTML = rows.map((r, i) =>
-      `<div class="row${r.you ? ' you' : ''}"><span>${i + 1}. ${escapeHtml(r.name)}</span><span>${fmtNum(r.score)}</span></div>`
-    ).join('');
+    const previous = this._rankPos || {};
+    const next = {};
+    rows.forEach((row, i) => { next[row.name] = i; });
+    const hadPrevious = Object.keys(previous).length > 0;
+    $('#rankList').innerHTML = rows.map((row, i) => {
+      const before = previous[row.name];
+      const move = hadPrevious && before !== undefined && before !== i
+        ? ` data-move="${before > i ? 'up' : 'down'}"` : '';
+      return `<div class="row${row.you ? ' you' : ''}"${move}><span>${i + 1}. ${escapeHtml(row.name)}</span><span>${fmtNum(row.score)}</span></div>`;
+    }).join('');
+    this._rankPos = next;
   },
 
   toast(msg) {
@@ -1852,7 +1959,30 @@ const UI = {
     const isRecord = score > oldBest && score > 0;
     $('#endTitle').textContent = isRecord ? 'NEW PERSONAL BEST!' : 'RUN COMPLETE';
     $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : challengeResult ? 'DAILY CHALLENGE' : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
-    $('#endScore').textContent = fmtNum(score);
+    // Count-up: the results score rolls from zero to its final value.
+    const scoreEl = $('#endScore');
+    if (this._scoreAnim) cancelAnimationFrame(this._scoreAnim);
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || score <= 0) {
+      scoreEl.textContent = fmtNum(score);
+      this._scoreAnim = 0;
+    } else {
+      const startedAt = performance.now();
+      const duration = 750;
+      const tickScore = (now) => {
+        const t = Math.min(1, (now - startedAt) / duration);
+        const eased = 1 - (1 - t) ** 3;
+        scoreEl.textContent = fmtNum(Math.round(score * eased));
+        if (t < 1) {
+          this._scoreAnim = requestAnimationFrame(tickScore);
+        } else {
+          scoreEl.textContent = fmtNum(score);
+          this._scoreAnim = 0;
+        }
+      };
+      scoreEl.textContent = fmtNum(0);
+      this._scoreAnim = requestAnimationFrame(tickScore);
+    }
     const reasonLabels = {
       wall: 'ENDED BY: THE WALL', body: 'ENDED BY: A SNAKE BODY',
       'head-on': 'ENDED BY: HEAD-ON COLLISION', boss: 'ENDED BY: THE BOSS',
@@ -1967,7 +2097,6 @@ const UI = {
           return true;
         }, 'Unable to save the world on this device. Please try again.');
         if (!saved) return;
-        AudioSys.click();
         Analytics.regionSelect(region.id);
         this.renderRegions();
       });
@@ -2042,7 +2171,6 @@ const UI = {
     grid.querySelectorAll('[data-preview-skin]').forEach((button) => {
       button.addEventListener('click', () => {
         this._previewSkin = button.dataset.previewSkin;
-        AudioSys.click();
         this.renderSkins();
       });
     });
@@ -2078,7 +2206,7 @@ const UI = {
       if (buying) {
         AudioSys.coin();
         Analytics.skinBuy(skin.id, skin.price);
-      } else AudioSys.click();
+      }
       // The action becomes disabled once equipped; keep keyboard focus on a
       // meaningful, still-operable control instead of dropping it on the body.
       const actionHadFocus = document.activeElement === $('#skinAction');
@@ -2101,7 +2229,6 @@ const UI = {
   trySkin() {
     const skin = Sprites.skinDefs.find((sk) => sk.id === this._previewSkin);
     if (!skin || this.save.bought.includes(skin.id)) return;
-    AudioSys.init(); AudioSys.click();
     this._lastMode = 'solo';
     this._pendingTrialSkin = skin.id;
     if (!this.save.tutorialSeen) {
