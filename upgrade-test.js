@@ -209,7 +209,9 @@ async function testProgressAndShop(browser) {
       window.__UI.save.daily = { lastClaim: new Date(Date.now() - 86400000).toISOString().slice(0, 10), streak: 6 };
       window.__UI.renderQuests();
     });
-    assert.equal(await page.textContent('#btnCheckin'), 'CLAIM +75');
+    assert.equal(await page.textContent('#btnCheckin'), 'CLAIM +155',
+      'day 7 base reward plus the 7-day streak milestone');
+    assert((await page.textContent('#checkinNote')).includes('Streak milestone at 7 days: +80 coins'));
     await page.click('#btnCheckin');
     assert.equal(await page.evaluate(() => window.__UI.save.daily.streak), 7);
     await page.evaluate(() => {

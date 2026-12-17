@@ -1,6 +1,9 @@
 /* Device-local check-ins. Missing a day does not erase the seven-claim cycle. */
 window.LocalRetention = {
   rewards: [15, 20, 25, 30, 40, 50, 75],
+  /* Consecutive-day streak milestones: paid on top of the cycle reward
+     when a claim lands on that streak value. Mirrored in server/rules.js. */
+  streakMilestones: { 3: 30, 7: 80, 14: 200 },
 
   status(save, now = Date.now()) {
     const today = new Date(now).toISOString().slice(0, 10);
@@ -16,8 +19,9 @@ window.LocalRetention = {
     const nextDay = cycleDay >= 7 ? 1 : cycleDay + 1;
     const nextStreak = days === 1 ? streak + 1 : 1;
     const bonusCoins = nextDay === 3 && save.bought.includes('pink-cat') ? 100 : 0;
+    const streakBonus = this.streakMilestones[nextStreak] || 0;
     return { today, days, streak, cycleDay, nextDay, nextStreak,
-      reward: this.rewards[nextDay - 1] + bonusCoins, bonusCoins };
+      reward: this.rewards[nextDay - 1] + bonusCoins + streakBonus, bonusCoins, streakBonus };
   },
 
   claim(save, now = Date.now()) {
@@ -36,6 +40,20 @@ window.LocalRetention = {
     }
     save.daily = { ...save.daily, lastClaim: status.today, streak: status.nextStreak, cycleDay: status.nextDay };
     save.coins += status.reward;
-    return { day: status.nextDay, coins: status.reward, skin, gift };
+    return { day: status.nextDay, coins: status.reward, skin, gift, streakBonus: status.streakBonus };
+  },
+
+  /* Returning-player gift: called once per boot, stamps save.lastSeen and
+     pays a tiered coin gift after a long absence. A brand-new save (no
+     stamp) only records the stamp; a backwards clock never pays. */
+  returnerReward(save, now = Date.now()) {
+    const last = Number.isFinite(save.lastSeen) ? save.lastSeen : 0;
+    save.lastSeen = now;
+    if (!last || last > now + 86400000) return 0;
+    const day = 86400000;
+    const gap = now - last;
+    if (gap >= 7 * day) return 500;
+    if (gap >= 3 * day) return 250;
+    return 0;
   },
 };
