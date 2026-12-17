@@ -8,6 +8,12 @@ node_modules/
 __pycache__/
 *.py[cod]
 
+# Android build outputs and machine-local SDK config
+android/.gradle/
+android/local.properties
+android/**/build/
+android/*.apk
+
 # Test artifacts
 test-*.png
 
