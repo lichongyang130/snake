@@ -181,6 +181,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 #page-game { background: #86cfd8; }
 #canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 #canvas:focus-visible { outline: 3px solid #ffdd55; outline-offset: -3px; }
+/* Optional Three.js overlay: exact twin of the 2D canvas box, never interactive. */
+#canvas3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#canvas3d[hidden] { display: none; }
 .hud { position: absolute; inset: 0; pointer-events: none; }
 .hud button { pointer-events: auto; }
 .center-score {

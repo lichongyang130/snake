@@ -33,6 +33,11 @@ class Game {
     this.pointer = { x: 0, y: 0 };
     this.keys = {};
     this.hooks = {};   // updateHud / showUpgrade / showEnd / toast / onLeaderboard / onBoss / autoPause
+    // Optional Three.js overlay (stage 2): UI flips renderer3dEnabled and
+    // the first _draw lazily builds the layer from the same game state.
+    this.renderer3dEnabled = false;
+    this.renderer3d = null;
+    this._renderer3dFailed = false;
     this.hexPattern = null;
     this.rankTimer = 0;
 
@@ -820,6 +825,14 @@ class Game {
     return (camera.baseView + Math.min(camera.viewMaxExtra, length * camera.viewPerSeg)) * portraitScale;
   }
 
+  disposeRenderer3d() {
+    if (this.renderer3d) {
+      this.renderer3d.dispose();
+      this.renderer3d = null;
+    }
+    this._renderer3dFailed = false;
+  }
+
   _resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -909,6 +922,27 @@ class Game {
   }
 
   _draw() {
+    // Stage 2 render seam: with the flag on, the overlay layer paints the
+    // frame from this same state and the 2D draw is skipped entirely.
+    if (!this.renderer3dEnabled && this.renderer3d) this.disposeRenderer3d();
+    if (this.renderer3dEnabled) {
+      if (!this.renderer3d && !this._renderer3dFailed && window.Renderer3D) {
+        try {
+          this.renderer3d = new window.Renderer3D(document.getElementById('canvas3d'));
+        } catch (error) {
+          this._renderer3dFailed = true;
+          console.warn('3D renderer unavailable; keeping the 2D view.', error);
+        }
+      }
+      if (this.renderer3d) {
+        if (this.renderer3d.render(this)) return;
+        if (!this.renderer3d.renderer) {
+          // The layer disabled itself after an error; fall back to 2D.
+          this.renderer3d = null;
+          this._renderer3dFailed = true;
+        }
+      }
+    }
     const ctx = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
     const scale = w / (this.view || 1200);
