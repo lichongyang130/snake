@@ -4,9 +4,9 @@
   "description": "A bright snake adventure with collectible abilities, gene evolution, boss battles and five worlds; includes a classic multiplayer prototype.",
   "main": "smoke-test.js",
   "scripts": {
-    "test": "node unit-test.js && node smoke-test.js && node steering-test.js && node upgrade-test.js && node adventure-test.js && node online-adventure-test.js && node v2-test.js && node cute-ui-test.js && node storybook-menus-test.js && node tutorial-test.js && node gameplay-test.js && node worlds-test.js && node skins-test.js && node items-test.js && node missions-test.js && node challenge-test.js && node profile-test.js && node boss-test.js && node results-test.js",
+    "test": "node unit-test.js && node smoke-test.js && node steering-test.js && node upgrade-test.js && node adventure-test.js && node online-adventure-test.js && node v2-test.js && node snake3d-test.js && node cute-ui-test.js && node storybook-menus-test.js && node tutorial-test.js && node gameplay-test.js && node worlds-test.js && node skins-test.js && node items-test.js && node missions-test.js && node challenge-test.js && node profile-test.js && node boss-test.js && node results-test.js",
     "test:unit": "node unit-test.js",
-    "test:e2e": "node smoke-test.js && node steering-test.js && node upgrade-test.js && node adventure-test.js && node online-adventure-test.js && node v2-test.js && node cute-ui-test.js && node storybook-menus-test.js && node tutorial-test.js && node gameplay-test.js && node worlds-test.js && node skins-test.js && node items-test.js && node missions-test.js && node challenge-test.js && node profile-test.js && node boss-test.js && node results-test.js",
+    "test:e2e": "node smoke-test.js && node steering-test.js && node upgrade-test.js && node adventure-test.js && node online-adventure-test.js && node v2-test.js && node snake3d-test.js && node cute-ui-test.js && node storybook-menus-test.js && node tutorial-test.js && node gameplay-test.js && node worlds-test.js && node skins-test.js && node items-test.js && node missions-test.js && node challenge-test.js && node profile-test.js && node boss-test.js && node results-test.js",
     "serve": "node server/index.js",
     "music": "python3 tools/make_music.py"
   },
@@ -24,6 +24,7 @@
   "dependencies": {
     "@sparticuz/chromium": "^158.0.1",
     "playwright": "^1.66.0",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "three": "^0.187.0"
   }
 }

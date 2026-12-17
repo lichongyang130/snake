@@ -56,7 +56,9 @@ function isPublicFile(filePath) {
   const relative = path.relative(ROOT, filePath);
   const parts = relative.split(path.sep);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || parts.some((part) => part.startsWith('.'))) return false;
-  return relative === 'index.html' || ['assets', 'css', 'js'].includes(parts[0]) && parts.length > 1;
+  // Second HTML entry (3D prototype) plus the vendored Three.js build.
+  return relative === 'index.html' || relative === '3d.html' ||
+    ['assets', 'css', 'js', 'vendor'].includes(parts[0]) && parts.length > 1;
 }
 
 const server = http.createServer(async (req, res) => {
