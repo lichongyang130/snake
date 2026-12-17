@@ -161,6 +161,24 @@ const unfreeze = (page) => page.evaluate(() => {
     `voice lines decoded (${voice.count}/25+)`);
   assert(voice.playable && voice.last === 'home_greet', 'playVoice arms the first line');
 
+  // Daily greeting: once the bank is ready the first home show stamps today.
+  const greeted = await page.waitForFunction(() => !!__UI.save.greetedOn, null, { timeout: 8000 })
+    .then(() => true).catch(() => false);
+  assert(greeted, 'first home show stamps the greeting day');
+  assert.equal(await page.evaluate(() => __UI.save.greetedOn), new Date().toISOString().slice(0, 10),
+    'greeting stamp is today in UTC');
+
+  // Returning-player variant: an old stamp plus played games speaks home_return.
+  const returnGreet = await page.evaluate(async () => {
+    __UI.save.greetedOn = '2000-01-01';
+    __UI.save.games = 3;
+    __UI.showPage('stats');
+    __UI.showPage('home');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return AudioSys.voice.last;
+  });
+  assert.equal(returnGreet, 'home_return', 'returning players hear the welcome-back line');
+
   // Analytics instrumentation check
   const events = await page.evaluate(() => window.Analytics.dump().map((e) => e.name));
   const expected = ['session_start', 'tutorial_done', 'game_start', 'evolution_pick', 'boss_spawn'];

@@ -159,6 +159,15 @@ window.AudioSys = {
   async loadVoice() {
     this.init();
     if (!this.ctx || this.voice.loaded) return;
+    if (!this._voiceLoading) {
+      // One in-flight preload: boot, first gesture and the daily greeting
+      // can all ask before decoding finishes.
+      this._voiceLoading = this._loadVoiceNow().finally(() => { this._voiceLoading = null; });
+    }
+    return this._voiceLoading;
+  },
+
+  async _loadVoiceNow() {
     const probe = document.createElement('audio');
     const ext = probe.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
     try {
