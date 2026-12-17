@@ -22,6 +22,22 @@
       "text": "Tap any item to hear what it does!"
     },
     {
+      "id": "intro_welcome",
+      "text": "Welcome to the Evolution Zone!"
+    },
+    {
+      "id": "intro_core",
+      "text": "Steer, eat, grow. Outsmart every rival."
+    },
+    {
+      "id": "intro_skills",
+      "text": "Grab wild skills. Face the boss."
+    },
+    {
+      "id": "intro_cta",
+      "text": "Ready? Grow wild!"
+    },
+    {
       "id": "item_mushroom",
       "text": "Growth Mushroom. Instantly grow 15 segments."
     },

@@ -5,6 +5,10 @@
     { "id": "home_return", "text": "Welcome back! Let's find some magic today." },
     { "id": "tutorial_intro", "text": "Hi! Steer with the arrows, grab the glowing food, and grow your snake!" },
     { "id": "tutorial_ready", "text": "Ready? Let's grow wild!" },
-    { "id": "guide_intro", "text": "Tap any item to hear what it does!" }
+    { "id": "guide_intro", "text": "Tap any item to hear what it does!" },
+    { "id": "intro_welcome", "text": "Welcome to the Evolution Zone!" },
+    { "id": "intro_core", "text": "Steer, eat, grow. Outsmart every rival." },
+    { "id": "intro_skills", "text": "Grab wild skills. Face the boss." },
+    { "id": "intro_cta", "text": "Ready? Grow wild!" }
   ]
 }

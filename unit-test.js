@@ -1344,6 +1344,20 @@ test('voice: manifest, shipped formats and catalog coverage stay in sync', () =>
   assert(ids.length >= 25, 'five scene lines plus twenty item lines ship');
 });
 
+test('intro movie: committed video, poster and narration ship together', () => {
+  const fs = require('node:fs');
+  const sizes = { 'intro.mp4': 1024 * 1024, 'intro.webm': 500 * 1024, 'poster.jpg': 40 * 1024 };
+  for (const [file, min] of Object.entries(sizes)) {
+    const stat = fs.statSync(`assets/intro/${file}`);
+    assert(stat.size >= min, `${file} is at least ${min} bytes (got ${stat.size})`);
+  }
+  const manifest = JSON.parse(fs.readFileSync('assets/audio/voice/manifest.json', 'utf8'));
+  const ids = new Set(manifest.lines.map((line) => line.id));
+  for (const id of ['intro_welcome', 'intro_core', 'intro_skills', 'intro_cta']) {
+    assert(ids.has(id), `${id} narration ships in the voice manifest`);
+  }
+});
+
 test('api: shutdown', async () => {
   if (!apiServer) return;
   await new Promise((resolve) => apiServer.close(resolve));
