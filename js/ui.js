@@ -173,7 +173,7 @@ const UI = {
       }
       this.startGame();
     });
-    $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); this._finishTutorial(false); });
+    $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); AudioSys.playVoice('tutorial_ready'); this._finishTutorial(false); });
     $('#btnTutorialSkip').addEventListener('click', () => { this._finishTutorial(true); });
     const beginOnline = (options) => {
       if (!NetClient.available()) {
@@ -701,6 +701,7 @@ const UI = {
     openModal('modalTutorial');
     // A previous visit on a short screen may have been scrolled to the buttons.
     $('#modalTutorial').scrollTop = 0;
+    AudioSys.playVoice('tutorial_intro');
   },
 
   _finishTutorial(skipped) {
@@ -1447,6 +1448,7 @@ const UI = {
     }));
     this.selectGuideItem(AdventureItem('shield') ? 'shield' : AdventureCatalog[0]?.id);
     openModal('modalGuide');
+    AudioSys.playVoice('guide_intro');
     // The scroll container has no layout while the modal is hidden.
     grid.scrollTop = 0;
   },
@@ -1462,6 +1464,8 @@ const UI = {
     $('#guideDetailType').textContent = item.type === 'skill' ? 'SOLO SKILL' : 'INSTANT PICKUP';
     $('#guideDetailDescription').textContent = item.desc;
     if (announce) $('#guideAnnouncement').textContent = `${item.name}. ${item.type === 'skill' ? 'Stored skill.' : 'Instant pickup.'} ${item.desc}`;
+    // Narrate user-initiated picks; the programmatic initial selection stays silent.
+    if (announce) AudioSys.playVoice(`item_${item.id}`);
   },
 
   renderSupplies() {
