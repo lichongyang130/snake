@@ -765,6 +765,15 @@ const UI = {
     }
     const layer = document.getElementById('canvas3d');
     if (layer) layer.hidden = !on;
+    // Stage 5: the home lobby turntable rides the same flag.
+    const heroArt = document.querySelector('#page-home .hero-art');
+    if (heroArt) heroArt.classList.toggle('lobby-3d', on);
+    const lobbyCanvas = document.getElementById('lobbyCanvas');
+    if (lobbyCanvas) lobbyCanvas.hidden = !on;
+    if (!on && this._lobby) {
+      try { this._lobby.dispose(); } catch (error) { /* context already gone */ }
+      this._lobby = null;
+    }
     const t = $('#render3dToggle');
     if (t) {
       t.textContent = on ? 'ON' : 'OFF';
@@ -781,6 +790,32 @@ const UI = {
       ? 'Drag the joystick; hold bolt to boost' : 'Drag or tap the arrows to steer';
   },
 
+  /* Stage 5: drive the home lobby turntable from the preview loop.
+     Lazy-builds the scene, renders the equipped skin, and gives up
+     quietly (mascot fallback) if WebGL is unavailable. */
+  _paintLobby() {
+    if (!this.save.render3d || this._lobbyFailed || !window.Lobby3D) return;
+    const canvas = document.getElementById('lobbyCanvas');
+    if (!canvas || canvas.hidden) return;
+    if (!this._lobby) {
+      try {
+        this._lobby = new window.Lobby3D(canvas);
+      } catch (error) {
+        console.warn('Lobby3D unavailable, keeping the mascot:', error);
+        this._lobbyFailed = true;
+        return;
+      }
+    }
+    try {
+      this._lobby.render(this.save);
+    } catch (error) {
+      console.warn('Lobby3D render failed, keeping the mascot:', error);
+      try { this._lobby.dispose(); } catch (disposed) { /* already gone */ }
+      this._lobby = null;
+      this._lobbyFailed = true;
+    }
+  },
+
   _animatePreviews() {
     const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     const home = $('#page-home'), shop = $('#page-shop');
@@ -788,7 +823,10 @@ const UI = {
     const isStatic = () => this.save.perf || (motion && motion.matches);
     const hasPreview = () => home.classList.contains('active') || shop.classList.contains('active');
     const paint = (phase) => {
-      if (home.classList.contains('active')) Sprites.drawPreview($('#heroCanvas'), this.save.skin, phase);
+      if (home.classList.contains('active')) {
+        this._paintLobby();
+        Sprites.drawPreview($('#heroCanvas'), this.save.skin, phase);
+      }
       if (shop.classList.contains('active')) Sprites.drawPreview($('#skinPreview'), this._previewSkin || this.save.skin, phase);
     };
     const draw = (now) => {

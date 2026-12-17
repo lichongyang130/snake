@@ -817,4 +817,127 @@ class Renderer3D {
   }
 }
 
+/* Stage 5: the home lobby turntable — a small three-dimensional stage
+   where the equipped skin parades on a candy platform while the camera
+   slowly orbits. Static under performance mode / reduced motion; any
+   construction failure throws so the UI can fall back to the mascot. */
+class Lobby3D {
+  constructor(canvas) {
+    if (!canvas) throw new Error('Lobby3D: lobby canvas missing');
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.scene = new THREE.Scene();
+    this.scene.background = makeSkyTexture({ base: '#bfe4ff' });
+    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 4000);
+
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xcfeacb, 0.85);
+    this.scene.add(this.hemi);
+    this.key = new THREE.DirectionalLight(0xfff2d0, 1.4);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(1024, 1024);
+    this.key.shadow.normalBias = 1.4;
+    this.key.shadow.camera.near = 50;
+    this.key.shadow.camera.far = 1200;
+    this.key.shadow.camera.left = -230;
+    this.key.shadow.camera.right = 230;
+    this.key.shadow.camera.top = 230;
+    this.key.shadow.camera.bottom = -230;
+    this.scene.add(this.key);
+    this.scene.add(this.key.target);
+
+    // Cream turntable platform (top surface at y = 0) with a pink rim.
+    this.platform = new THREE.Mesh(
+      new THREE.CylinderGeometry(150, 165, 26, 48),
+      new THREE.MeshStandardMaterial({ color: '#fff1da', roughness: 0.8 }),
+    );
+    this.platform.position.y = -13;
+    this.platform.receiveShadow = true;
+    this.scene.add(this.platform);
+    this.rim = new THREE.Mesh(
+      new THREE.TorusGeometry(150, 7, 12, 64),
+      new THREE.MeshStandardMaterial({ color: '#ffb3c1', roughness: 0.45 }),
+    );
+    this.rim.rotation.x = Math.PI / 2;
+    this.rim.position.y = -2;
+    this.scene.add(this.rim);
+
+    this.stripeTexture = makeStripeTexture();
+    this.snake = new SnakeMesh(this.scene, this.stripeTexture);
+    this.trail = [];
+    this.pathRadius = 92;
+    this.paradeAngle = 0;
+    this.camAngle = 0.6;
+    this.frames = 0;
+    this._last = 0;
+    this._resize();
+  }
+
+  /* Rebuild the parade circle: head first, body trailing behind it. */
+  _updateTrail() {
+    this.trail.length = 0;
+    const step = 9 / this.pathRadius; // mirrors the in-game point spacing.
+    for (let i = 0; i < 40; i++) {
+      const a = this.paradeAngle + i * step;
+      this.trail.push({ x: Math.cos(a) * this.pathRadius, y: Math.sin(a) * this.pathRadius });
+    }
+  }
+
+  _resize() {
+    const w = this.canvas.clientWidth || 480;
+    const h = this.canvas.clientHeight || 360;
+    if (w < 2 || h < 2) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(save) {
+    const now = performance.now();
+    const dt = this._last ? Math.min((now - this._last) / 1000, 0.1) : 0;
+    this._last = now;
+    const motionless = !!(save && save.perf) ||
+      !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!motionless && dt > 0) {
+      this.paradeAngle -= dt * 0.5;
+      this.camAngle += dt * 0.35;
+    }
+    this._resize();
+
+    const defs = (window.Sprites && window.Sprites.skinDefs) || [];
+    const def = defs.find((item) => item.id === (save && save.skin)) || defs[0];
+    this._updateTrail();
+    this.snake.update({
+      trail: this.trail,
+      alive: true,
+      radius: 13,
+      skin: def ? def.id : 'blue-snake',
+      color: def ? def.hue : '#4fc9ff',
+      growthPulse: 0,
+    });
+
+    this.camera.position.set(Math.cos(this.camAngle) * 360, 175, Math.sin(this.camAngle) * 360);
+    this.camera.lookAt(0, 26, 0);
+    this.renderer.render(this.scene, this.camera);
+    this.frames++;
+  }
+
+  dispose() {
+    this.snake.dispose(this.scene);
+    this.stripeTexture.dispose();
+    this.platform.geometry.dispose();
+    this.platform.material.dispose();
+    this.rim.geometry.dispose();
+    this.rim.material.dispose();
+    if (this.scene.background) this.scene.background.dispose();
+    this.renderer.dispose();
+    if (this.renderer.forceContextLoss) this.renderer.forceContextLoss();
+    this.renderer = null;
+  }
+}
+
 window.Renderer3D = Renderer3D;
+window.Lobby3D = Lobby3D;

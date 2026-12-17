@@ -258,6 +258,14 @@
   clip-path: inset(0 0 100% 0);
   animation: home-blink 6.8s ease-in-out infinite;
 }
+/* Stage 5: the optional 3D lobby turntable overlays the mascot art and
+   hides it while active; the equipped-skin chip stays a separate 2D canvas. */
+#page-home #lobbyCanvas {
+  position: absolute; inset: 0; z-index: 1;
+  display: block; width: 100%; height: 100%;
+}
+#page-home #lobbyCanvas[hidden] { display: none; }
+#page-home .hero-art.lobby-3d .mascot-motion { visibility: hidden; }
 #page-home .flower-friend {
   position: absolute; z-index: 1; width: clamp(27px, 3.3vw, 49px); height: auto;
   pointer-events: none; transform-origin: 50% 98%;
