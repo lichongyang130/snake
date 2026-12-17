@@ -233,6 +233,11 @@ priority over the mouse; after releasing them, move the mouse deliberately or
 click the canvas to take over. Touch controls work with a second finger holding
 boost. Click the game if an embedded preview has keyboard focus elsewhere.
 
+New players see a five-step Rookie Guide when they start a game: steering,
+food and growth, boosting, collision safety, and solo items and evolution. Use
+Back and Next to move through it, or Skip to launch the selected mode immediately.
+The guide can be reopened from Settings.
+
 ## Scope and data
 
 Scores, currency, supplies, settings, check-ins and history are stored on the

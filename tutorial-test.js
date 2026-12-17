@@ -73,39 +73,30 @@ async function testLayouts(browser) {
       const art = await page.evaluate(() => ({
         images: [...document.querySelectorAll('#modalTutorial img')].every((img) => img.complete && img.naturalWidth > 0),
         decorative: [...document.querySelectorAll('#modalTutorial img')].every((img) => img.alt === '' && img.getAttribute('aria-hidden') === 'true'),
-        panel: getComputedStyle(document.querySelector('.tutorial-panel')).backgroundImage.includes('tutorial-panel.webp'),
-        textOverflow: [...document.querySelectorAll('#modalTutorial h3, #modalTutorial p')]
+        firstStep: document.querySelector('#tutorialStepHeading').textContent,
+        description: document.querySelector('#tutorialStepDescription').textContent,
+        textOverflow: [...document.querySelectorAll('.tutorial-copy h3, .tutorial-copy p')]
           .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
-        fontSizes: [...document.querySelectorAll('#modalTutorial p')].map((el) => parseFloat(getComputedStyle(el).fontSize)),
+        fontSizes: [...document.querySelectorAll('.tutorial-copy p')].map((el) => parseFloat(getComputedStyle(el).fontSize)),
+        imageRatio: document.querySelector('#tutorialStepArt').naturalWidth / document.querySelector('#tutorialStepArt').naturalHeight,
       }));
-      assert(art.images && art.decorative && art.panel, `separate tutorial artwork must load at ${label}`);
-      assert.deepEqual(art.textOverflow, [], `tutorial text must fit at ${label}`);
-      if (touch) assert(Math.min(...art.fontSizes) >= 12, `touch guide text should remain legible at ${label}`);
-      assert((await page.textContent('.tutorial-features')).includes('solo'), 'solo-only mechanics must be identified');
-      const hint = await page.locator(touch ? '.tutorial-touch-hint' : '.tutorial-fine-hint').isVisible();
-      assert(hint, `the appropriate steering hint should be visible at ${label}`);
+      assert(art.images && art.decorative, `tutorial artwork must load at ${label}`);
+      assert.equal(art.firstStep, 'STEER YOUR SNAKE');
+      assert(art.description.includes('Arrow Keys') && art.description.includes('touch screens'), 'the first lesson explains keyboard and touch controls in English');
+      assert(Math.abs(art.imageRatio - 16 / 9) < 0.01, 'all tutorial illustrations use the same 16:9 ratio');
+      assert.deepEqual(art.textOverflow, [], `tutorial copy must fit at ${label}`);
+      if (touch) assert(art.fontSizes.at(-1) >= 14, `touch lesson text should remain legible at ${label}`);
+      assert.equal(await page.textContent('#tutorialStepCounter'), 'STEP 1 OF 5');
+      assert.equal(await page.getAttribute('#tutorialProgress', 'aria-valuenow'), '1');
+      assert(await page.locator('#btnTutorialBack').isDisabled(), 'the first step has no previous step');
       const title = await page.locator('.tutorial-title').boundingBox();
-      assert(title.y >= 0 && title.x >= 0 && title.x + title.width <= viewport.width,
+      assert(title && title.y >= 0 && title.x >= 0 && title.x + title.width <= viewport.width,
         `the guide title must be visible at ${label}`);
-      const features = await page.locator('.tutorial-features').boundingBox();
-      const skip = await page.locator('#btnTutorialSkip').boundingBox();
-      const start = await page.locator('#btnTutorialOk').boundingBox();
-      assert(features.y + features.height <= Math.min(skip.y, start.y) + 1,
-        `the guide copy must not overlap its buttons at ${label}`);
-
-      // Anchors are measured against the approved 1280x720 composition.
-      if (label === 'reference') {
-        const expected = {
-          '.tutorial-panel': [277, 100, 726, 537], '.tutorial-title': [414, 55, 452, 96],
-          '.tutorial-scene': [335, 151, 350, 311], '#btnTutorialSkip': [378, 591, 225, 73],
-          '#btnTutorialOk': [662, 587, 242, 85],
-        };
-        for (const [selector, values] of Object.entries(expected)) {
-          const box = await page.locator(selector).boundingBox();
-          [box.x, box.y, box.width, box.height].forEach((v, i) =>
-            assert(Math.abs(v - values[i]) < 2, `${selector} reference anchor ${i}: ${v} vs ${values[i]}`));
-        }
-      }
+      const copy = await page.locator('.tutorial-copy').boundingBox();
+      const progress = await page.locator('#tutorialProgress').boundingBox();
+      const actions = await page.locator('.tutorial-actions').boundingBox();
+      assert(copy.y + copy.height <= progress.y + 2, `lesson copy must not overlap progress at ${label}`);
+      assert(progress.y + progress.height <= actions.y + 2, `progress must not overlap controls at ${label}`);
       if (SCREENSHOTS) {
         fs.mkdirSync(SCREENSHOTS, { recursive: true });
         await page.screenshot({ path: path.join(SCREENSHOTS, `tutorial-${label}.png`) });
@@ -115,6 +106,31 @@ async function testLayouts(browser) {
       assert.deepEqual(errors, [], `no page errors at ${label}`);
       console.log(`Rookie guide layout: ${label} passed`);
     } finally { await context.close(); }
+  }
+}
+
+async function completeGuide(page, activate) {
+  const lessons = [
+    { title: 'STEER YOUR SNAKE', hint: 'Arrow Keys', image: 'onboarding-01-steer.png' },
+    { title: 'EAT & GROW', hint: 'food orbs', image: 'onboarding-02-eat-grow.png' },
+    { title: 'BOOST WITH CARE', hint: 'Space', image: 'onboarding-03-boost.png' },
+    { title: 'AVOID COLLISIONS', hint: 'your own', image: 'onboarding-04-avoid.png' },
+    { title: 'USE ITEMS & EVOLVE', hint: 'Solo runs', image: 'onboarding-05-items-skills.png' },
+  ];
+  for (let step = 1; step <= lessons.length; step++) {
+    const lesson = lessons[step - 1];
+    assert.equal(await page.textContent('#tutorialStepCounter'), `STEP ${step} OF ${lessons.length}`);
+    assert.equal(await page.textContent('#tutorialStepHeading'), lesson.title);
+    assert((await page.textContent('#tutorialStepDescription')).includes(lesson.hint), `step ${step} explains its gameplay in English`);
+    assert((await page.getAttribute('#tutorialStepArt', 'src')).includes(lesson.image), `step ${step} shows its matching illustration`);
+    assert.equal(await page.getAttribute('#tutorialProgress', 'aria-valuenow'), String(step));
+    assert.equal(await page.textContent('#btnTutorialOk'), step === lessons.length ? 'START ADVENTURE' : 'NEXT');
+    if (step === 2) {
+      await activate('#btnTutorialBack');
+      assert.equal(await page.textContent('#tutorialStepCounter'), 'STEP 1 OF 5', 'Back returns to the previous lesson');
+      await activate('#btnTutorialOk');
+    }
+    await activate('#btnTutorialOk');
   }
 }
 
@@ -150,7 +166,8 @@ async function testEntry(browser, mode, action) {
     if (mode === 'challenge') assert(await page.isHidden('#modalQuests'));
 
     if (action === 'escape') await page.keyboard.press('Escape');
-    else await activate(action === 'start' ? '#btnTutorialOk' : '#btnTutorialSkip');
+    else if (action === 'start') await completeGuide(page, activate);
+    else await activate('#btnTutorialSkip');
     assert.equal(await page.evaluate(() => AudioSys.voice.last),
       action === 'start' ? 'tutorial_ready' : 'tutorial_intro',
       'starting speaks the ready line; leaving keeps the intro as the last voice');
@@ -189,8 +206,9 @@ async function testTouchControls(browser, viewport, action) {
   const { context, page, errors, activate } = await newPage(browser, { viewport, touch: true });
   try {
     await activate('#btnStart');
-    assert(await page.isVisible('.tutorial-touch-hint'));
-    await activate(action === 'start' ? '#btnTutorialOk' : '#btnTutorialSkip');
+    assert((await page.textContent('#tutorialStepDescription')).includes('touch screens'));
+    if (action === 'start') await completeGuide(page, activate);
+    else await activate('#btnTutorialSkip');
     await page.waitForFunction(() => __game.running && __game.player && __game.player.alive);
     assert(await page.isHidden('#modalTutorial'));
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), true);
@@ -237,7 +255,7 @@ async function testKeyboardAndReplay(browser) {
     assert.equal(await page.evaluate(() => Analytics.dump().some((e) => e.name.startsWith('tutorial_'))), false);
 
     await page.click('#btnReplayTutorial');
-    await page.click('#btnTutorialOk');
+    await completeGuide(page, (selector) => page.click(selector));
     await page.waitForFunction(() => __game.running && __game.player.alive);
     assert.equal(await page.evaluate(() => __UI._lastMode), 'solo');
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), true);
@@ -260,7 +278,7 @@ async function testKeyboardAndReplay(browser) {
     assert(await small.page.isVisible('#page-settings'));
     assert.equal(await small.page.evaluate(() => document.activeElement.id), 'btnReplayTutorial');
     await small.activate('#btnReplayTutorial');
-    await small.activate('#btnTutorialOk');
+    await completeGuide(small.page, small.activate);
     await small.page.waitForFunction(() => __game.running && __game.player.alive);
     assert.equal(await small.page.evaluate(() => Analytics.dump().filter((e) => e.name === 'tutorial_done').length), 1,
       'finishing a replay should be tracked even when the guide was already seen');
@@ -307,7 +325,7 @@ async function testSaveFailure(browser) {
     const toast = await page.locator('#toast').boundingBox();
     const skip = await page.locator('#btnTutorialSkip').boundingBox();
     assert(toast.y + toast.height < skip.y, 'save feedback must not cover the guide actions');
-    await page.click('#btnTutorialOk');
+    await page.click('#btnTutorialSkip');
     await page.waitForFunction(() => __game.running && __game.player.alive);
     await page.evaluate(() => window.__restoreTutorialStorage());
     await page.click('#btnPause');

@@ -7,7 +7,7 @@
 <title>SNAKE: Evolution Adventure</title>
 <link rel="stylesheet" href="css/style.css?v=3.1-cute3">
 <link rel="stylesheet" href="css/home-reference.css?v=5">
-<link rel="stylesheet" href="css/tutorial-reference.css?v=1">
+<link rel="stylesheet" href="css/tutorial-reference.css?v=2">
 <link rel="stylesheet" href="css/gameplay-reference.css?v=1">
 <link rel="stylesheet" href="css/worlds-reference.css?v=1">
 <link rel="stylesheet" href="css/skins-reference.css?v=1">
@@ -355,30 +355,21 @@
   </div>
   <div class="modal" id="modalTutorial" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle" tabindex="-1">
     <div class="tutorial-stage">
-      <div class="tutorial-panel" aria-hidden="true"></div>
+      <img class="tutorial-art" id="tutorialStepArt" src="assets/cute/onboarding-01-steer.png" alt="" aria-hidden="true">
       <h2 class="tutorial-title" id="tutorialTitle"><span class="tutorial-sr-only">Rookie Guide</span><img src="assets/cute/tutorial-title.webp" alt="" aria-hidden="true"></h2>
-      <img class="tutorial-scene" src="assets/cute/tutorial-scene.webp" alt="" aria-hidden="true">
-      <div class="tutorial-basics">
-        <div class="tutorial-basic">
-          <div class="tutorial-basic-heading"><img src="assets/cute/tutorial-pad.webp" alt="" aria-hidden="true"><h3>STEER</h3></div>
-          <p><span class="tutorial-fine-hint">Use WASD or Arrows to move</span><span class="tutorial-touch-hint">Drag or use arrows to move</span></p>
-        </div>
-        <div class="tutorial-basic">
-          <div class="tutorial-basic-heading"><img src="assets/cute/tutorial-orb.webp" alt="" aria-hidden="true"><h3>EAT &amp; GROW</h3></div>
-          <p>Collect orbs to grow longer</p>
-        </div>
-        <div class="tutorial-basic">
-          <div class="tutorial-basic-heading"><img src="assets/cute/tutorial-bolt.webp" alt="" aria-hidden="true"><h3>BOOST</h3></div>
-          <p>Hold to speed up</p>
-        </div>
+      <section class="tutorial-copy" id="tutorialLesson" aria-live="polite" aria-atomic="true">
+        <p class="tutorial-step-count" id="tutorialStepCounter">STEP 1 OF 5</p>
+        <h3 id="tutorialStepHeading">STEER YOUR SNAKE</h3>
+        <p id="tutorialStepDescription">Use WASD or the Arrow Keys. On touch screens, drag anywhere or use the on-screen arrows.</p>
+      </section>
+      <div class="tutorial-progress" id="tutorialProgress" role="progressbar" aria-label="Rookie Guide Progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1">
+        <span id="tutorialProgressFill"></span>
       </div>
-      <div class="tutorial-features">
-        <div class="tutorial-feature"><img src="assets/cute/tutorial-pad.webp" alt="" aria-hidden="true"><h3>BOOST</h3><p>Hold Space or the bolt</p></div>
-        <div class="tutorial-feature"><img src="assets/cute/tutorial-skill.webp" alt="" aria-hidden="true"><h3>ITEMS &amp; SKILLS</h3><p>Use items in solo runs</p></div>
-        <div class="tutorial-feature"><img src="assets/cute/tutorial-star.webp" alt="" aria-hidden="true"><h3>EVOLVE</h3><p>Solo gene upgrades</p></div>
-      </div>
-      <button class="tutorial-button tutorial-skip" id="btnTutorialSkip" type="button" aria-label="Skip guide and start">SKIP</button>
-      <button class="tutorial-button tutorial-start" id="btnTutorialOk" type="button">START<br>ADVENTURE</button>
+      <nav class="tutorial-actions" aria-label="Rookie Guide Navigation">
+        <button class="tutorial-button tutorial-back" id="btnTutorialBack" type="button" disabled>BACK</button>
+        <button class="tutorial-button tutorial-skip" id="btnTutorialSkip" type="button" aria-label="Skip guide and start">SKIP</button>
+        <button class="tutorial-button tutorial-start" id="btnTutorialOk" type="button">NEXT</button>
+      </nav>
     </div>
   </div>
 </div>
@@ -411,7 +402,7 @@
 <script src="js/progress.js?v=3.1"></script>
 <script src="js/challenges.js?v=3.1"></script>
 <script src="js/season.js?v=3.0"></script>
-<script src="js/ui.js?v=3.2-worlds"></script>
+<script src="js/ui.js?v=3.3-rookie-guide"></script>
 <script src="js/main.js"></script>
 <script type="module" src="js/snake3d-render.js"></script>
 </body>

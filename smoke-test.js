@@ -54,7 +54,7 @@ const unfreeze = (page) => page.evaluate(() => {
   await page.screenshot({ path: 'test-tutorial.png' });
 
   if (tutorialVisible) {
-    await page.click('#btnTutorialOk');
+    for (let step = 0; step < 5; step++) await page.click('#btnTutorialOk');
     await page.waitForTimeout(300);
   }
 

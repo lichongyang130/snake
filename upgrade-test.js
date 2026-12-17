@@ -274,7 +274,7 @@ async function testStaticSolo(browser) {
     await page.click('#btnOnline');
     assert((await page.textContent('#toast')).includes('server unavailable'));
     await page.click('#btnStart');
-    if (await page.isVisible('#modalTutorial')) await page.click('#btnTutorialOk');
+    if (await page.isVisible('#modalTutorial')) await page.click('#btnTutorialSkip');
     await page.waitForFunction(() => window.__game.running && window.__game.player?.alive);
     console.log('Static-only mode: unavailable online notice and working solo passed');
   } finally {
@@ -443,7 +443,7 @@ async function testCompactLandscapeHome(browser) {
 async function joinOnline(page, button, url = BASE) {
   await ready(page, url);
   await page.click(button);
-  if (await page.isVisible('#modalTutorial')) await page.click('#btnTutorialOk');
+  if (await page.isVisible('#modalTutorial')) await page.click('#btnTutorialSkip');
   await page.waitForFunction(() => NetClient.joined && window.__online.running && !window.__online._waitingForSelf,
     null, { timeout: 10000 });
 }
@@ -654,7 +654,7 @@ async function testPrivateRooms(browser) {
 
     await ready(invalid, `${fixture.url}?room=${'a'.repeat(32)}`);
     await invalid.click('#btnOnline');
-    if (await invalid.isVisible('#modalTutorial')) await invalid.click('#btnTutorialOk');
+    if (await invalid.isVisible('#modalTutorial')) await invalid.click('#btnTutorialSkip');
     await invalid.waitForFunction(() => document.querySelector('#page-home').classList.contains('active') &&
       document.querySelector('#toast').textContent.includes('unavailable'), null, { timeout: 6000 });
     assert.deepEqual(errors, []);
