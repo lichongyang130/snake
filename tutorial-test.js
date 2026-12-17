@@ -137,7 +137,10 @@ async function enter(page, activate, mode) {
 async function testEntry(browser, mode, action) {
   const { context, page, errors, activate } = await newPage(browser, { save: { supplies: ['shield'] } });
   try {
+    await page.evaluate(() => AudioSys.loadVoice());
     await enter(page, activate, mode);
+    assert.equal(await page.evaluate(() => AudioSys.voice.last), 'tutorial_intro',
+      'opening the guide speaks the intro line');
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), true,
       'showing the first guide preserves the existing seen flag');
     assert.equal(await page.evaluate(() => __game.running || __online.running), false,
@@ -148,6 +151,9 @@ async function testEntry(browser, mode, action) {
 
     if (action === 'escape') await page.keyboard.press('Escape');
     else await activate(action === 'start' ? '#btnTutorialOk' : '#btnTutorialSkip');
+    assert.equal(await page.evaluate(() => AudioSys.voice.last),
+      action === 'start' ? 'tutorial_ready' : 'tutorial_intro',
+      'starting speaks the ready line; leaving keeps the intro as the last voice');
     assert(await page.isHidden('#modalTutorial'));
     if (mode === 'online' || mode === 'private') {
       await page.waitForFunction(() => NetClient.joined && __online.running && !__online._waitingForSelf, null, { timeout: 12000 });

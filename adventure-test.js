@@ -394,8 +394,14 @@ async function testTouchLayout(browser, viewport) {
     assert(!overlaps(rank, normalEffect), 'effect timers must not cover the leaderboard');
     await page.tap('.ability-slot[data-slot="0"]');
     await page.waitForFunction(() => __game.adventure.has('boots'));
+    await page.evaluate(() => AudioSys.loadVoice());
     await page.tap('#btnGuideGame');
     assert(await page.isVisible('#modalGuide'));
+    assert.equal(await page.evaluate(() => AudioSys.voice.last), 'guide_intro',
+      'opening the guide speaks the intro line');
+    await page.tap('[data-guide-item="coin"]');
+    assert.equal(await page.evaluate(() => AudioSys.voice.last), 'item_coin',
+      'tapping an item speaks its line');
     const close = await page.locator('#btnGuideClose').boundingBox();
     assert(close && close.y >= 0 && close.y + close.height <= viewport.height, 'guide close remains reachable');
     await page.tap('#btnGuideClose');
