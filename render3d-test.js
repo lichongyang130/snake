@@ -87,6 +87,21 @@ async function startRun(page) {
       try {
         assert.equal(await page.evaluate(() => __UI.save.render3d), true, 'the URL should seed the flag');
         await page.waitForFunction(() => !!window.Renderer3D, null, { timeout: 10000 });
+
+        // Stage 5: the home lobby turntable runs before the match starts.
+        await page.waitForFunction(
+          () => window.__UI._lobby && __UI._lobby.frames > 0,
+          null, { timeout: 8000 },
+        );
+        const lobby = await page.evaluate(() => ({
+          frames: __UI._lobby ? __UI._lobby.frames : 0,
+          visible: !document.getElementById('lobbyCanvas').hidden,
+          mascotHidden: document.querySelector('.hero-art').classList.contains('lobby-3d'),
+        }));
+        assert.equal(lobby.visible, true, 'the lobby canvas should show with the flag on');
+        assert.equal(lobby.mascotHidden, true, 'the mascot art should step aside for the turntable');
+        assert(lobby.frames > 0, 'the lobby turntable should render frames');
+
         await startRun(page);
         await page.waitForFunction(() => __game.renderer3d && __game.renderer3d.frames > 3, null, { timeout: 10000 });
         const live = await page.evaluate(() => ({
@@ -131,7 +146,11 @@ async function startRun(page) {
         // Stage 4 feedback: spark pool, shield/growth/evolution layers, and
         // the growth ring must light up as soon as the pulse is set.
         await page.evaluate(() => { __game.player.growthPulse = 0.7; });
-        await page.waitForTimeout(150);
+        // Headless SwiftShader runs at ~7fps, so poll instead of a fixed wait.
+        await page.waitForFunction(
+          () => __game.renderer3d && __game.renderer3d.growthRing.visible,
+          null, { timeout: 4000 },
+        );
         const fx = await page.evaluate(() => ({
           sparks: __game.renderer3d.sparks.items.length,
           growth: __game.renderer3d.growthRing.visible,
@@ -154,9 +173,15 @@ async function startRun(page) {
         const off = await page.evaluate(() => ({
           renderer: !!__game.renderer3d,
           hidden: document.getElementById('canvas3d').hidden,
+          lobby: __UI._lobby || null,
+          lobbyHidden: document.getElementById('lobbyCanvas').hidden,
+          mascotBack: !document.querySelector('.hero-art').classList.contains('lobby-3d'),
         }));
         assert.equal(off.renderer, false, 'disabling should dispose the renderer');
         assert.equal(off.hidden, true, 'disabling should hide the overlay canvas');
+        assert.equal(off.lobby, null, 'disabling should dispose the lobby turntable');
+        assert.equal(off.lobbyHidden, true, 'disabling should hide the lobby canvas');
+        assert.equal(off.mascotBack, true, 'disabling should restore the mascot art');
         await page.waitForTimeout(300);
         assert.deepEqual(errors, [], `3D path stays clean: ${errors.join(' | ')}`);
         console.log('render3d: deep link builds the layer, tracks state and disposes on disable');
