@@ -1,4 +1,5 @@
 /* Headless smoke test: load game, start a match, capture screenshots */
+const assert = require('node:assert/strict');
 const chromiumPkg = require('@sparticuz/chromium').default;
 const { chromium } = require('playwright-core');
 
@@ -142,6 +143,23 @@ const unfreeze = (page) => page.evaluate(() => {
     };
   });
   console.log('Music tracks decoded:', music.tracks.join(', ') || '(none)', '| loaded:', music.loaded);
+
+  // Voice lines check (manifest-driven preload; playback needs no gesture here)
+  const voice = await page.evaluate(async () => {
+    await AudioSys.loadVoice();
+    return {
+      loaded: AudioSys.voice.loaded,
+      count: Object.keys(AudioSys.voice.buffers).length,
+      hasGreet: !!AudioSys.voice.buffers.home_greet,
+      hasFirstItem: !!AudioSys.voice.buffers.item_mushroom,
+      playable: AudioSys.playVoice('home_greet'),
+      last: AudioSys.voice.last,
+    };
+  });
+  console.log('Voice lines decoded:', voice.count, '| loaded:', voice.loaded, '| playVoice:', voice.playable);
+  assert(voice.loaded && voice.count >= 25 && voice.hasGreet && voice.hasFirstItem,
+    `voice lines decoded (${voice.count}/25+)`);
+  assert(voice.playable && voice.last === 'home_greet', 'playVoice arms the first line');
 
   // Analytics instrumentation check
   const events = await page.evaluate(() => window.Analytics.dump().map((e) => e.name));

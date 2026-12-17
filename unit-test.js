@@ -1321,6 +1321,29 @@ test('rules: replay gates — evolution math, trace structure, ceilings', () => 
   assert(rules.replayAccepts({ score: 2400, durationMs: 240000 }, clipped).ok, 'ceiling scales with duration');
 });
 
+test('voice: manifest, shipped formats and catalog coverage stay in sync', () => {
+  const fs = require('node:fs');
+  const manifest = JSON.parse(fs.readFileSync('assets/audio/voice/manifest.json', 'utf8'));
+  const scenes = JSON.parse(fs.readFileSync('tools/voice-lines.json', 'utf8'));
+  const ids = manifest.lines.map((line) => line.id);
+  assert.equal(new Set(ids).size, ids.length, 'voice ids are unique');
+  for (const line of scenes.sceneLines) {
+    const entry = manifest.lines.find((item) => item.id === line.id);
+    assert(entry, `scene line ${line.id} is in the manifest`);
+    assert.equal(entry.text, line.text, `manifest text matches source for ${line.id}`);
+  }
+  const catalog = loadBrowserGlobal('./js/powerups.js', 'AdventureCatalog');
+  assert(catalog.length >= 20, 'adventure catalog loaded for voice coverage');
+  for (const item of catalog) {
+    assert(ids.includes(`item_${item.id}`), `voice line ships for item ${item.id}`);
+  }
+  for (const id of ids) {
+    assert(fs.existsSync(`assets/audio/voice/${id}.ogg`), `${id}.ogg exists`);
+    assert(fs.existsSync(`assets/audio/voice/${id}.mp3`), `${id}.mp3 exists`);
+  }
+  assert(ids.length >= 25, 'five scene lines plus twenty item lines ship');
+});
+
 test('api: shutdown', async () => {
   if (!apiServer) return;
   await new Promise((resolve) => apiServer.close(resolve));
