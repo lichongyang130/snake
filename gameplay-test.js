@@ -109,6 +109,57 @@ async function testLayouts(browser) {
       await assertControls(page, viewport, touch, `${label}, left-handed layout`);
       assert((await page.getAttribute('.ability-slot[data-slot="0"]', 'aria-label')).includes('empty'));
       assert.equal(await page.locator('#rankList .you').count(), 1);
+
+      // Fight feedback: KO popup, directional hit flash, off-screen arrow.
+      await page.evaluate(() => __UI._koPopup({ streak: 2, name: 'Jelly', score: 150 }));
+      assert.equal(await page.textContent('#koMain'), 'DOUBLE KO!');
+      assert.equal(await page.textContent('#koSub'), 'Jelly  +150');
+      assert(await page.locator('#koPopup').isVisible(), 'the KO popup should show');
+      const hit = await page.evaluate(() => {
+        __UI._hitDirection('head-on', { x: __game.player.x + 400, y: __game.player.y });
+        const el = document.getElementById('hitFlash');
+        return {
+          on: el.classList.contains('is-on'),
+          angle: el.style.getPropertyValue('--hit-angle'),
+        };
+      });
+      assert(hit.on, 'the hit flash should fire');
+      assert.equal(hit.angle, '90deg', 'a rival to the right glows from the right');
+      const arrow = await page.evaluate(() => {
+        const g = __game;
+        const rivals = g.snakes.filter((s) => !s.isPlayer && s.alive);
+        let synthetic = null;
+        if (!rivals.length) {
+          // Adventure layouts run solo; borrow a stand-in rival for the check.
+          synthetic = {
+            name: 'TestRival', score: 0, lengthSegs: 1, radius: 13,
+            alive: true, isPlayer: false, x: g.player.x, y: g.player.y, trail: [],
+          };
+          g.snakes.push(synthetic);
+          rivals.push(synthetic);
+        }
+        const boss = g.boss;
+        g.boss = null; // aim the arrow at the rival, whatever the boss is doing
+        for (const r of rivals) { r.x = g.player.x + g.view * 2; r.y = g.player.y; }
+        __UI.updateHud(g);
+        const el = document.getElementById('offArrow');
+        const shown = !el.hidden;
+        const left = el.style.left;
+        for (const r of rivals) { r.x = g.player.x + 60; r.y = g.player.y; }
+        __UI.updateHud(g);
+        const hidden = el.hidden;
+        g.boss = boss;
+        if (synthetic) g.snakes.splice(g.snakes.indexOf(synthetic), 1);
+        return { shown, left, hidden };
+      });
+      assert(arrow.shown, 'an off-screen rival shows the edge arrow');
+      assert(arrow.left, 'the arrow is positioned along the edge');
+      assert.equal(arrow.hidden, true, 'the arrow hides once the rival is visible');
+      await page.evaluate(() => {
+        document.getElementById('koPopup').hidden = true;
+        document.getElementById('koPopup').classList.remove('is-on');
+        document.getElementById('hitFlash').classList.remove('is-on');
+      });
       if (label === 'reference') {
         const expected = {
           '.hudtop': [26, 20, 260, 79], '.center-score': [564, 14, 151, 86],

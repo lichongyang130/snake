@@ -228,6 +228,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
+  <!-- Fight feedback: directional hit flash, KO popup and off-screen target arrow. -->
+  <div class="hit-flash" id="hitFlash" aria-hidden="true"></div>
+  <div class="ko-popup" id="koPopup" role="status" aria-live="polite" hidden><b id="koMain">KO!</b><small id="koSub"></small></div>
+  <div class="off-arrow" id="offArrow" aria-hidden="true" hidden></div>
+
   <!-- ========== MODALS ========== -->
   <div class="modal" id="modalGuide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" tabindex="-1">
     <div class="guide-stage">

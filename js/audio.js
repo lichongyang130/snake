@@ -36,7 +36,10 @@ window.AudioSys = {
       this._sfxGain.connect(this._limiter);
       this._limiter.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state === 'suspended') {
+      const resumed = this.ctx.resume();
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+    }
   },
 
   /* ---- Music tracks ---- */
@@ -112,6 +115,29 @@ window.AudioSys = {
   },
 
   setSfx(on) { this.sfxOn = on; },
+
+  /* Short arpeggio that follows the music slider, routed through its own
+     gain so the preview stays audible even while the soundtrack is off. */
+  previewMusic() {
+    this.init();
+    if (!this.ctx) return;
+    const bus = this.ctx.createGain();
+    bus.gain.value = Math.max(0.0001, this.musicVol);
+    bus.connect(this.ctx.destination);
+    [523, 659, 784].forEach((freq, i) => {
+      const t0 = this.ctx.currentTime + i * 0.12;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.14, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+      osc.connect(gain).connect(bus);
+      osc.start(t0);
+      osc.stop(t0 + 0.26);
+    });
+    setTimeout(() => bus.disconnect(), 900);
+  },
 
   setSfxVol(v) {
     this.sfxVol = Math.max(0, Math.min(1, v));

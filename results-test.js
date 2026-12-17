@@ -57,6 +57,11 @@ async function testLayouts(browser) {
       await activate('#btnStart'); await finish(page);
       assert.equal(await page.textContent('#endTitle'), 'NEW PERSONAL BEST!');
       assert.equal(await page.textContent('#endMode'), 'SOLO ARENA');
+      // The results score counts up from zero; wait for it to settle.
+      await page.waitForFunction(
+        () => document.getElementById('endScore').textContent === '1,500',
+        null, { timeout: 3000 },
+      );
       assert.equal(await page.textContent('#endScore'), '1,500');
       const text = await page.textContent('#endStats');
       for (const expected of ['#1 / 1', '42', '85s', '39', '+160 COINS', 'Run 150 + genes 10 + boss 0', 'Local practice pass: +70 XP', 'Local player level: +40 XP']) assert(text.includes(expected), `${name}: missing ${expected}`);
