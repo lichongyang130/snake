@@ -128,6 +128,23 @@ async function startRun(page) {
         assert(art.sky, 'the scene should render a gradient sky background');
         assert(art.toneMapped, 'the renderer should film-map the candy colors');
 
+        // Stage 4 feedback: spark pool, shield/growth/evolution layers, and
+        // the growth ring must light up as soon as the pulse is set.
+        await page.evaluate(() => { __game.player.growthPulse = 0.7; });
+        await page.waitForTimeout(150);
+        const fx = await page.evaluate(() => ({
+          sparks: __game.renderer3d.sparks.items.length,
+          growth: __game.renderer3d.growthRing.visible,
+          shield: !!__game.renderer3d.shieldBubble,
+          evo: !!__game.renderer3d.evoRing,
+          ghosts: Array.isArray(__game.renderer3d.ghosts),
+        }));
+        assert(fx.sparks >= 50, 'the spark pool should be ready for combat pops');
+        assert.equal(fx.growth, true, 'a growth pulse should light the ring');
+        assert(fx.shield, 'the shield bubble layer should exist');
+        assert(fx.evo, 'the evolution ring layer should exist');
+        assert(fx.ghosts, 'dead snakes should dissolve through the ghost list');
+
         // Disable through the UI wiring: renderer disposed, overlay hidden.
         await page.evaluate(() => {
           __UI.save.render3d = false;
