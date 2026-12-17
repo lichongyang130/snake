@@ -209,6 +209,11 @@
         <div class="boss-meter"><span class="boss-badge" aria-hidden="true"><img src="assets/cute/adventure-boss-head.webp" alt=""></span><div class="boss-bar" id="bossBar" role="progressbar" aria-label="Shadow Serpent health" aria-valuemin="0" aria-valuemax="8" aria-valuenow="8"><div class="boss-hp" id="bossHp"></div><span id="bossHpText">8 / 8</span></div></div>
         <div class="boss-msg" id="bossMessage" role="status" aria-live="polite">Make it crash into your body!</div>
       </div>
+      <div class="field-event-hud" id="fieldEventHud" role="status" aria-live="polite" hidden>
+        <small>FIELD EVENT</small>
+        <strong id="fieldEventTitle"></strong>
+        <span id="fieldEventDetail"></span>
+      </div>
       <div class="adventure-hud" id="adventureHud" hidden>
         <div class="active-effects" id="activeEffects" aria-label="Active item effects"></div>
         <div class="chest-hint" id="chestHint" hidden></div>
@@ -385,6 +390,7 @@
 <script src="js/entities.js?v=3.0"></script>
 <script src="js/arena.js?v=3.2"></script>
 <script src="js/powerups.js?v=3.1"></script>
+<script src="js/field-events.js?v=1.0"></script>
 <script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
 <script src="js/online-adventure.js?v=1.0"></script>

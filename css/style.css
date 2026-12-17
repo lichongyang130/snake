@@ -221,6 +221,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: none; backgroun
 }
 .boss-hud.show { display: block; }
 .boss-msg { margin-bottom: 4px; color: #ffb7e2; font-size: clamp(11px, 1.4vw, 19px); }
+.field-event-hud {
+  position: absolute; left: calc(3% + env(safe-area-inset-left, 0px));
+  top: calc(14% + env(safe-area-inset-top, 0px)); width: min(230px, 42vw);
+  display: flex; flex-direction: column; gap: 2px; padding: 7px 10px;
+  border: 1px solid #ffd77d; border-radius: 12px;
+  background: #493521e8; color: #fff6d7; box-shadow: 0 3px 10px #38271566;
+  text-shadow: none; pointer-events: none;
+}
+.field-event-hud small { color: #f4c76f; font-size: 8px; font-weight: 900; letter-spacing: .14em; }
+.field-event-hud strong { font-size: clamp(10px, 1.2vw, 14px); letter-spacing: .04em; }
+.field-event-hud span { font-size: clamp(9px, 1vw, 11px); font-weight: 800; }
 .boss-bar {
   height: 12px; background: #300c35;
   border: 2px solid #ff80b9; border-radius: var(--r-lg); overflow: hidden;

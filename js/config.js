@@ -38,6 +38,15 @@ window.GameConfig = {
     bossDropCount: 22,
   },
 
+  fieldEvents: {
+    enabled: true,
+    firstAt: 24,
+    intervalMin: 38,
+    intervalMax: 52,
+    coinCount: 3,
+    coinLifetime: 32,
+  },
+
   evolution: {
     firstAt: 350,
     step: 420,

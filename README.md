@@ -107,6 +107,18 @@ Online play and daily challenges do not consume them.
 Online play does **not** include adventure items, slow zones, gene evolution or
 the boss: these mechanics are not part of its server-authoritative simulation.
 
+## Solo field events
+
+Regular solo adventures can trigger one of three short map events: **Golden
+Rain** drops coins near the snake, **Golden Trail** lays a coin trail ahead, and
+**Treasure Bloom** places coins in a slow zone. The first event can appear after
+24 seconds; later events are separated by a randomized 38–52 second gap after
+the active event ends. The event HUD shows a countdown and, for Treasure Bloom,
+a direction and distance hint. Event coins last 32 seconds and use the normal
+local coin-pickup reward. Daily Challenges and online matches are excluded.
+These rewards do not change score, kills or boss results used by replay-validated
+leaderboards.
+
 ## Progress and results
 
 - Ten cosmetic skins with rarity labels, full-snake previews, coin purchases,
