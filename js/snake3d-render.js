@@ -1,23 +1,93 @@
-/* Stage 2: optional Three.js arena renderer.
+/* Stage 2/3: optional Three.js arena renderer.
    Consumes Game state (camera, snakes, foods, pickups, boss) and paints the
    #canvas3d overlay; the 2D canvas keeps ownership of input, screenshots and
    the default look. Enabled from Settings or ?render=3d, driven from
    Game._draw, disposed when the flag turns off. ES module: imports the
    vendored Three.js build and publishes window.Renderer3D for the classic
-   scripts. */
+   scripts.
+
+   Stage 3 art pass: candy PBR tuning, per-skin stripe/aura treatment,
+   berry-shaped food, gradient sky and a region-tinted ground texture,
+   plus softer shadow framing that follows the camera span. */
 import * as THREE from '../vendor/three/three.module.js';
 
 const MAX_POINTS = 420;   // trail rings per snake (beyond this we subsample)
 const RADIAL = 10;        // ring segments
 const RING = RADIAL + 1;
 const FOOD_COLORS = ['#ff6b81', '#ffd36e', '#b39ddb', '#8fd98f', '#f6bd57', '#6ec6ff'];
+const SKIN_AURA = { Common: 0.05, Rare: 0.1, Epic: 0.16, Legendary: 0.24 };
+
+/* ---------- procedural candy textures (built once) ---------- */
+function makeStripeTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 128, 128);
+  // Soft diagonal candy stripes: white keeps the base color, grey bands
+  // read as a pattern once the material color tints the map.
+  g.save();
+  g.rotate(Math.PI / 6);
+  g.fillStyle = 'rgba(40, 30, 60, 0.16)';
+  for (let x = -160; x < 220; x += 34) g.fillRect(x, -160, 14, 400);
+  g.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeGroundTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 256, 256);
+  const dots = ['rgba(255,255,255,0.55)', 'rgba(70, 120, 80, 0.12)', 'rgba(255, 220, 235, 0.35)'];
+  for (let i = 0; i < 130; i++) {
+    g.fillStyle = dots[(Math.random() * dots.length) | 0];
+    g.beginPath();
+    g.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 5, 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 10);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* Vertical sky gradient tinted per region; cached by region id. */
+function makeSkyTexture(region) {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  const top = new THREE.Color(region.base).offsetHSL(0, 0.05, 0.12).getStyle();
+  const bottom = new THREE.Color(region.base).offsetHSL(0, 0, 0.02).getStyle();
+  grad.addColorStop(0, top);
+  grad.addColorStop(1, bottom);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 4, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function skinAura(skinId) {
+  const defs = (window.Sprites && window.Sprites.skinDefs) || [];
+  const def = defs.find((item) => item.id === skinId);
+  return (def && SKIN_AURA[def.rarity]) || SKIN_AURA.Common;
+}
 
 /* One snake: a tapered tube rebuilt from the trail plus a sphere head.
    Buffers are preallocated; each frame only updates counts and contents. */
 class SnakeMesh {
-  constructor(scene) {
+  constructor(scene, stripeTexture) {
     this.positions = new Float32Array(MAX_POINTS * RING * 3);
     this.normals = new Float32Array(MAX_POINTS * RING * 3);
+    this.uvs = new Float32Array(MAX_POINTS * RING * 2);
     const indices = new Uint32Array((MAX_POINTS - 1) * RADIAL * 6);
     let k = 0;
     for (let i = 0; i < MAX_POINTS - 1; i++) {
@@ -31,10 +101,16 @@ class SnakeMesh {
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     this.geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals, 3));
+    this.geometry.setAttribute('uv', new THREE.BufferAttribute(this.uvs, 2));
     this.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     this.geometry.setDrawRange(0, 0);
+    // Per-snake texture clone so repeat/offset vary without new uploads.
+    this.texture = stripeTexture.clone();
+    this.texture.needsUpdate = true;
+    this.texture.repeat.set(2, 1);
     this.material = new THREE.MeshStandardMaterial({
-      color: '#4fc9ff', roughness: 0.45, metalness: 0.06,
+      color: '#4fc9ff', roughness: 0.38, metalness: 0.06,
+      map: this.texture, emissive: '#4fc9ff', emissiveIntensity: 0.05,
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
@@ -46,7 +122,7 @@ class SnakeMesh {
     this.skull.scale.set(1.05, 0.9, 1.25);
     this.skull.castShadow = true;
     this.head.add(this.skull);
-    const eyeWhite = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25 });
+    const eyeWhite = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.22 });
     const pupil = new THREE.MeshStandardMaterial({ color: '#2f2130', roughness: 0.3 });
     for (const side of [-1, 1]) {
       const e = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), eyeWhite);
@@ -57,9 +133,7 @@ class SnakeMesh {
       this.head.add(p);
     }
     scene.add(this.head);
-    this._side = new THREE.Vector3();
-    this._dir = new THREE.Vector3();
-    this._center = new THREE.Vector3();
+    this._skin = null;
   }
 
   /* Rebuild the tube from head-first trail points (world x, y). */
@@ -76,7 +150,9 @@ class SnakeMesh {
     const r = snake.radius || 13;
     const pos = this.positions;
     const nor = this.normals;
+    const uv = this.uvs;
     let v = 0;
+    let t2 = 0;
     for (let i = 0; i < n; i++) {
       const p = trail[Math.min(i * stride, trail.length - 1)];
       const pPrev = trail[Math.min(i * stride + stride, trail.length - 1)];
@@ -109,14 +185,27 @@ class SnakeMesh {
         nor[v * 3] = nx;
         nor[v * 3 + 1] = ny;
         nor[v * 3 + 2] = nz;
+        uv[t2 * 2] = j / RADIAL;
+        uv[t2 * 2 + 1] = t;
         v++;
+        t2++;
       }
     }
     this.geometry.setDrawRange(0, (n - 1) * RADIAL * 6);
     this.geometry.attributes.position.needsUpdate = true;
     this.geometry.attributes.normal.needsUpdate = true;
+    this.geometry.attributes.uv.needsUpdate = true;
     this.mesh.visible = true;
-    this.material.color.set(snake.color || '#4fc9ff');
+
+    // Skin treatment: base hue, stripe scale and rarity-driven aura glow.
+    if (this._skin !== snake.skin) {
+      this._skin = snake.skin;
+      const color = snake.color || '#4fc9ff';
+      this.material.color.set(color);
+      this.material.emissive.set(color);
+      this.material.emissiveIntensity = skinAura(snake.skin);
+      this.texture.repeat.set(2 + (snake.skin || '').length % 3, 1);
+    }
 
     const headP = trail[0];
     const ahead = trail[Math.min(stride, trail.length - 1)];
@@ -131,6 +220,7 @@ class SnakeMesh {
     scene.remove(this.head);
     this.geometry.dispose();
     this.material.dispose();
+    this.texture.dispose();
     this.skull.geometry.dispose();
     for (const child of this.head.children) {
       if (child.geometry) child.geometry.dispose();
@@ -146,34 +236,43 @@ class Renderer3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.frames = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 1, 8000);
 
-    this.hemi = new THREE.HemisphereLight(0xffffff, 0xb8e9b8, 0.85);
+    this.stripeTexture = makeStripeTexture();
+    this.groundTexture = makeGroundTexture();
+    this.skyCache = new Map();
+
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xb8e9b8, 0.75);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff2d0, 1.15);
+    this.sun = new THREE.DirectionalLight(0xfff2d0, 1.35);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
-    this.sun.shadow.camera.left = -900;
-    this.sun.shadow.camera.right = 900;
-    this.sun.shadow.camera.top = 900;
-    this.sun.shadow.camera.bottom = -900;
-    this.sun.shadow.camera.far = 4000;
-    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 1.6;
+    this.sun.shadow.camera.near = 50;
+    this.sun.shadow.camera.far = 5000;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
+    // Candy-pink fill from the opposite side for rounder forms.
+    this.fill = new THREE.DirectionalLight(0xffd9e8, 0.35);
+    this.scene.add(this.fill);
+    this.scene.add(this.fill.target);
 
     this.ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshStandardMaterial({ color: '#b8e9b8', roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({
+        color: '#b8e9b8', roughness: 0.95, map: this.groundTexture,
+      }),
     );
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
 
     this.rails = [];
-    const railMat = new THREE.MeshStandardMaterial({ color: '#ffb3c1', roughness: 0.55 });
+    const railMat = new THREE.MeshStandardMaterial({ color: '#ffb3c1', roughness: 0.5 });
     for (let i = 0; i < 4; i++) {
       // Unit box: _layoutRails scales it into place each frame.
       const rail = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), railMat);
@@ -185,22 +284,41 @@ class Renderer3D {
     this.railMat = railMat;
 
     this.snakes = new Map();      // Snake -> SnakeMesh
+
+    // Food: berry body + leaf cap, squash-stretched for a candy look.
     this.foodPool = [];
     for (let i = 0; i < 40; i++) {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 16, 12),
-        new THREE.MeshStandardMaterial({ color: '#ff6b81', roughness: 0.3, emissive: '#ff6b81', emissiveIntensity: 0.25 }),
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 18, 14),
+        new THREE.MeshStandardMaterial({
+          color: '#ff6b81', roughness: 0.26, metalness: 0.04,
+          emissive: '#ff6b81', emissiveIntensity: 0.3,
+        }),
       );
-      mesh.castShadow = true;
-      mesh.visible = false;
-      this.scene.add(mesh);
-      this.foodPool.push(mesh);
+      body.scale.set(1, 0.92, 1);
+      body.castShadow = true;
+      group.add(body);
+      const leaf = new THREE.Mesh(
+        new THREE.ConeGeometry(0.34, 0.5, 8),
+        new THREE.MeshStandardMaterial({ color: '#5fbf6a', roughness: 0.6 }),
+      );
+      leaf.position.y = 0.95;
+      leaf.castShadow = true;
+      group.add(leaf);
+      group.visible = false;
+      group.userData.body = body;
+      this.scene.add(group);
+      this.foodPool.push(group);
     }
+
     this.pickupPool = [];
     for (let i = 0; i < 24; i++) {
       const mesh = new THREE.Mesh(
         new THREE.IcosahedronGeometry(1, 1),
-        new THREE.MeshStandardMaterial({ color: '#ffd36e', roughness: 0.4, emissive: '#ffd36e', emissiveIntensity: 0.3 }),
+        new THREE.MeshStandardMaterial({
+          color: '#ffd36e', roughness: 0.32, emissive: '#ffd36e', emissiveIntensity: 0.4,
+        }),
       );
       mesh.castShadow = true;
       mesh.visible = false;
@@ -211,7 +329,9 @@ class Renderer3D {
     for (let i = 0; i < 16; i++) {
       const mesh = new THREE.Mesh(
         new THREE.CylinderGeometry(1, 1, 1, 18),
-        new THREE.MeshStandardMaterial({ color: '#ff5a4f', roughness: 0.6, emissive: '#ff5a4f', emissiveIntensity: 0.2 }),
+        new THREE.MeshStandardMaterial({
+          color: '#ff5a4f', roughness: 0.55, emissive: '#ff5a4f', emissiveIntensity: 0.25,
+        }),
       );
       mesh.visible = false;
       this.scene.add(mesh);
@@ -219,7 +339,9 @@ class Renderer3D {
     }
     this.boss = new THREE.Mesh(
       new THREE.SphereGeometry(1, 24, 18),
-      new THREE.MeshStandardMaterial({ color: '#7d4bbd', roughness: 0.5, emissive: '#7d4bbd', emissiveIntensity: 0.25 }),
+      new THREE.MeshStandardMaterial({
+        color: '#7d4bbd', roughness: 0.45, emissive: '#7d4bbd', emissiveIntensity: 0.3,
+      }),
     );
     this.boss.castShadow = true;
     this.boss.visible = false;
@@ -227,6 +349,7 @@ class Renderer3D {
 
     this._target = new THREE.Vector3();
     this._size = { w: 0, h: 0, dpr: 0 };
+    this._skyRegion = null;
     this.lastState = null;
   }
 
@@ -244,14 +367,26 @@ class Renderer3D {
 
   _syncScene(game) {
     const size = (game.world && game.world.size) || 2100;
-    const region = game.region || { base: '#b8e9b8', line: '#d6f4c7' };
+    const region = game.region || { id: 'meadow', base: '#b8e9b8', line: '#d6f4c7' };
     const span = game.view || 1200;
     const t = this._target.set(game.cam.x, 0, game.cam.y);
 
-    this.scene.background = this.scene.background || new THREE.Color();
-    this.scene.background.set(region.base);
-    if (!this.scene.fog) this.scene.fog = new THREE.Fog(region.base, span * 1.4, span * 3.2);
-    else this.scene.fog.color.set(region.base);
+    // Gradient sky tinted by the region (cached per region id).
+    if (this._skyRegion !== region.id) {
+      this._skyRegion = region.id;
+      let sky = this.skyCache.get(region.id);
+      if (!sky) {
+        sky = makeSkyTexture(region);
+        this.skyCache.set(region.id, sky);
+      }
+      this.scene.background = sky;
+      if (!this.scene.fog) this.scene.fog = new THREE.Fog(region.base, span * 1.4, span * 3.2);
+      else this.scene.fog.color.set(region.base);
+    } else if (this.scene.fog) {
+      this.scene.fog.color.set(region.base);
+      this.scene.fog.near = span * 1.4;
+      this.scene.fog.far = span * 3.2;
+    }
 
     // Ground spans the world; rails hug its edges.
     if (this.ground.userData.size !== size) {
@@ -262,10 +397,6 @@ class Renderer3D {
     }
     this.ground.material.color.set(region.base);
     this.railMat.color.set(region.line || '#ffb3c1');
-    if (this.scene.fog) {
-      this.scene.fog.near = span * 1.4;
-      this.scene.fog.far = span * 3.2;
-    }
     this._layoutRails(size);
 
     // Camera: the 2D view width maps to a matching 3D framing.
@@ -276,8 +407,20 @@ class Renderer3D {
     this.camera.far = size * 2.5;
     this.camera.updateProjectionMatrix();
 
+    // Sun tracks the target with a shadow box matched to the view span.
+    const shadowHalf = Math.max(500, span * 0.6);
+    const sc = this.sun.shadow.camera;
+    if (sc.left !== -shadowHalf) {
+      sc.left = -shadowHalf;
+      sc.right = shadowHalf;
+      sc.top = shadowHalf;
+      sc.bottom = -shadowHalf;
+      sc.updateProjectionMatrix();
+    }
     this.sun.position.set(t.x + span * 0.35, span * 0.9, t.z + span * 0.25);
     this.sun.target.position.copy(t);
+    this.fill.position.set(t.x - span * 0.4, span * 0.35, t.z - span * 0.3);
+    this.fill.target.position.copy(t);
 
     this._syncSnakes(game);
     this._syncFoods(game);
@@ -311,7 +454,7 @@ class Renderer3D {
       live.add(snake);
       let mesh = this.snakes.get(snake);
       if (!mesh) {
-        mesh = new SnakeMesh(this.scene);
+        mesh = new SnakeMesh(this.scene, this.stripeTexture);
         this.snakes.set(snake, mesh);
       }
       mesh.update(snake);
@@ -328,19 +471,21 @@ class Renderer3D {
     const foods = game.foods || [];
     const now = performance.now() / 1000;
     for (let i = 0; i < this.foodPool.length; i++) {
-      const mesh = this.foodPool[i];
+      const group = this.foodPool[i];
       const food = foods[i];
-      if (!food) { mesh.visible = false; continue; }
-      mesh.visible = true;
-      const bounce = Math.abs(Math.sin(now * 3 + (food.phase || 0))) * (food.r || 14) * 0.35;
-      mesh.position.set(food.x, (food.r || 14) + bounce, food.y);
-      mesh.scale.setScalar(food.r || 14);
-      mesh.rotation.y = now * 1.4 + (food.phase || 0);
+      if (!food) { group.visible = false; continue; }
+      group.visible = true;
+      const r = food.r || 14;
+      const bounce = Math.abs(Math.sin(now * 3 + (food.phase || 0))) * r * 0.35;
+      group.position.set(food.x, r + bounce, food.y);
+      group.scale.setScalar(r);
+      group.rotation.y = now * 1.4 + (food.phase || 0);
       const color = FOOD_COLORS[(food.glow || 0) % FOOD_COLORS.length];
-      if (mesh.userData.color !== color) {
-        mesh.userData.color = color;
-        mesh.material.color.set(color);
-        mesh.material.emissive.set(color);
+      const body = group.userData.body;
+      if (body.userData.color !== color) {
+        body.userData.color = color;
+        body.material.color.set(color);
+        body.material.emissive.set(color);
       }
     }
   }
@@ -416,8 +561,14 @@ class Renderer3D {
     this.snakes.clear();
     const disposeAll = (list) => {
       for (const mesh of list) {
-        mesh.geometry.dispose();
-        mesh.material.dispose();
+        if (mesh.geometry) mesh.geometry.dispose();
+        if (mesh.material) mesh.material.dispose();
+        if (mesh.children) {
+          for (const child of mesh.children) {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) child.material.dispose();
+          }
+        }
       }
     };
     disposeAll(this.foodPool);
@@ -429,6 +580,10 @@ class Renderer3D {
     this.ground.material.dispose();
     for (const rail of this.rails) rail.geometry.dispose();
     this.railMat.dispose();
+    this.stripeTexture.dispose();
+    this.groundTexture.dispose();
+    for (const tex of this.skyCache.values()) tex.dispose();
+    this.skyCache.clear();
     this.renderer.dispose();
     if (this.renderer.forceContextLoss) this.renderer.forceContextLoss();
     this.renderer = null;

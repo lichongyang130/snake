@@ -106,6 +106,28 @@ async function startRun(page) {
           `the layer should read the live player position: ${JSON.stringify(live)}`);
         assert(live.snakes >= 1, 'the layer should track at least the player snake');
 
+        // Stage 3 art pass: stripes, aura glow, berry food, ground texture,
+        // gradient sky and filmic tone mapping are all in place.
+        const art = await page.evaluate(() => {
+          const r = __game.renderer3d;
+          const snake = [...r.snakes.values()][0];
+          const food = r.foodPool.find((group) => group.visible);
+          return {
+            stripes: !!(snake && snake.material.map),
+            aura: snake ? snake.material.emissiveIntensity : 0,
+            berry: !!(food && food.children.length >= 2),
+            groundMap: !!(r.ground.material.map),
+            sky: !!(r.scene.background && r.scene.background.isTexture),
+            toneMapped: r.renderer.toneMapping !== 0,
+          };
+        });
+        assert(art.stripes, 'snake bodies should wear the candy stripe map');
+        assert(art.aura > 0, 'skins should carry a rarity aura glow');
+        assert(art.berry, 'food should be a berry body plus leaf cap');
+        assert(art.groundMap, 'the ground should use the dotted candy texture');
+        assert(art.sky, 'the scene should render a gradient sky background');
+        assert(art.toneMapped, 'the renderer should film-map the candy colors');
+
         // Disable through the UI wiring: renderer disposed, overlay hidden.
         await page.evaluate(() => {
           __UI.save.render3d = false;
