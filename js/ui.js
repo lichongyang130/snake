@@ -37,7 +37,7 @@ const UI = {
       best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8,
-      perf: false, tutorialSeen: false, landscapeLock: false,
+      perf: false, render3d: false, tutorialSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
       daily: { lastClaim: '', streak: 0 }, season: null,
@@ -71,6 +71,7 @@ const UI = {
     if (typeof s.musicVol !== 'number') s.musicVol = defaults.musicVol;
     if (typeof s.sfxVol !== 'number') s.sfxVol = defaults.sfxVol;
     if (typeof s.perf !== 'boolean') s.perf = false;
+    if (typeof s.render3d !== 'boolean') s.render3d = false;
     if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
     LocalProgress.ensure(s);
     // Import the old quest key once, keeping its current-day progress and flags.
@@ -129,7 +130,11 @@ const UI = {
     this._inviteCode = new URLSearchParams(location.search).get('room') || '';
     if (this._inviteCode) $('#onlineLabel').textContent = 'JOIN PRIVATE ROOM';
     this.loadSave();
+    // ?render=3d seeds the in-memory save so deep links and tests can open
+    // the arena in the experimental 3D layer without touching stored data.
+    if (new URLSearchParams(location.search).get('render') === '3d') this.save.render3d = true;
     this._applyPerf();
+    this._applyRender3d();
     this._applyControls();
 
     // Page navigation
@@ -427,6 +432,13 @@ const UI = {
       this.persist();
       this._applyPerf();
       Analytics.settingsChange('perf', this.save.perf);
+    });
+    $('#render3dToggle').addEventListener('click', () => {
+      AudioSys.click();
+      this.save.render3d = !this.save.render3d;
+      this.persist();
+      this._applyRender3d();
+      Analytics.settingsChange('render3d', this.save.render3d);
     });
     $('#btnBlockAdd').addEventListener('click', async () => {
       const name = Moderation.sanitizeNickname($('#blockInput').value).name;
@@ -737,6 +749,23 @@ const UI = {
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
     if (this._kickHome3D) this._kickHome3D();
     const t = $('#perfToggle');
+    if (t) {
+      t.textContent = on ? 'ON' : 'OFF';
+      t.classList.toggle('off', !on);
+      t.setAttribute('aria-pressed', String(on));
+    }
+  },
+
+  /* Show or hide the optional Three.js arena overlay (stage 2). */
+  _applyRender3d() {
+    const on = !!this.save.render3d;
+    if (this.game) {
+      this.game.renderer3dEnabled = on;
+      if (!on && this.game.renderer3d) this.game.disposeRenderer3d();
+    }
+    const layer = document.getElementById('canvas3d');
+    if (layer) layer.hidden = !on;
+    const t = $('#render3dToggle');
     if (t) {
       t.textContent = on ? 'ON' : 'OFF';
       t.classList.toggle('off', !on);

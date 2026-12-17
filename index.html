@@ -180,6 +180,7 @@
       <div class="setting-row"><span class="setting-label" data-i18n="Sound FX">Sound FX</span><button class="toggle" id="soundToggle" aria-label="Sound effects" aria-pressed="true">ON</button></div>
       <div class="setting-row volume-row"><label for="sfxVol" data-i18n="SFX Volume">SFX Volume</label><div class="volume-control"><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"><output id="sfxVolValue" for="sfxVol">80%</output></div></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Performance Mode">Performance Mode<small id="perfHint">Stops home motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="3D Renderer">3D Renderer<small id="render3dHint">Experimental Three.js view of the arena.</small></span><button class="toggle" id="render3dToggle" aria-label="3D renderer" aria-describedby="render3dHint" aria-pressed="false">OFF</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Rookie Guide">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Landscape Lock">Landscape Lock<small id="landscapeHint">Ask phones to rotate landscape when a match starts.</small></span><button class="toggle" id="landscapeToggle" type="button" aria-label="Landscape lock" aria-describedby="landscapeHint" aria-pressed="false">OFF</button></div>
       <h3 class="settings-section-title" data-i18n="ONLINE SAFETY">ONLINE SAFETY</h3>
@@ -195,6 +196,7 @@
   <!-- ========== GAME ========== -->
   <section id="page-game" class="page">
     <canvas id="canvas" tabindex="0" aria-label="Game area. Use arrow keys or WASD to steer.">Your browser does not support the game canvas.</canvas>
+    <canvas id="canvas3d" aria-hidden="true" hidden></canvas>
     <div class="hud" id="gameHud">
       <div class="center-score"><small>SCORE</small><span id="hudScore">0</span></div>
       <div class="hudtop"><button class="btn round" id="btnPause" aria-label="Pause game">II</button><span class="hud-metrics"><span>LENGTH <b id="hudLength">0</b></span><span>KOs <b id="hudKills">0</b></span></span></div>
@@ -384,5 +386,6 @@
 <script src="js/season.js?v=3.0"></script>
 <script src="js/ui.js?v=3.2-worlds"></script>
 <script src="js/main.js"></script>
+<script type="module" src="js/snake3d-render.js"></script>
 </body>
 </html>
