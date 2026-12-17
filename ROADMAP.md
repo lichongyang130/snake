@@ -275,3 +275,13 @@ Legend: [BUILDABLE-HERE] can be implemented in this codebase now
 Note from the original project plan: payment, ads, ops backends and store
 release must use real services, credentials and platform configurations —
 they cannot be simulated by a local frontend and counted as "launched".
+
+## 3D prototype (Snake 2.0 stage 1)
+
+Stage 1 of the hybrid 3D plan: prove the Three.js render layer on a
+standalone page before any integration. The 2D game stays the default
+experience and keeps every existing test green.
+
+- [x] Vendored Three.js build (`vendor/three/`) served through the static file allowlist
+- [x] `3d.html` candy prototype: procedural tube snake, capped follow camera, candy food, rail walls, boost that burns length, score and local best
+- [x] Headless WebGL e2e (`snake3d-test.js`) covering context creation, movement, steering, eating, crash and restart

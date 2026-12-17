@@ -222,7 +222,10 @@ async function testLiveControls(browser) {
     const boost = await page.locator('#btnBoost').boundingBox();
     await page.mouse.move(boost.x + boost.width / 2, boost.y + boost.height / 2);
     await page.mouse.down();
-    await page.waitForFunction(() => __game.player.boosting);
+    // Wait for the full feedback loop: the flag and the hint text update on
+    // the following frame, so polling only the flag can read a stale label.
+    await page.waitForFunction(() => __game.player.boosting &&
+      document.getElementById('boostHint').textContent === 'BOOSTING - BURNS LENGTH');
     assert.equal(await page.textContent('#boostHint'), 'BOOSTING - BURNS LENGTH');
     await page.mouse.up();
     await page.waitForFunction(() => !__game.player.boosting);
