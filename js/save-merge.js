@@ -4,7 +4,8 @@
  * (window.SaveMerge) and as a CommonJS module.
  *
  * Rules for mergeSaves(server, client):
- *   - numbers  : keep the larger value (counters never roll back)
+ *   - numbers  : keep the larger value (counters never roll back), except the
+ *                first-seen cohort stamp, which keeps the earliest positive value
  *   - arrays   : union, server order first (bought skins, history, gifts…)
  *   - objects  : recurse key by key
  *   - strings/booleans/null: server value wins (settings are last-write at
@@ -46,6 +47,10 @@
     if (typeof serverValue === 'number' && typeof clientValue === 'number') {
       if (!Number.isFinite(serverValue)) return clientValue;
       if (!Number.isFinite(clientValue)) return serverValue;
+      if (key === 'firstSeenAt') {
+        const positive = [serverValue, clientValue].filter((value) => value > 0);
+        return positive.length ? Math.min(...positive) : 0;
+      }
       return Math.max(serverValue, clientValue);
     }
     if (typeof serverValue === 'boolean' && typeof clientValue === 'boolean' && PROGRESS_BOOLEAN.test(String(key))) {

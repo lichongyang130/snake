@@ -512,6 +512,7 @@ function createApi(options = {}) {
         seed: body.trace.seed,
         events: body.trace.events,
         durationMs: body.durationMs,
+        region: typeof body.trace.region === 'string' ? body.trace.region : undefined,
         bossAt: Number.isFinite(body.trace.bossAt) ? body.trace.bossAt : undefined,
         bossType: body.trace.bossType === 'storm-hawk' ? 'storm-hawk' : undefined,
       });

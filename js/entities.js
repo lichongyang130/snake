@@ -119,12 +119,12 @@ const BOT_NAMES = ['Bubbles', 'Flash', 'Mochi', 'Galaxy', 'Meow', 'Lucky',
                    'SnakeKing', 'Evolution', 'Player007', 'Legend',
                    'zampara', 'Yvonne'];
 
-function updateBotAI(snake, world, dt, foods, snakes) {
+function updateBotAI(snake, world, dt, foods, snakes, random = Math.random) {
   if (!snake.alive) return;
   snake.think -= dt;
 
   if (snake.think <= 0) {
-    snake.think = 0.35 + Math.random() * 0.75;
+    snake.think = 0.35 + random() * 0.75;
 
     // 1) Seek nearest food cluster
     let best = null, bestD = 620 * 620;
@@ -135,7 +135,7 @@ function updateBotAI(snake, world, dt, foods, snakes) {
     }
     let target = best
       ? Math.atan2(best.y - snake.y, best.x - snake.x)
-      : snake.angle + (Math.random() - 0.5) * 1.2;
+      : snake.angle + (random() - 0.5) * 1.2;
     // Nearby treasure is a real contest: bots can approach and claim it too.
     const chest = world.adventure && world.adventure.items.find((item) =>
       item.id === 'chest' && Math.hypot(item.x - snake.x, item.y - snake.y) < 480);
@@ -176,7 +176,7 @@ function updateBotAI(snake, world, dt, foods, snakes) {
     snake.targetAngle = chosen;
 
     // 4) Occasional boost (only when long enough)
-    snake.boosting = snake.lengthSegs > 45 && Math.random() < 0.12;
+    snake.boosting = snake.lengthSegs > 45 && random() < 0.12;
   }
 
   // Continuous emergency dodge (quick body check ahead)
@@ -188,7 +188,7 @@ function updateBotAI(snake, world, dt, foods, snakes) {
     for (let j = 4; j < other.trail.length; j += 6) {
       const p = other.trail[j];
       if (Math.hypot(p.x - ax, p.y - ay) < 34) {
-        snake.targetAngle = snake.angle + (Math.random() < 0.5 ? 1 : -1) * 1.1;
+        snake.targetAngle = snake.angle + (random() < 0.5 ? 1 : -1) * 1.1;
         snake.boosting = false;
         break;
       }
@@ -272,11 +272,11 @@ class Boss {
  * dive). Shares the Boss interface (step/takeHit) so the HUD, collisions
  * and the authoritative server sim stay in step. */
 class HawkBoss {
-  constructor(x, y) {
+  constructor(x, y, random = Math.random) {
     this.x = x;
     this.y = y;
     this.type = 'storm-hawk';
-    this.angle = Math.random() * Math.PI * 2;
+    this.angle = random() * Math.PI * 2;
     this.dashAngle = 0;
     const B = GameConfig.boss;
     this.hp = B.hp;
@@ -287,7 +287,7 @@ class HawkBoss {
     this.radius = B.radius * 0.85;
     this.alive = true;
     this.slowTime = 0;
-    this.orbitDir = Math.random() < 0.5 ? -1 : 1;
+    this.orbitDir = random() < 0.5 ? -1 : 1;
     this.trail = [];
   }
 

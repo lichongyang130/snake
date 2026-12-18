@@ -10,14 +10,6 @@
       "text": "Welcome back! Let's find some magic today."
     },
     {
-      "id": "tutorial_intro",
-      "text": "Hi! Steer with the arrows, grab the glowing food, and grow your snake!"
-    },
-    {
-      "id": "tutorial_ready",
-      "text": "Ready? Let's grow wild!"
-    },
-    {
       "id": "guide_intro",
       "text": "Tap any item to hear what it does!"
     },

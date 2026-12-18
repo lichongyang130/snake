@@ -37,10 +37,11 @@ const UI = {
       best: 0, coins: 0, kills: 0, games: 0, playerName: 'Player',
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8, voiceOn: true, voiceVol: 0.9,
-      greetedOn: '',
+      greetedOn: '', firstSeenAt: 0, onboarding: null,
       perf: false, render3d: false, tutorialSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
+      exploration: window.WorldExploration ? WorldExploration.emptyState() : { visited: [], completed: [], chests: [] },
       daily: { lastClaim: '', streak: 0 }, season: null,
     };
     // Keep the original key and every existing field when adding 2.0 data.
@@ -60,6 +61,8 @@ const UI = {
     if (!Sprites.skinDefs.some((skin) => skin.id === s.skin)) s.skin = 'blue-snake';
     if (!s.bought.includes(s.skin)) s.bought.push(s.skin);
     if (!REGIONS.some((region) => region.id === s.region)) s.region = 'meadow';
+    s.exploration = window.WorldExploration
+      ? WorldExploration.normalizeState(s.exploration) : { visited: [], completed: [], chests: [] };
     if (!Array.isArray(s.history)) s.history = [];
     s.history = s.history.slice(0, 20);
     if (!Array.isArray(s.supplies)) s.supplies = [];
@@ -77,6 +80,12 @@ const UI = {
     if (typeof s.perf !== 'boolean') s.perf = false;
     if (typeof s.render3d !== 'boolean') s.render3d = false;
     if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
+    if (!Number.isFinite(s.firstSeenAt) || s.firstSeenAt <= 0) {
+      // Older saves have no true cohort start. Start measuring at this upgrade
+      // instead of treating their previous lastSeen as a fabricated first run.
+      s.firstSeenAt = Date.now();
+    }
+    if (window.Onboarding) Onboarding.ensure(s, previous);
     LocalProgress.ensure(s);
     // Import the old quest key once, keeping its current-day progress and flags.
     Quests.bind(s, SAVE_KEY);
@@ -129,22 +138,65 @@ const UI = {
     this._pendingTrialSkin = null;
     this._currentTrialSkin = null;
     this._tutorialReplay = false;
+    this._rookieView = 'welcome';
+    this._rookieStep = 1;
+    this._rookieSummary = null;
+    this._rookieTutorialPending = false;
+    this._returnerGift = null;
+    this._nextGoal = null;
     this._pendingOnlineOptions = {};
     this._lastOnlineOptions = {};
-    this._inviteCode = new URLSearchParams(location.search).get('room') || '';
+    this._pendingSoloOptions = null;
+    this._lastSoloOptions = {};
+    const query = new URLSearchParams(location.search);
+    const friendSeed = (query.get('seed') || '').trim().slice(0, 64);
+    const friendRegion = query.get('world') || '';
+    this._friendSeed = friendSeed;
+    this._friendRegion = friendRegion;
+    if (friendSeed) {
+      this._pendingSoloOptions = { seed: friendSeed };
+      if (friendRegion && REGIONS.some((region) => region.id === friendRegion)) {
+        this._pendingSoloOptions.regionId = friendRegion;
+      }
+    }
+    this._inviteCode = query.get('room') || '';
     if (this._inviteCode) $('#onlineLabel').textContent = 'JOIN PRIVATE ROOM';
     this.loadSave();
+    if (this._pendingSoloOptions && this._pendingSoloOptions.regionId) {
+      this.save.region = this._pendingSoloOptions.regionId;
+    }
     // ?render=3d seeds the in-memory save so deep links and tests can open
     // the arena in the experimental 3D layer without touching stored data.
     if (new URLSearchParams(location.search).get('render') === '3d') this.save.render3d = true;
     // Returning-player gift: tiers out after 3 / 7 days away, once per gap.
-    const returner = LocalRetention.returnerReward(this.save);
-    if (returner > 0) {
-      this.save.coins += returner;
-      Analytics.track('returner_reward', { coins: returner });
-      this.toast(`Welcome back! +${returner} coins`);
+    // Commit the timestamp, coins and items together. A blocked storage write
+    // must not leave a gift in memory or make it look successfully claimed.
+    const beforeBootRetention = JSON.stringify(this.save);
+    const returner = LocalRetention.returnerGift(this.save);
+    let bootRetentionSaved = true;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    } catch (e) {
+      bootRetentionSaved = false;
+      this.save = JSON.parse(beforeBootRetention);
+      Quests.rebind(this.save);
+      this.toast('Unable to save returning-player progress on this device. Please try again.');
     }
-    this.persist();
+    if (bootRetentionSaved) {
+      this.refreshCoins(); this.refreshStats(); this.refreshHome();
+      $('#supplyCount').textContent = `${this.save.supplies.length} / 2`;
+      if (window.CloudSync && !CloudSync._applying) CloudSync.schedulePush(this.save);
+      if (returner) {
+        this._returnerGift = returner;
+        const itemNames = returner.items.map((id) => {
+          const item = AdventureItem(id);
+          return item ? item.name : id;
+        }).join(', ');
+        Analytics.track('returner_gift', { tier: returner.tier, coins: returner.coins, items: returner.items.slice() });
+        this.toast(`Welcome back! +${returner.coins} coins + ${itemNames}`);
+      }
+      if (window.Analytics) Analytics.retention(this.save);
+    }
     this._tickUtcCountdown();
     setInterval(() => this._tickUtcCountdown(), 1000);
     this._applyPerf();
@@ -168,15 +220,22 @@ const UI = {
     $('#btnStart').addEventListener('click', () => {
       this._lastMode = 'solo';
       this._pendingTrialSkin = null;
-      if (!this.save.tutorialSeen) {
+      if (!this.save.tutorialSeen && !this._pendingSoloOptions) {
         this._rememberTutorial();
-        this._openTutorial();
+        this._openFirstGuide();
         return;
       }
-      this.startGame();
+      this._launchSolo();
     });
-    $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); AudioSys.playVoice('tutorial_ready'); this._finishTutorial(false); });
+    $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); this._finishTutorial(false); });
     $('#btnTutorialSkip').addEventListener('click', () => { this._finishTutorial(true); });
+    $('#btnRookieStart').addEventListener('click', () => { AudioSys.select(); this._startFromRookie(); });
+    $('#btnRookieRetry').addEventListener('click', () => this._retryFromRookie());
+    $('#btnRookieSkip').addEventListener('click', () => this._finishRookie(true));
+    $('#btnRookieResults').addEventListener('click', () => this._showRookieResults());
+    $('#btnRookieMissions').addEventListener('click', () => this._openRookieDestination('missions'));
+    $('#btnRookiePass').addEventListener('click', () => this._openRookieDestination('season'));
+    $('#btnRookieCheckin').addEventListener('click', () => this._openRookieDestination('checkin'));
     const beginOnline = (options) => {
       if (!NetClient.available()) {
         this.toast('Online server unavailable - run the Node server');
@@ -187,7 +246,7 @@ const UI = {
       this._pendingOnlineOptions = options;
       if (!this.save.tutorialSeen) {
         this._rememberTutorial();
-        this._openTutorial();
+        this._openFirstGuide();
         return;
       }
       this.startOnline(options);
@@ -204,6 +263,30 @@ const UI = {
     });
     $('#btnCopyInvite').addEventListener('click', () => this.copyInvite());
     $('#btnGuideHome').addEventListener('click', () => this.openGuide(false));
+    $('#btnExploreHome').addEventListener('click', () => this.openExploration(this.save.region));
+    document.querySelectorAll('.world-explore').forEach((button) =>
+      button.addEventListener('click', () => this.openExploration(this.save.region)));
+    $('#btnExplorationClose').addEventListener('click', () => closeModal('modalExploration'));
+    $('#explorationZones').addEventListener('click', (event) => {
+      const worldButton = event.target.closest('[data-explore-world]');
+      if (worldButton) { this.renderExploration(worldButton.dataset.exploreWorld); return; }
+      const levelButton = event.target.closest('[data-level-id]');
+      if (!levelButton || levelButton.disabled) return;
+      const level = window.WorldExploration && WorldExploration.getLevel(levelButton.dataset.levelId);
+      if (!level) return;
+      const region = REGIONS.find((item) => item.id === level.regionId);
+      if (!region || this.save.best < region.unlockAt) {
+        this.toast('This exploration level is locked. Reach the required world best score first.');
+        return;
+      }
+      this._lastMode = 'solo';
+      this._pendingTrialSkin = null;
+      const started = this._launchSolo(null, false, false, { regionId: level.regionId, levelId: level.id });
+      if (started) {
+        closeModal('modalExploration');
+        this.game.focusInput();
+      }
+    });
     $('#btnGuideGame').addEventListener('click', () => this.openGuide(true));
     $('#btnGuideClose').addEventListener('click', () => {
       closeModal('modalGuide');
@@ -328,9 +411,10 @@ const UI = {
     // End
     $('#btnRestart').addEventListener('click', () => {
       closeModal('modalEnd');
-      this.restartMatch();
+      this.restartMatch('button');
     });
     $('#btnShare').addEventListener('click', () => this.shareResult());
+    $('#btnFriendShare').addEventListener('click', () => this.shareFriendSeed());
     window.addEventListener('resize', () => { if ($('#modalEnd').classList.contains('show')) this.updateResultScrollHint(); });
     $('#btnHome').addEventListener('click', () => {
       closeModal('modalEnd');
@@ -338,6 +422,12 @@ const UI = {
       this.showPage('home');
       $('#btnStart').focus({ preventScroll: true });
     });
+    $('#btnNextGoal').addEventListener('click', () => this.openNextGoal());
+    $('#btnSkipOnboarding').addEventListener('click', () => this.skipOnboarding());
+    $('#btnReturnerClose').addEventListener('click', () => closeModal('modalReturner'));
+    $('#btnReturnerSupplies').addEventListener('click', () => this.openReturnerDestination('supplies'));
+    $('#btnReturnerMissions').addEventListener('click', () => this.openReturnerDestination('missions'));
+    $('#btnReturnerPass').addEventListener('click', () => this.openReturnerDestination('season'));
 
     // Boost button (press & hold)
     const boost = $('#btnBoost');
@@ -478,6 +568,12 @@ const UI = {
         AudioSys.playVoice('guide_intro');
       }
     });
+    $('#analyticsToggle').addEventListener('click', () => {
+      const granted = Analytics.consent !== 'granted';
+      Analytics.setConsent(granted ? 'granted' : 'denied');
+      this.refreshSettings();
+      Analytics.settingsChange('analytics', granted ? 'granted' : 'denied');
+    });
     $('#perfToggle').addEventListener('click', () => {
       this.save.perf = !this.save.perf;
       this.persist();
@@ -563,8 +659,10 @@ const UI = {
       if (e.key !== 'Escape') return;
       const closeButtons = {
         modalGuide: 'btnGuideClose', modalSupplies: 'btnSuppliesClose',
-        modalInvite: 'btnInviteClose', modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
-        modalTutorial: 'btnTutorialSkip', modalConfirm: 'btnConfirmCancel',
+        modalInvite: 'btnInviteClose', modalReturner: 'btnReturnerClose',
+        modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
+        modalTutorial: 'btnTutorialSkip', modalRookie: 'btnRookieSkip', modalConfirm: 'btnConfirmCancel',
+        modalExploration: 'btnExplorationClose',
       };
       const openId = Object.keys(closeButtons).find((id) => $(`#${id}`).classList.contains('show'));
       if (openId) { e.preventDefault(); $(`#${closeButtons[openId]}`).click(); return; }
@@ -583,11 +681,29 @@ const UI = {
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return;
       const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
-        $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
-        $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show');
+        $('#modalRookie.show') || $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
+        $('#modalReturner.show') || $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show') ||
+        $('#modalExploration.show');
       if (!modal) return;
       const controls = [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+      if (modal.id === 'modalEnd') {
+        // Keep the original first/last result controls stable while inserting
+        // optional actions between Play Again and Home. Hidden actions are
+        // filtered out, so online and legacy result layouts keep their cycle.
+        const ordered = ['btnRestart', 'btnNextGoal', 'btnShare', 'btnFriendShare', 'btnHome']
+          .map((id) => document.getElementById(id))
+          .filter((el) => el && !el.disabled && el.getClientRects().length);
+        if (ordered.length) {
+          e.preventDefault();
+          const index = ordered.indexOf(document.activeElement);
+          const nextIndex = index < 0
+            ? (e.shiftKey ? ordered.length - 1 : 0)
+            : (index + (e.shiftKey ? -1 : 1) + ordered.length) % ordered.length;
+          ordered[nextIndex].focus();
+          return;
+        }
+      }
       if (!controls.length) { e.preventDefault(); return; }
       const first = controls[0], last = controls[controls.length - 1];
       const focused = document.activeElement;
@@ -615,7 +731,7 @@ const UI = {
         e.preventDefault();
         AudioSys.click();
         closeModal('modalEnd');
-        this.restartMatch();
+        this.restartMatch('keyboard');
       }
     });
 
@@ -662,6 +778,7 @@ const UI = {
     };
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
     game.hooks.showEnd = (summary) => this.showEnd(summary);
+    game.hooks.onExploration = (event, detail) => this._onExploration(event, detail);
     game.hooks.ko = (info) => this._koPopup(info);
     game.hooks.hurt = (reason, source) => this._hitDirection(reason, source);
     game.hooks.autoPause = () => this._pauseActiveGame();
@@ -686,6 +803,7 @@ const UI = {
     this.refreshAll();
     this._animatePreviews();
     this._initHome3D();
+    if (this._returnerGift) this.showReturnerGift(this._returnerGift);
   },
 
   _rememberTutorial() {
@@ -697,13 +815,166 @@ const UI = {
     }, 'Unable to save guide progress on this device.');
   },
 
+  _openFirstGuide() {
+    const context = window.Onboarding && Onboarding.runContext(this.save);
+    this._rookieTutorialPending = !!window.Onboarding;
+    if (window.Onboarding) this._showRookie('welcome', context ? Number(context.step) : 1);
+    else this._openTutorial();
+  },
+
+  _showRookie(view = 'welcome', stepNumber = 1, summary = null) {
+    const step = Onboarding.STEPS[Number(stepNumber) - 1] || Onboarding.STEPS[0];
+    const retry = view === 'retry';
+    const briefing = view === 'briefing';
+    const artwork = retry ? '05-retry.png' : briefing ? `0${step.run + 1}-${step.type === 'eat' ? 'eat' : step.type === 'survive' ? 'survive' : 'collect'}.png` : '01-welcome.png';
+    const art = $('#rookieArt');
+    const source = `assets/onboarding/${artwork}`;
+    if (art.getAttribute('src') !== source) art.src = source;
+    this._rookieView = view;
+    this._rookieStep = step.run;
+    this._rookieSummary = summary;
+    $('#modalRookie').dataset.view = view;
+    $('#rookieKicker').textContent = retry ? `ROOKIE RUN ${step.run} / ${Onboarding.TOTAL_RUNS} - TRY AGAIN`
+      : briefing ? `ROOKIE RUN ${step.run} / ${Onboarding.TOTAL_RUNS}` : 'A SMALL SNAKE. A BIG ADVENTURE.';
+    $('#rookieTitle').textContent = retry ? 'KEEP PRACTICING' : briefing ? step.title : 'ROOKIE PATH';
+    const objective = summary && summary.objective;
+    const target = step.target;
+    const progress = briefing ? 0 : objective && Number.isFinite(Number(objective.progress))
+      ? Math.max(0, Math.min(target, Math.floor(Number(objective.progress)))) : 0;
+    const unit = step.type === 'eat' ? 'FOOD' : step.type === 'survive' ? 'SECONDS' : 'ADVENTURE ITEMS';
+    $('#rookieMessage').textContent = retry
+      ? "You're making progress! Try again to complete this step."
+      : briefing ? step.description : 'Complete these first steps and begin your journey!';
+    $('#rookieProgress').hidden = !briefing && !retry;
+    $('#rookieProgress').setAttribute('aria-valuemax', String(target));
+    $('#rookieProgress').setAttribute('aria-valuenow', String(progress));
+    $('#rookieProgressText').textContent = `${progress} / ${target} ${unit}`;
+    $('#rookieProgressTitle').textContent = step.title;
+    $('#rookieProgressBar').style.width = `${target ? progress / target * 100 : 0}%`;
+    $('#btnRookieStart').hidden = retry;
+    $('#btnRookieStart').textContent = briefing ? `START RUN ${step.run}` : 'START ADVENTURE';
+    $('#btnRookieRetry').hidden = !retry;
+    $('#btnRookieResults').hidden = !retry;
+    $('#btnRookieSkip').hidden = false;
+    $('#rookieNextGoals').hidden = !retry;
+    if (!$('#modalRookie').classList.contains('show')) openModal('modalRookie');
+    else (retry ? $('#btnRookieRetry') : $('#btnRookieStart')).focus({ preventScroll: true });
+    $('#modalRookie').scrollTop = 0;
+    AudioSys.stopVoice();
+  },
+
+  _launchSolo(trialSkin = null, fromRookie = false, showBriefing = false, options = null) {
+    if (options) this._pendingSoloOptions = { ...options };
+    const runOptions = options || this._pendingSoloOptions || {};
+    const context = !runOptions.seed && window.Onboarding && Onboarding.runContext(this.save);
+    if (context && showBriefing && !fromRookie) {
+      this._showRookie('briefing', Number(context.step));
+      return false;
+    }
+    const started = this.startGame(trialSkin, null, runOptions);
+    this._pendingSoloOptions = null;
+    return started !== false;
+  },
+
+  _startFromRookie() {
+    if (!$('#modalRookie').classList.contains('show')) return;
+    if (this._rookieView === 'retry') { this._retryFromRookie(); return; }
+    if (this._rookieView === 'welcome' && this._lastMode === 'solo' && window.Onboarding) {
+      const context = Onboarding.runContext(this.save);
+      if (context) { this._showRookie('briefing', Number(context.step)); return; }
+    }
+    this._finishRookie(false);
+  },
+
+  _retryFromRookie() {
+    if (this._rookieView !== 'retry') return;
+    const trial = this._pendingTrialSkin;
+    const step = this._rookieStep;
+    this._pendingTrialSkin = null;
+    closeModal('modalRookie');
+    this._leaveMatch();
+    Analytics.track('onboarding_retry', { step });
+    this.startGame(trial, null, this._pendingSoloOptions || {});
+    this._pendingSoloOptions = null;
+  },
+
+  _skipRookieGuide() {
+    const before = JSON.stringify(this.save);
+    if (!window.Onboarding || !Onboarding.skip(this.save)) return true;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); }
+    catch (e) {
+      this.save = JSON.parse(before);
+      Quests.rebind(this.save);
+      this.toast('Unable to save rookie guide progress on this device. Please try again.');
+      return false;
+    }
+    if (this.game) {
+      this.game.onboarding = null;
+      if (this.game.runObjective && this.game.runObjective.guided) this.game.runObjective = null;
+    }
+    $('#onboardingHud').hidden = true;
+    Analytics.track('onboarding_skipped', { source: 'rookie' });
+    return true;
+  },
+
+  _finishRookie(skipped) {
+    if (!$('#modalRookie').classList.contains('show')) return;
+    const view = this._rookieView;
+    const mode = this._lastMode;
+    const trial = this._pendingTrialSkin;
+    const context = window.Onboarding && Onboarding.runContext(this.save);
+    const trackTutorial = this._rookieTutorialPending;
+    if (skipped && mode === 'solo' && !this._skipRookieGuide()) return;
+    if (!skipped && view === 'welcome' && mode === 'solo' && context) {
+      this._showRookie('briefing', Number(context.step));
+      return;
+    }
+    this._rookieTutorialPending = false;
+    closeModal('modalRookie');
+    this._pendingTrialSkin = null;
+    if (skipped) {
+      if (trackTutorial) Analytics.track('tutorial_skipped', {});
+    } else if (trackTutorial) Analytics.tutorialDone();
+    if (mode === 'online') this.startOnline(this._pendingOnlineOptions);
+    else if (mode === 'challenge') this.startDailyChallenge();
+    else {
+      this.startGame(trial, null, this._pendingSoloOptions || {});
+      this._pendingSoloOptions = null;
+    }
+  },
+
+  _showRookieResults() {
+    if (this._rookieView !== 'retry') return;
+    closeModal('modalRookie');
+    openModal('modalEnd');
+    $('#modalEnd .result-dialog').scrollTop = 0;
+    this.updateResultScrollHint();
+    $('#modalEnd').focus({ preventScroll: true });
+  },
+
+  _openRookieDestination(destination) {
+    closeModal('modalRookie');
+    this._leaveMatch();
+    this.showPage('home');
+    if (destination === 'season') {
+      this.renderSeason();
+      openModal('modalSeason');
+      return;
+    }
+    this._missionTab = 'today';
+    this.renderQuests();
+    openModal('modalQuests');
+  },
+
   _openTutorial(replay = false) {
     this._tutorialReplay = replay;
     $('#btnTutorialSkip').setAttribute('aria-label', replay ? 'Close guide' : 'Skip guide and start');
     openModal('modalTutorial');
     // A previous visit on a short screen may have been scrolled to the buttons.
     $('#modalTutorial').scrollTop = 0;
-    AudioSys.playVoice('tutorial_intro');
+    // The rookie guide is text-only. Stop any greeting that is still playing,
+    // without changing the player's other voice or sound settings.
+    AudioSys.stopVoice();
   },
 
   _finishTutorial(skipped) {
@@ -720,10 +991,19 @@ const UI = {
     if (skipped) Analytics.track('tutorial_skipped', {});
     else Analytics.tutorialDone();
     const trial = this._pendingTrialSkin;
-    this._pendingTrialSkin = null;
-    if (this._lastMode === 'online') this.startOnline(this._pendingOnlineOptions);
-    else if (this._lastMode === 'challenge') this.startDailyChallenge();
-    else this.startGame(trial);
+    if (this._lastMode === 'online') {
+      this._pendingTrialSkin = null;
+      this.startOnline(this._pendingOnlineOptions);
+    } else if (this._lastMode === 'challenge') {
+      this._pendingTrialSkin = null;
+      this.startDailyChallenge();
+    } else if (replay) {
+      // Replaying the detailed controls should not add another briefing step.
+      this.startGame(trial);
+    } else {
+      const started = this._launchSolo(trial);
+      if (started) this._pendingTrialSkin = null;
+    }
   },
 
   _activeGame() {
@@ -743,6 +1023,64 @@ const UI = {
         : 'Click RESUME, then use the arrow keys, WASD, mouse, or on-screen controls.';
     openModal('modalPause');
     $('#btnResume').focus({ preventScroll: true });
+  },
+
+  _onExploration(key, id) {
+    // Discovery and chest pickups are safe to keep even if a run is abandoned.
+    // Level completion is merged only by showEnd, alongside the other Solo
+    // results, so online rooms and replay submissions keep their old rules.
+    if (this._lastMode !== 'solo' || !window.WorldExploration || !['visited', 'chests'].includes(key)) return;
+    const before = JSON.stringify(this.save.exploration);
+    const changed = WorldExploration.add(this.save.exploration, key, id);
+    if (!changed) return;
+    try { this.persist(); }
+    catch (error) {
+      this.save.exploration = WorldExploration.normalizeState(JSON.parse(before));
+      this.toast('Unable to save exploration progress on this device. Please try again.');
+    }
+  },
+
+  openExploration(regionId) {
+    if (!window.WorldExploration) return;
+    this.renderExploration(regionId || this.save.region || 'meadow');
+    openModal('modalExploration');
+  },
+
+  renderExploration(regionId) {
+    if (!window.WorldExploration) return;
+    const world = WorldExploration.getWorld(regionId) || WorldExploration.getWorld('meadow');
+    const regionMeta = REGIONS.find((region) => region.id === world.id);
+    const worldUnlocked = !!regionMeta && this.save.best >= regionMeta.unlockAt;
+    const state = WorldExploration.normalizeState(this.save.exploration);
+    const progress = WorldExploration.regionProgress(state, world.id);
+    $('#explorationTitle').textContent = `${world.name.toUpperCase()} - EXPLORATION`;
+    $('#explorationSummary').textContent = `${progress.visited} / ${progress.zones} regions discovered · ` +
+      `${progress.completed} / ${progress.levels} levels complete · ${progress.chests} / ${progress.zones} hidden chests · ${progress.percent}%` +
+      (worldUnlocked ? '' : ` · WORLD LOCKED: REACH BEST ${regionMeta.unlockAt.toLocaleString('en-US')}`);
+    const tabs = WorldExploration.WORLDS.map((item) => {
+      const meta = REGIONS.find((region) => region.id === item.id);
+      const unlocked = !!meta && this.save.best >= meta.unlockAt;
+      return `<button type="button" class="exploration-world${item.id === world.id ? ' active' : ''}" data-explore-world="${item.id}" aria-pressed="${item.id === world.id}" ${unlocked ? '' : 'disabled'}>${escapeHtml(item.name)}</button>`;
+    }).join('');
+    const zones = world.zones.map((zone) => {
+      const zoneOpen = worldUnlocked && WorldExploration.canEnterZone(state, world.id, zone);
+      const visited = WorldExploration.has(state, 'visited', zone.key);
+      const chestFound = WorldExploration.has(state, 'chests', zone.chest.id);
+      const levels = zone.levels.map((level) => {
+        const status = worldUnlocked ? WorldExploration.levelStatus(state, world.id, level)
+          : { locked: true, reason: 'world-locked', completed: WorldExploration.has(state, 'completed', level.id) };
+        const label = status.completed ? 'REPLAY' : status.locked ? status.reason.replace(/-/g, ' ').toUpperCase() : 'PLAY';
+        return `<button type="button" class="exploration-level" data-level-id="${level.id}" ${status.locked ? 'disabled' : ''}>` +
+          `<b>${escapeHtml(level.name)}</b><small>${status.completed ? 'COMPLETE' : status.locked ? label : `TARGET ${level.target || 'BOSS'}`}</small></button>`;
+      }).join('');
+      const zoneStatus = !worldUnlocked ? 'WORLD LOCKED' : visited ? 'DISCOVERED' : zoneOpen ? 'READY TO EXPLORE' : 'LOCKED';
+      const zoneText = !worldUnlocked ? `Reach best ${regionMeta.unlockAt.toLocaleString('en-US')} to unlock this world.`
+        : zoneOpen ? `Hidden chest: ${chestFound ? 'FOUND' : 'NOT FOUND'}` : 'Complete the previous region objective to open this area.';
+      return `<section class="exploration-zone ${zoneOpen ? '' : 'locked'} ${visited ? 'visited' : ''}" data-zone="${zone.key}">` +
+        `<div class="exploration-zone-heading"><b>${escapeHtml(zone.name)}</b><span>${zoneStatus}</span></div>` +
+        `<p>${zoneText}</p><div class="exploration-levels">${levels}</div></section>`;
+    }).join('');
+    $('#explorationZones').innerHTML = `<div class="exploration-worlds">${tabs}</div><div class="exploration-zone-list">${zones}</div>`;
   },
 
   refreshAll() {
@@ -1260,11 +1598,31 @@ const UI = {
     }
   },
 
-  restartMatch() {
+  restartMatch(source = 'button') {
+    Analytics.track('result_replay', { source, nextGoal: this._nextGoal ? this._nextGoal.id : 'none' });
     if (this._lastMode === 'trusted') this.startTrustedAdventure();
     else if (this._lastMode === 'online') this.startOnline(this._lastOnlineOptions);
     else if (this._lastMode === 'challenge') this.startDailyChallenge();
-    else this.startGame(this._currentTrialSkin);
+    else this._launchSolo(this._currentTrialSkin, false, false, this._lastSoloOptions || {});
+  },
+
+  _prepareOnboarding(challenge) {
+    if (challenge || !window.Onboarding) return null;
+    const before = JSON.stringify(this.save);
+    const result = Onboarding.begin(this.save);
+    if (!result.context) return null;
+    if (result.started) {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+      } catch (e) {
+        this.save = JSON.parse(before);
+        Quests.rebind(this.save);
+        this.toast('Unable to save rookie guide progress on this device. Please try again.');
+        return null;
+      }
+      Analytics.track('onboarding_start', { step: result.context.step });
+    }
+    return result.context;
   },
 
   // A new UTC period must be persisted before a challenge can start. If local
@@ -1291,7 +1649,7 @@ const UI = {
     this._pendingTrialSkin = null;
     if (!this.save.tutorialSeen) {
       this._rememberTutorial();
-      this._openTutorial();
+      this._openFirstGuide();
     } else this.startDailyChallenge();
   },
 
@@ -1303,8 +1661,19 @@ const UI = {
     this.startGame(null, status.rule);
   },
 
-  startGame(trialSkin = null, challenge = null) {
+  startGame(trialSkin = null, challenge = null, options = {}) {
+    const explorationLevel = !challenge && options && options.levelId && window.WorldExploration
+      ? WorldExploration.getLevel(options.levelId) : null;
+    const explorationRegion = explorationLevel && REGIONS.find((region) => region.id === explorationLevel.regionId);
+    const requestedRegion = options && options.regionId
+      ? REGIONS.find((region) => region.id === options.regionId) : explorationRegion;
+    if (!challenge && options && options.levelId && (!explorationLevel || !requestedRegion ||
+      explorationLevel.regionId !== requestedRegion.id || this.save.best < requestedRegion.unlockAt)) {
+      this.toast('This exploration level is locked. Reach the required world best score first.');
+      return false;
+    }
     this._lastMode = challenge ? 'challenge' : 'solo';
+    this._lastSoloOptions = challenge ? {} : { ...options };
     this._currentTrialSkin = !challenge && Sprites.skinDefs.some((s) => s.id === trialSkin) &&
       !this.save.bought.includes(trialSkin) ? trialSkin : null;
     closeModal('modalPause');
@@ -1315,14 +1684,25 @@ const UI = {
     $('#rankList').textContent = '';
     this._shownScore = 0;
     this._resetBossHud();
-    const region = challenge ? REGIONS[0] : REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    const region = challenge ? REGIONS[0] : requestedRegion ||
+      REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    const explorationOptions = !challenge && window.WorldExploration ? {
+      ...options,
+      explorationState: this.save.exploration,
+      regionUnlocked: this.save.best >= region.unlockAt,
+      online: false,
+    } : { ...options, noExploration: true };
     this.showPage('game');
     this._applyLandscapeLock();
     AudioSys.playMusic('game');
-    const purchased = challenge ? [] : this.save.supplies.slice();
+    const sharedSeed = !challenge && typeof options.seed === 'string' && options.seed.trim().length > 0;
+    // Shared-seed runs use the same empty loadout on every device. Inventory
+    // remains a normal solo/challenge choice and is never consumed by a friend run.
+    const purchased = challenge || sharedSeed ? [] : this.save.supplies.slice();
     // Gifts wait safely in the inbox if both purchased slots are occupied.
-    const gifts = challenge ? [] : this.save.giftInbox.slice(0, Math.max(0, 2 - purchased.length));
-    this.game.start(region, this._currentTrialSkin || this.save.skin, purchased.concat(gifts), challenge);
+    const gifts = challenge || sharedSeed ? [] : this.save.giftInbox.slice(0, Math.max(0, 2 - purchased.length));
+    this.game.onboarding = !options.seed ? this._prepareOnboarding(challenge) : null;
+    this.game.start(region, this._currentTrialSkin || this.save.skin, purchased.concat(gifts), challenge, explorationOptions);
     if (purchased.length || gifts.length) {
       this.save.supplies = [];
       this.save.giftInbox.splice(0, gifts.length);
@@ -1332,6 +1712,7 @@ const UI = {
     this._effectSignature = null;
     this._hudUpdateAt = 0;
     this.renderAdventureHud(this.game);
+    this.renderOnboardingHud(this.game);
     if (this._currentTrialSkin) this.toast('Skin trial - solo run only');
     else if (challenge) this.toast(`${challenge.title}: ${challenge.objective}`);
   },
@@ -1356,6 +1737,7 @@ const UI = {
       this._hudUpdateAt = g.elapsed + 0.1;
       this.renderFieldEventHud(g);
       this.renderRunObjectiveHud(g);
+      this.renderOnboardingHud(g);
       this.renderComboHud(g);
       if (g.adventure) this.renderAdventureHud(g);
       if (g.adventure && g.challenge) {
@@ -1412,26 +1794,54 @@ const UI = {
 
   renderFieldEventHud(g) {
     const panel = $('#fieldEventHud');
-    const event = g && g.fieldEvents && g.fieldEvents.active;
-    if (!event || g.challenge || !g.player || !g.player.alive) {
+    const kicker = $('#fieldEventKicker');
+    if (!g || g.challenge || g.online || !g.player || !g.player.alive) {
       panel.hidden = true;
       return;
     }
-    panel.hidden = false;
-    $('#fieldEventTitle').textContent = event.title;
-    const remaining = Math.max(0, Math.ceil(event.endsAt - g.elapsed));
-    const remainingCoins = g.adventure
-      ? g.adventure.items.filter((item) => item.fieldEvent === event.id).length : event.coinsSpawned;
-    let detail = `${remainingCoins} COINS · ${remaining}s LEFT`;
-    if (event.pattern === 'hazard' && Number.isFinite(event.targetX) && Number.isFinite(event.targetY)) {
-      const dx = event.targetX - g.player.x, dy = event.targetY - g.player.y;
-      const angle = Math.atan2(dy, dx) - g.player.angle;
-      const directions = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
-      const bearing = directions[Math.round((((angle / (Math.PI / 4)) % 8) + 8) % 8) % 8];
-      detail = `${bearing} ${Math.round(Math.hypot(dx, dy))} AWAY · ${remaining}s LEFT`;
+    const worldEvent = g.worldWarning || g.worldEvent;
+    if (worldEvent) {
+      panel.hidden = false;
+      if (kicker) kicker.textContent = worldEvent.type === 'warning' ? 'INCOMING' : 'WORLD EVENT';
+      $('#fieldEventTitle').textContent = worldEvent.title;
+      const warning = worldEvent.type === 'warning';
+      const endAt = warning ? worldEvent.startAt : worldEvent.endAt;
+      const remaining = Number.isFinite(endAt) ? Math.max(0, Math.ceil(endAt - g.elapsed)) : 0;
+      const detail = warning ? `STARTS IN ${remaining}s · ${worldEvent.message}` : `${remaining}s LEFT · ${worldEvent.message}`;
+      const detailEl = $('#fieldEventDetail');
+      if (detailEl.textContent !== detail) detailEl.textContent = detail;
+      return;
     }
-    const detailEl = $('#fieldEventDetail');
-    if (detailEl.textContent !== detail) detailEl.textContent = detail;
+    const event = g.fieldEvents && g.fieldEvents.active;
+    if (event) {
+      panel.hidden = false;
+      if (kicker) kicker.textContent = 'FIELD EVENT';
+      $('#fieldEventTitle').textContent = event.title;
+      const remaining = Math.max(0, Math.ceil(event.endsAt - g.elapsed));
+      const remainingCoins = g.adventure
+        ? g.adventure.items.filter((item) => item.fieldEvent === event.id).length : event.coinsSpawned;
+      let detail = `${remainingCoins} COINS · ${remaining}s LEFT`;
+      if (event.pattern === 'hazard' && Number.isFinite(event.targetX) && Number.isFinite(event.targetY)) {
+        const dx = event.targetX - g.player.x, dy = event.targetY - g.player.y;
+        const angle = Math.atan2(dy, dx) - g.player.angle;
+        const directions = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+        const bearing = directions[Math.round((((angle / (Math.PI / 4)) % 8) + 8) % 8) % 8];
+        detail = `${bearing} ${Math.round(Math.hypot(dx, dy))} AWAY · ${remaining}s LEFT`;
+      }
+      const detailEl = $('#fieldEventDetail');
+      if (detailEl.textContent !== detail) detailEl.textContent = detail;
+      return;
+    }
+    if (g.worldDirector && g.worldMechanic && window.WorldModes) {
+      panel.hidden = false;
+      if (kicker) kicker.textContent = 'WORLD MECHANIC';
+      $('#fieldEventTitle').textContent = g.worldMechanic.name;
+      const detail = `${g.friendSeed ? 'FRIEND SEED · ' : ''}${WorldModes.status(g.region.id, g.runSeed, g.elapsed)}`;
+      const detailEl = $('#fieldEventDetail');
+      if (detailEl.textContent !== detail) detailEl.textContent = detail;
+      return;
+    }
+    panel.hidden = true;
   },
 
   renderRunObjectiveHud(g) {
@@ -1842,6 +2252,7 @@ const UI = {
         });
         if (reward > 0) {
           AudioSys.coin();
+          Analytics.track('season_claim', { tier: Number(button.dataset.tier), reward });
           this.toast(`Local pass reward +${reward} coins`);
         }
         this.renderSeason();
@@ -1909,7 +2320,8 @@ const UI = {
     this.renderCheckin();
     if (hadFocus) $('[data-mission-tab="today"]').focus({ preventScroll: true });
     AudioSys.coin();
-    Analytics.track('checkin_claim', { day: reward.day, coins: reward.coins, streakBonus: reward.streakBonus || 0 });
+    Analytics.track('checkin_claim', { day: reward.day, coins: reward.coins, streakBonus: reward.streakBonus || 0,
+      skin: reward.skin || null, gift: reward.gift || null });
     const extra = reward.skin ? ' and Pink Cat unlocked!' : reward.gift ? ' and a Giant Mushroom gift!' : ' coins';
     const streakNote = reward.streakBonus ? ` (streak milestone +${reward.streakBonus})` : '';
     this.toast(`Daily check-in +${reward.coins}${extra}${streakNote}`);
@@ -1947,7 +2359,7 @@ const UI = {
       if (reward > 0) {
         this.refreshCoins(); this.refreshStats(); this.refreshHome();
         AudioSys.coin();
-        Analytics.track('mission_claim', { period: kind, reward });
+        Analytics.track('mission_claim', { period: kind, reward, id: button.dataset.id });
         this.toast(`Mission reward +${reward} coins`);
       } else this.toast('Mission reward could not be saved. Please try again.');
       this.renderQuests();
@@ -2044,10 +2456,32 @@ const UI = {
     const runObjective = mode === 'solo' && !summary.challenge && summary.objective &&
       typeof summary.objective === 'object' ? summary.objective : null;
     const objectiveCoins = runObjective && runObjective.complete ? num(runObjective.reward) : 0;
+    const guidedObjective = !!(runObjective && summary.onboarding);
+    const summaryRegion = REGIONS.find((item) => item.id === summary.region) || REGIONS[0];
+    const world = mode === 'solo' && !summary.challenge && window.WorldModes
+      ? summary.world && typeof summary.world === 'object' ? summary.world : (() => {
+        const mechanic = WorldModes.mechanic(summaryRegion.id);
+        return { id: mechanic.id, name: mechanic.name, description: mechanic.description };
+      })() : null;
+    const friendSeed = mode === 'solo' && typeof summary.friendSeed === 'string' && summary.friendSeed
+      ? summary.friendSeed : '';
+    const shareSeed = mode === 'solo' && !summary.challenge && typeof summary.runSeed === 'string'
+      ? summary.runSeed : friendSeed;
     const baseCoins = Math.max(E.coinMin, Math.floor(score / E.coinDivisor));
     const geneCoins = (evolutions || 0) * E.evolutionCoins;
     const bossCoins = (bossKills || 0) * E.bossCoins;
     const now = Date.now();
+    const onboardingResult = mode === 'solo' && !summary.challenge && window.Onboarding
+      ? Onboarding.recordRun(s, summary, now) : null;
+    if (onboardingResult) {
+      Analytics.track('onboarding_run_complete', {
+        step: onboardingResult.step, runs: onboardingResult.step,
+        completed: onboardingResult.completed, goalComplete: onboardingResult.goalComplete,
+        retry: onboardingResult.retry,
+      });
+      if (onboardingResult.retry) Analytics.track('onboarding_retry_shown', { step: onboardingResult.step });
+      if (onboardingResult.completed) Analytics.track('onboarding_complete', { runs: onboardingResult.step });
+    }
     const pass = LocalSeason.addXp(s, score, now, bonusXp);
     const playerXp = LocalProgress.addRun(s, score, bossKills || 0);
     const challengeResult = mode === 'solo' && summary.challenge
@@ -2055,8 +2489,18 @@ const UI = {
     if (challengeResult) Analytics.track('daily_challenge_finish', {
       challenge: summary.challenge.id, completed: challengeResult.completed, expired: challengeResult.expired,
     });
+    let explorationResult = null;
+    let explorationCoins = 0;
+    if (mode === 'solo' && !summary.challenge && summary.exploration && window.WorldExploration) {
+      explorationResult = WorldExploration.recordRun(s.exploration, summary.exploration);
+      s.exploration = explorationResult.state;
+      explorationCoins = explorationResult.completed.reduce((sum, id) => {
+        const level = WorldExploration.getLevel(id);
+        return sum + (level ? num(level.reward) : 0);
+      }, 0);
+    }
     const weekendCoins = !pass.blocked && mode === 'solo' && LocalSeason.isWeekend(now) ? E.weekendSoloCoins : 0;
-    const finishCoins = baseCoins + geneCoins + bossCoins + weekendCoins + objectiveCoins;
+    const finishCoins = baseCoins + geneCoins + bossCoins + weekendCoins + objectiveCoins + explorationCoins;
     const reward = finishCoins + lootCoins;
     const oldBest = s.best;
     s.best = Math.max(oldBest, score);
@@ -2077,7 +2521,7 @@ const UI = {
     s.history.unshift({
       date: new Date(now).toISOString(), mode: challengeResult ? 'challenge' : mode, region: region.id, score, kills, time,
       length, peakLength, placement, population, evolutions, bossKills, reward,
-      lootCoins, bonusXp, weekendCoins, objective: runObjective, comboBest: num(summary.comboBest),
+      lootCoins, bonusXp, weekendCoins, explorationCoins, objective: runObjective, comboBest: num(summary.comboBest),
       passXp: pass.gain, playerXp,
       challenge: challengeResult ? summary.challenge : null,
     });
@@ -2138,22 +2582,58 @@ const UI = {
       : reasonLabels[summary.reason] || '';
     const reasonEl = $('#endReason');
     if (reasonEl) { reasonEl.textContent = endedBy; reasonEl.hidden = !endedBy; }
+    const worldEl = $('#endWorld');
+    if (worldEl) {
+      let worldText = '';
+      if (world) {
+        worldText = `${world.name || 'WORLD'}: ${world.description || 'A new world mechanic is active.'}`;
+        if (runObjective) {
+          worldText += ` ${runObjective.title || 'Run goal'}: ${runObjective.complete
+            ? `COMPLETE (+${objectiveCoins} coins)` : `${num(runObjective.progress)} / ${num(runObjective.target)} — try again for the reward`}.`;
+        }
+        if (Array.isArray(summary.worldEvents) && summary.worldEvents.length) {
+          worldText += ` Last event: ${summary.worldEvents[summary.worldEvents.length - 1].title}.`;
+        }
+        if (shareSeed) worldText += ` ${friendSeed ? 'Friend seed' : 'Map seed'}: ${shareSeed}.`;
+        const regionIndex = REGIONS.findIndex((item) => item.id === region.id);
+        const nextRegion = regionIndex >= 0 ? REGIONS[regionIndex + 1] : null;
+        if (nextRegion && window.WorldModes) {
+          const nextMechanic = WorldModes.mechanic(nextRegion.id);
+          worldText += ` Next world: ${nextRegion.name} — ${nextMechanic.name}: ${nextMechanic.description}`;
+        }
+      }
+      const runExploration = summary.exploration && typeof summary.exploration === 'object' ? summary.exploration : null;
+      if (runExploration && (runExploration.visited.length || runExploration.completed.length || runExploration.chests.length)) {
+        const level = runExploration.levelId && window.WorldExploration ? WorldExploration.getLevel(runExploration.levelId) : null;
+        worldText += ` Exploration: ${runExploration.visited.length} region${runExploration.visited.length === 1 ? '' : 's'}, ` +
+          `${runExploration.chests.length} chest${runExploration.chests.length === 1 ? '' : 's'}, ` +
+          `${runExploration.completed.length} level${runExploration.completed.length === 1 ? '' : 's'} complete` +
+          (level && runExploration.completed.includes(level.id) ? ` — ${level.name} complete.` : '.');
+      }
+      worldEl.textContent = worldText;
+      worldEl.hidden = !worldText;
+    }
+    const restartButton = $('#btnRestart');
+    if (restartButton) restartButton.textContent = world && runObjective && !runObjective.complete
+      ? 'RETRY THIS WORLD' : 'PLAY AGAIN';
     const stat = (label, value) => `<div class="result-stat"><b>${value}</b><small>${label}</small></div>`;
     $('#endStats').innerHTML =
       stat(mode === 'online' ? 'ROOM PLACE' : 'ARENA PLACE', placeLabel) +
       stat('KOs', kills) + stat('PEAK LENGTH', peakLength === null ? 'N/A' : peakLength) +
       stat('SURVIVED', time === null ? 'N/A' : time < 1 ? '<1s' : `${time}s`) + stat('FINAL LENGTH', length) +
       stat(evolutions === 1 ? 'GENE CHOSEN' : 'GENES CHOSEN', geneLabel) + stat('BOSSES DEFEATED', bossLabel) +
+      (mode === 'solo' ? stat('BOSS PROGRESS', `${Math.min(score, region.bossAt)} / ${region.bossAt}`) : '') +
       stat('PERSONAL BEST', s.best.toLocaleString('en-US')) +
       `<div class="result-reward"><b>+${reward} COINS</b> &nbsp; ` +
       (mode === 'online' ? `Run ${baseCoins} (genes and bosses unavailable)` : `Run ${baseCoins} + genes ${geneCoins} + boss ${bossCoins}`) +
       (objectiveCoins ? ` + goal ${objectiveCoins}` : '') +
+      (explorationCoins ? ` + levels ${explorationCoins}` : '') +
       (weekendCoins ? ` + weekend ${weekendCoins}` : '') +
       (lootCoins ? ` + found ${lootCoins} (already banked)` : '') +
       (bossScore ? `<br>Boss score bonus: +${bossScore} (included above)` : '') +
       (pass.blocked ? '<br>Local pass unavailable: check device clock.' : `<br>Local practice pass: +${pass.gain} XP${bonusXp ? ` (includes ${bonusXp} crystal XP)` : ''}`) +
       `<br>Local player level: +${playerXp} XP` +
-      (runObjective ? `<br>${escapeHtml(runObjective.title || 'Run Goal')}: ${runObjective.complete ? `COMPLETE (+${objectiveCoins} coins)` : `${num(runObjective.progress)} / ${num(runObjective.target)}`}` : '') +
+      (runObjective ? `<br>${escapeHtml(runObjective.title || 'Run Goal')}: ${runObjective.complete ? guidedObjective ? 'COMPLETE' : `COMPLETE (+${objectiveCoins} coins)` : `${num(runObjective.progress)} / ${num(runObjective.target)}`}` : '') +
       (num(summary.comboBest) >= 3 ? `<br>Best food combo: x${num(summary.comboBest)}` : '') +
       (challengeResult ? challengeResult.expired ? '<br>Challenge expired at the UTC reset.' :
         challengeResult.claimed ? '<br>Challenge reward already claimed. You can play again.' :
@@ -2164,15 +2644,155 @@ const UI = {
     $('#endUnlock').textContent = unlocked.length
       ? `New arena unlocked: ${unlocked.map((r) => r.name).join(', ')}!` : '';
     $('#shareResult').textContent = '';
+    $('#onboardingHud').hidden = true;
+    this.renderNextGoal(summary);
     this._lastShareText = `I scored ${score} in SNAKE: Evolution Adventure (${mode === 'online' ? 'online room' : 'solo adventure'}).` +
       (placement && population ? ` Placement #${placement} of ${population}.` : '') +
-      ` ${kills} KOs${peakLength === null ? '' : `, peak length ${peakLength}`}.`;
+      ` ${kills} KOs${peakLength === null ? '' : `, peak length ${peakLength}`}.` +
+      (shareSeed ? ` Map seed: ${shareSeed}.` : '');
+    const shareUrl = new URL(location.href);
+    shareUrl.search = ''; shareUrl.hash = '';
+    const friendUrl = new URL(shareUrl.toString());
+    if (shareSeed) {
+      friendUrl.searchParams.set('friend', '1');
+      friendUrl.searchParams.set('seed', shareSeed);
+      friendUrl.searchParams.set('world', summary.region || region.id);
+    }
+    this._lastShareUrl = shareUrl.toString();
+    this._lastFriendShareUrl = shareSeed ? friendUrl.toString() : '';
+    this._lastFriendShareText = this._lastFriendShareUrl
+      ? `${this._lastShareText} Friend map: ${this._lastFriendShareUrl}` : '';
+    const friendShareButton = $('#btnFriendShare');
+    if (friendShareButton) friendShareButton.hidden = !this._lastFriendShareUrl;
     if (unlocked.length) { AudioSys.coin(); this._confetti(); }
     AudioSys.playMusic('menu');
-    openModal('modalEnd');
-    $('#modalEnd .result-dialog').scrollTop = 0;
-    this.updateResultScrollHint();
-    $('#modalEnd').focus({ preventScroll: true });
+    if (onboardingResult && onboardingResult.retry) {
+      this._showRookie('retry', onboardingResult.step, summary);
+    } else {
+      openModal('modalEnd');
+      $('#modalEnd .result-dialog').scrollTop = 0;
+      this.updateResultScrollHint();
+      $('#modalEnd').focus({ preventScroll: true });
+    }
+  },
+
+  renderOnboardingHud(g) {
+    const panel = $('#onboardingHud');
+    if (!panel) return;
+    const context = g && g.onboarding;
+    if (!context || g.challenge || !g.running || !window.Onboarding) {
+      panel.hidden = true;
+      return;
+    }
+    const step = Onboarding.STEPS[Number(context.step) - 1];
+    if (!step) { panel.hidden = true; return; }
+    const objective = g.runObjective;
+    panel.hidden = false;
+    $('#onboardingStep').textContent = `ROOKIE RUN ${context.step} / ${Onboarding.TOTAL_RUNS}`;
+    $('#onboardingTitle').textContent = step.title;
+    const progress = objective ? Math.max(0, Math.min(step.target, Number(objective.progress) || 0)) : 0;
+    $('#onboardingProgress').textContent = objective
+      ? `${progress} / ${step.target} - ${step.description}` : step.description;
+    const track = $('#onboardingTrack');
+    track.hidden = !objective;
+    track.setAttribute('aria-valuemax', String(step.target));
+    track.setAttribute('aria-valuenow', String(progress));
+    $('#onboardingBar').style.width = `${step.target ? progress / step.target * 100 : 0}%`;
+  },
+
+  renderNextGoal(summary) {
+    const panel = $('#nextGoal');
+    if (!panel) return;
+    if (!window.NextGoal) { panel.hidden = true; this._nextGoal = null; return; }
+    const goal = NextGoal.next(this.save, summary, Date.now());
+    this._nextGoal = goal;
+    panel.hidden = !goal;
+    if (!goal) return;
+    $('#nextGoalTitle').textContent = goal.title;
+    $('#nextGoalText').textContent = goal.description;
+    $('#nextGoalProgress').textContent = goal.progress;
+    $('#btnNextGoal').textContent = goal.actionLabel;
+    Analytics.track('next_goal_shown', { id: goal.id, kind: goal.kind, action: goal.action });
+  },
+
+  openNextGoal() {
+    const goal = this._nextGoal;
+    if (!goal) return;
+    Analytics.track('next_goal_open', { id: goal.id, kind: goal.kind, action: goal.action });
+    closeModal('modalEnd');
+    this._leaveMatch();
+    if (goal.action === 'play') {
+      this._lastMode = 'solo';
+      this._pendingTrialSkin = null;
+      Analytics.track('result_replay', { source: 'next_goal', nextGoal: goal.id });
+      Analytics.track('next_goal_play', { id: goal.id });
+      this._launchSolo(null, false, true);
+      return;
+    }
+    // A result opened over the arena must not leave a stopped game canvas
+    // behind the missions/pass dialog. Return to the same home destination as
+    // the ordinary result buttons before opening the existing local system.
+    this.showPage('home');
+    if (goal.action === 'season') {
+      this.renderSeason();
+      openModal('modalSeason');
+      return;
+    }
+    this._missionTab = goal.tab || (goal.kind === 'weekly' ? 'weekly' : goal.kind === 'challenge' ? 'challenge' : 'today');
+    this.renderQuests();
+    openModal('modalQuests');
+  },
+
+  showReturnerGift(gift) {
+    if (!gift) return;
+    const names = gift.items.map((id) => {
+      const item = AdventureItem(id);
+      return item ? item.name : id;
+    });
+    $('#returnerMessage').textContent = `Your welcome-back gift includes ${gift.coins} coins and ${names.join(', ')}. ` +
+      'Try the skills in your next solo run, then use the existing missions or Local Practice Pass to keep exploring.';
+    $('#returnerItems').innerHTML = gift.items.map((id) => {
+      const item = AdventureItem(id);
+      const name = item ? item.name : id;
+      return `<div class="returner-item"><img src="assets/powerups/${escapeHtml(id)}.svg" alt=""><span><b>${escapeHtml(name)}</b><small>STARTER SKILL - NEXT SOLO RUN</small></span></div>`;
+    }).join('');
+    openModal('modalReturner');
+  },
+
+  openReturnerDestination(destination) {
+    Analytics.track('returner_gift_action', { destination });
+    closeModal('modalReturner');
+    if (destination === 'supplies') {
+      this.renderSupplies();
+      openModal('modalSupplies');
+    } else if (destination === 'season') {
+      this.renderSeason();
+      openModal('modalSeason');
+    } else {
+      this._missionTab = 'today';
+      this.renderQuests();
+      openModal('modalQuests');
+    }
+  },
+
+  skipOnboarding() {
+    const before = JSON.stringify(this.save);
+    if (!Onboarding.skip(this.save)) return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.save));
+    } catch (e) {
+      this.save = JSON.parse(before);
+      Quests.rebind(this.save);
+      this.toast('Unable to save rookie guide progress on this device. Please try again.');
+      return;
+    }
+    if (this.game) {
+      this.game.onboarding = null;
+      if (this.game.runObjective && this.game.runObjective.guided) this.game.runObjective = null;
+    }
+    $('#onboardingHud').hidden = true;
+    Analytics.track('onboarding_skipped', {});
+    this.toast('Rookie path skipped. The basic guide is available in Settings.');
   },
 
   updateResultScrollHint() {
@@ -2186,7 +2806,7 @@ const UI = {
   async shareResult() {
     if (!this._lastShareText) return;
     const message = this._lastShareText;
-    const url = `${location.origin}${location.pathname}`;
+    const url = this._lastShareUrl || `${location.origin}${location.pathname}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'SNAKE: Evolution Zone', text: message, url });
@@ -2204,6 +2824,23 @@ const UI = {
       } catch (error) { /* Show selectable text instead. */ }
     }
     $('#shareResult').textContent = `${message} ${url}`;
+    $('#shareResult').style.userSelect = 'text';
+    this.updateResultScrollHint();
+  },
+
+  async shareFriendSeed() {
+    const url = this._lastFriendShareUrl;
+    if (!url) return;
+    const message = this._lastFriendShareText || url;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(message);
+        $('#shareResult').textContent = 'Friend map and score copied to clipboard.';
+        this.updateResultScrollHint();
+        return;
+      } catch (error) { /* Show a selectable link instead. */ }
+    }
+    $('#shareResult').textContent = message;
     $('#shareResult').style.userSelect = 'text';
     this.updateResultScrollHint();
   },
@@ -2383,12 +3020,11 @@ const UI = {
     this._pendingTrialSkin = skin.id;
     if (!this.save.tutorialSeen) {
       this._rememberTutorial();
-      this._openTutorial();
+      this._openFirstGuide();
       return;
     }
-    const trial = this._pendingTrialSkin;
-    this._pendingTrialSkin = null;
-    this.startGame(trial);
+    const started = this._launchSolo(this._pendingTrialSkin);
+    if (started) this._pendingTrialSkin = null;
   },
 
   /* Celebration confetti inside the end dialog */
@@ -2536,6 +3172,13 @@ const UI = {
     $('#voiceVol').value = Math.round(this.save.voiceVol * 100);
     $('#voiceVolValue').value = `${Math.round(this.save.voiceVol * 100)}%`;
     $('#voiceVol').style.setProperty('--range-progress', `${Math.round(this.save.voiceVol * 100)}%`);
+    const analyticsToggle = $('#analyticsToggle');
+    if (analyticsToggle && window.Analytics) {
+      const granted = Analytics.consent === 'granted';
+      analyticsToggle.textContent = granted ? 'ON' : 'OFF';
+      analyticsToggle.classList.toggle('off', !granted);
+      analyticsToggle.setAttribute('aria-pressed', String(granted));
+    }
     this._applyPerf();
     $('#nameInput').value = this.save.playerName;
     $('#controlToggle').textContent = this.save.controlStyle.toUpperCase();
@@ -2594,7 +3237,7 @@ const UI = {
 /* ---------------- Small helpers ---------------- */
 function $(sel) { return document.querySelector(sel); }
 function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
-const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalConfirm']);
+const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration']);
 function syncModalScrollLock() {
   document.body.classList.toggle('modal-open', !!document.querySelector('.modal.show'));
 }

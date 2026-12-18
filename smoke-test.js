@@ -46,15 +46,17 @@ const unfreeze = (page) => page.evaluate(() => {
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-home.png' });
 
-  // Start a match (first click shows tutorial)
+  // Start a match (first click shows the illustrated rookie welcome).
   await page.click('#btnStart');
   await page.waitForTimeout(400);
-  const tutorialVisible = await page.isVisible('#modalTutorial');
-  console.log('Tutorial shown on first play:', tutorialVisible);
+  const tutorialVisible = await page.isVisible('#modalRookie');
+  console.log('Rookie guide shown on first play:', tutorialVisible);
   await page.screenshot({ path: 'test-tutorial.png' });
 
   if (tutorialVisible) {
-    await page.click('#btnTutorialOk');
+    await page.click('#btnRookieStart');
+    // Solo guided runs have a real objective briefing before the arena starts.
+    if (await page.isVisible('#modalRookie')) await page.click('#btnRookieStart');
     await page.waitForTimeout(300);
   }
 
@@ -117,6 +119,8 @@ const unfreeze = (page) => page.evaluate(() => {
   await page.click('#btnPause');
   await page.click('#btnQuit');
   await page.waitForTimeout(400);
+  // The remaining smoke checks exercise the ordinary arena, not the guided path.
+  await page.evaluate(() => __UI.skipOnboarding());
   await page.click('#page-home .home-actions [data-page="shop"]');
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-shop.png', timeout: 20000 });

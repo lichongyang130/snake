@@ -61,36 +61,187 @@ class Game {
 
     // Input trace for server-side replay validation of score submissions.
     this.trace = null;
+    // Set by UI for a regular solo run in the optional three-run rookie path.
+    // Direct game.start callers and online/challenge runs leave this null.
+    this.onboarding = null;
+    this._random = () => Math.random();
+    this.worldDirector = null;
+    this.worldEvent = null;
+    this.worldWarning = null;
+    this.worldEventLog = [];
 
     this._bindInput();
   }
 
   /* ---------------- Match lifecycle ---------------- */
-  start(region, skinId, supplies = [], challenge = null) {
+  /* Exploration is a local Solo layer. It never changes online rules or the
+   * legacy world-selection thresholds; the caller supplies an immutable copy
+   * of save progress and commits the result through the existing result flow. */
+  _initExploration(options) {
+    const enabled = !this.challenge && !!window.WorldExploration && !options.online &&
+      !options.noExploration && options.regionUnlocked !== false && !!options.explorationState;
+    if (!enabled) {
+      this.activeZone = null;
+      this.activeLevel = null;
+      this.explorationRun = null;
+      this.explorationKnownState = null;
+      this.explorationChests = [];
+      return null;
+    }
+    const source = WorldExploration.normalizeState(options.explorationState);
+    this.explorationKnownState = source;
+    const requestedLevel = enabled ? WorldExploration.getLevel(options.levelId) : null;
+    const levelAllowed = requestedLevel && requestedLevel.regionId === this.region.id &&
+      !WorldExploration.levelStatus(source, this.region.id, requestedLevel).locked;
+    const level = levelAllowed ? requestedLevel : null;
+    const requestedZone = level ? WorldExploration.getZone(this.region.id, level.zoneId)
+      : enabled && options.zoneId ? WorldExploration.getZone(this.region.id, options.zoneId) : null;
+    const heart = enabled ? WorldExploration.getZone(this.region.id, 'heart') : null;
+    const targetZone = requestedZone && WorldExploration.canEnterZone(source, this.region.id, requestedZone)
+      ? requestedZone : heart;
+    this.activeZone = targetZone || null;
+    this.activeLevel = level;
+    this.explorationRun = {
+      region: this.region.id,
+      levelId: level ? level.id : null,
+      zoneId: targetZone ? targetZone.key : null,
+      visited: [], completed: [], chests: [],
+      collected: {},
+      picked: { normal: 0, elite: 0, hidden: 0 },
+    };
+    // Entering a Solo run discovers its starting area immediately. A level
+    // starts at that area's center rather than silently playing in the heart.
+    if (targetZone) this._discoverZone(targetZone.key);
+    this.explorationChests = [];
+    if (enabled) {
+      for (const chest of WorldExploration.chests(this.region.id)) {
+        if (WorldExploration.has(source, 'chests', chest.id)) continue;
+        this.explorationChests.push({ ...chest, x: chest.x * this.world.size, y: chest.y * this.world.size,
+          opened: false, revealed: false });
+      }
+    }
+    return this.explorationRun;
+  }
+
+  _discoverZone(zoneKey) {
+    if (!window.WorldExploration || !this.explorationRun || this.explorationRun.visited.includes(zoneKey)) return false;
+    const zone = WorldExploration.getZone(this.region.id, zoneKey);
+    if (!zone || !WorldExploration.canEnterZone(this.explorationKnownState, this.region.id, zone)) return false;
+    this.explorationRun.visited.push(zoneKey);
+    WorldExploration.add(this.explorationKnownState, 'visited', zoneKey);
+    if (this.hooks.toast) this.hooks.toast(`REGION DISCOVERED: ${zone.name}`);
+    if (this.hooks.onExploration) this.hooks.onExploration('visited', zoneKey);
+    return true;
+  }
+
+  _updateExploration() {
+    if (!window.WorldExploration || !this.explorationRun || !this.player || !this.player.alive) return;
+    const P = this.player;
+    let zone = WorldExploration.zoneAt(this.region.id, P.x, P.y, this.world.size);
+    if (zone && zone.regionId === this.region.id &&
+      WorldExploration.canEnterZone(this.explorationKnownState, this.region.id, zone)) {
+      this._discoverZone(zone.key);
+      this.activeZone = zone;
+    }
+    for (const chest of this.explorationChests) {
+      if (chest.opened) continue;
+      const activeHidden = this.activeLevel && this.activeLevel.type === 'hidden' &&
+        this.activeLevel.zoneKey === chest.zoneKey;
+      const revealed = chest.revealed || this.explorationRun.visited.includes(chest.zoneKey) || activeHidden;
+      if (!revealed) continue;
+      chest.revealed = true;
+      const radius = P.pickupRadius() + 24;
+      if ((P.x - chest.x) ** 2 + (P.y - chest.y) ** 2 > radius * radius) continue;
+      chest.opened = true;
+      this.explorationRun.chests.push(chest.id);
+      WorldExploration.add(this.explorationKnownState, 'chests', chest.id);
+      if (this.hooks.onExploration) this.hooks.onExploration('chests', chest.id);
+      const reward = chest.reward || 10;
+      if (this.adventure) this.adventure.coins += reward;
+      if (this.hooks.onCoinPickup) this.hooks.onCoinPickup(reward);
+      if (this.hooks.toast) this.hooks.toast(`HIDDEN CHEST FOUND! +${reward} COINS`);
+      if (window.Effects) Effects.text(chest.x, chest.y - 30, `+${reward}`, '#ffe148', 18);
+      if (window.AudioSys) AudioSys.coin();
+    }
+    if (!this.activeLevel || WorldExploration.has({ completed: this.explorationRun.completed }, 'completed', this.activeLevel.id)) return;
+    const type = this.activeLevel.type;
+    let complete = false;
+    if (type === 'normal' || type === 'elite' || type === 'hidden') {
+      complete = this.explorationRun.picked[type] >= this.activeLevel.target;
+    } else if (type === 'boss') complete = this.bossKills > 0;
+    if (!complete) return;
+    this.explorationRun.completed.push(this.activeLevel.id);
+    if (this.hooks.toast) this.hooks.toast(`${this.activeLevel.name.toUpperCase()} COMPLETE!`);
+  }
+
+  _drawExplorationChests(ctx) {
+    if (!this.explorationChests) return;
+    for (const chest of this.explorationChests) {
+      if (chest.opened || (!chest.revealed && !this.explorationRun.visited.includes(chest.zoneKey) &&
+        !(this.activeLevel && this.activeLevel.type === 'hidden' && this.activeLevel.zoneKey === chest.zoneKey))) continue;
+      const bob = Math.sin(this.elapsed * 3 + chest.x) * 4;
+      ctx.save();
+      ctx.translate(chest.x, chest.y + bob);
+      ctx.fillStyle = '#6d421f'; ctx.strokeStyle = '#ffe17b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(-19, -12, 38, 25, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f3bd45'; ctx.fillRect(-20, -5, 40, 6);
+      ctx.fillStyle = '#fff1a6'; ctx.fillRect(-3, -3, 6, 10);
+      ctx.restore();
+    }
+  }
+
+  start(region, skinId, supplies = [], challenge = null, options = {}) {
     this._resetInput();
     this.region = region;
     // The challenge is pinned to its start date and never affects online play.
     this.challenge = challenge ? { ...challenge } : null;
+    this.runOptions = options && typeof options === 'object' ? { ...options } : {};
+    const requestedSeed = typeof this.runOptions.seed === 'string'
+      ? this.runOptions.seed.trim().slice(0, 64) : '';
+    const dailySeed = this.challenge && this.challenge.date ? `daily-${this.challenge.date}` : '';
+    const seed = requestedSeed || dailySeed || Math.random().toString(36).slice(2, 10);
+    this.runSeed = seed;
+    this.friendSeed = requestedSeed || null;
+    // Ordinary runs retain the original Math.random behavior. Explicit friend
+    // seeds and daily challenges use a local, reproducible gameplay RNG.
+    this._random = requestedSeed || dailySeed
+      ? (window.WorldModes ? WorldModes.seededRandom(seed) : () => Math.random())
+      : () => Math.random();
+    this.trace = { seed, events: [], partial: false, region: region.id, worldSeed: seed };
+    this.exploration = this._initExploration(this.runOptions || {});
     this.foods = [];
     this.snakes = [];
     this.boss = null;
     this.world.boss = null;
     this.bossSpawned = false;
     this.elapsed = 0;
-    this.trace = { seed: Math.random().toString(36).slice(2, 10), events: [], partial: false };
     // Daily challenge runs stay deterministic; field events are for regular
     // solo adventures only and never affect online or replay-scored matches.
     const fieldEventConfig = GameConfig.fieldEvents || {};
     this.fieldEvents = !this.challenge && fieldEventConfig.enabled !== false && window.FieldEvents
       ? new FieldEvents.Director(this.trace.seed, fieldEventConfig) : null;
     this.fieldEvent = null;
+    this.worldMechanic = window.WorldModes ? WorldModes.mechanic(region.id) : null;
+    this.worldDirector = !this.challenge && window.WorldModes
+      ? new WorldModes.Director(seed, region.id) : null;
+    this.worldEvent = null;
+    this.worldWarning = null;
+    this.worldEventLog = [];
     const objectiveConfig = GameConfig.runObjectives || {};
-    this.runObjective = !this.challenge && objectiveConfig.enabled !== false && window.RunObjectives
-      ? new RunObjectives.Objective(this.trace.seed) : null;
+    const guidedStep = this.onboarding && !this.challenge && window.Onboarding
+      ? window.Onboarding.STEPS[Number(this.onboarding.step) - 1] : null;
+    // Guided objectives are required even when optional run goals are disabled;
+    // otherwise a player could never complete the first-run path.
+    this.runObjective = !this.challenge && (objectiveConfig.enabled !== false || guidedStep) && window.RunObjectives
+      ? new RunObjectives.Objective(this.trace.seed, guidedStep ? { ...guidedStep, reward: 0 } : null, this.region.id) : null;
+    if (this.onboarding && !this.challenge) {
+      this.onboarding = { ...this.onboarding, runId: this.trace.seed };
+    } else this.onboarding = null;
     this.comboCount = 0;
     this.comboBest = 0;
     this._lastComboAt = -Infinity;
     this._comboPaid = new Set();
+    this._goldenPaid = new Set();
     this.evolutions = 0;
     this.bossKills = 0;
     this.rivalKills = 0;
@@ -106,8 +257,9 @@ class Game {
     this._dying = 0;
     this._deathSummary = null;
 
-    const cx = this.world.size / 2;
-    this.player = new Snake(cx, cx, 0, {
+    const cx = this.activeZone ? this.activeZone.x * this.world.size : this.world.size / 2;
+    const cy = this.activeZone ? this.activeZone.y * this.world.size : this.world.size / 2;
+    this.player = new Snake(cx, cy, 0, {
       name: 'You', skin: skinId, isPlayer: true,
       color: '#4fc9ff', lengthSegs: GameConfig.snake.startSegs,
     });
@@ -116,13 +268,13 @@ class Game {
     const skins = Sprites.skinDefs.map(s => s.id);
     const colors = Sprites.skinDefs.map(s => s.hue);
     for (let i = 0; i < GameConfig.bots.count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 500 + Math.random() * 1200;
+      const a = this._random() * Math.PI * 2;
+      const r = 500 + this._random() * 1200;
       const segs = GameConfig.snake.botSegsMin +
-        Math.random() * (GameConfig.snake.botSegsMax - GameConfig.snake.botSegsMin);
+        this._random() * (GameConfig.snake.botSegsMax - GameConfig.snake.botSegsMin);
       const s = new Snake(
-        cx + Math.cos(a) * r, cx + Math.sin(a) * r,
-        Math.random() * Math.PI * 2,
+        cx + Math.cos(a) * r, cy + Math.sin(a) * r,
+        this._random() * Math.PI * 2,
         {
           name: BOT_NAMES[i % BOT_NAMES.length],
           skin: skins[(i + 1) % skins.length],
@@ -136,7 +288,10 @@ class Game {
     this.world.adventure = this.adventure;
     for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
     Effects.spawnRing(this.player.x, this.player.y, '#4fc9ff');
-    if (window.Analytics) Analytics.gameStart(this.region.id, skinId);
+    if (window.Analytics) Analytics.gameStart(this.region.id, skinId, {
+      mode: this.challenge ? 'challenge' : 'solo',
+      guideStep: this.onboarding ? this.onboarding.step : null,
+    });
     this.hexPattern = Sprites.buildHexPattern(this.ctx, region.base, region.line);
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
@@ -416,15 +571,19 @@ class Game {
       if (this.comboCount && this.elapsed - this._lastComboAt > comboWindow) {
         this.comboCount = 0;
         this._comboPaid.clear();
+        this._goldenPaid.clear();
       }
     }
+    this._updateWorldDirector();
     this._updateFieldEvents();
+    this._updateExploration();
     this._steerPlayer(dt);
     this._recordTrace();
+    this._applyWorldPhysics(dt);
 
     for (const s of this.snakes) {
       if (s.isPlayer) continue;
-      updateBotAI(s, this.world, dt, this.foods, this.snakes);
+      updateBotAI(s, this.world, dt, this.foods, this.snakes, this._random);
     }
     for (const s of this.snakes) {
       const wasBoost = s.boosting;
@@ -437,7 +596,7 @@ class Game {
         const d = GameConfig.food.boostDrop;
         this.foods.push({
           x: tail.x, y: tail.y, r: d.r, value: d.value, score: d.score, glow: 3,
-          phase: Math.random() * Math.PI * 2,
+          phase: this._random() * Math.PI * 2,
         });
         // Boost afterimage sparks at the tail
         if (s.boostSmooth > 0.25) {
@@ -462,7 +621,7 @@ class Game {
     const bossAt = this.challenge && this.challenge.id === 'shadow' ? 650 : this.region.bossAt;
     if (!this.bossSpawned && this.player.score >= bossAt) {
       this.bossSpawned = true;
-      const a = Math.random() * Math.PI * 2;
+      const a = this._random() * Math.PI * 2;
       const bx = Math.max(120, Math.min(this.world.size - 120, this.player.x + Math.cos(a) * 560));
       const by = Math.max(120, Math.min(this.world.size - 120, this.player.y + Math.sin(a) * 560));
       // Alternate bosses per world: odd worlds (Candy Garden, Enchanted
@@ -471,7 +630,7 @@ class Game {
       const regionIndex = Math.max(0, REGIONS.findIndex((r) => r.id === this.region.id));
       const useHawk = !(this.challenge && this.challenge.id === 'shadow') && regionIndex % 2 === 1;
       this.bossType = useHawk ? 'storm-hawk' : 'shadow-serpent';
-      this.boss = useHawk ? new HawkBoss(bx, by) : new Boss(bx, by);
+      this.boss = useHawk ? new HawkBoss(bx, by, this._random) : new Boss(bx, by);
       this.world.boss = this.boss;
       // The live boss meter announces the encounter without a large toast
       // covering the player during the first moments of the fight.
@@ -497,14 +656,14 @@ class Game {
       if (!s.alive && !s.isPlayer) {
         s.respawnTimer = (s.respawnTimer || GameConfig.bots.respawnDelay) - dt;
         if (s.respawnTimer <= 0) {
-          const a = Math.random() * Math.PI * 2;
-          const r = 600 + Math.random() * 1100;
+          const a = this._random() * Math.PI * 2;
+          const r = 600 + this._random() * 1100;
           const segs = GameConfig.snake.botSegsMin +
-            Math.random() * (GameConfig.snake.botSegsMax - GameConfig.snake.botSegsMin) * 0.6;
+            this._random() * (GameConfig.snake.botSegsMax - GameConfig.snake.botSegsMin) * 0.6;
           const fresh = new Snake(
             Math.max(150, Math.min(this.world.size - 150, this.player.x + Math.cos(a) * r)),
             Math.max(150, Math.min(this.world.size - 150, this.player.y + Math.sin(a) * r)),
-            Math.random() * Math.PI * 2,
+            this._random() * Math.PI * 2,
             { name: s.name, skin: s.skin, color: s.color, lengthSegs: segs });
           Object.assign(s, fresh);
         }
@@ -558,10 +717,102 @@ class Game {
     }
   }
 
+  _updateWorldDirector() {
+    if (!this.worldDirector || !this.player || !this.player.alive) return;
+    if (this.worldEvent && Number.isFinite(this.worldEvent.endAt) && this.elapsed >= this.worldEvent.endAt) {
+      this.worldEvent = null;
+    }
+    const events = this.worldDirector.update(this.elapsed);
+    for (const event of events) {
+      if (event.type === 'warning') {
+        this.worldWarning = event;
+        if (this.hooks.toast) this.hooks.toast(`WARNING: ${event.title} in ${Math.max(0, Math.ceil(event.startAt - this.elapsed))}s`);
+        if (this.hooks.onWorldEvent) this.hooks.onWorldEvent(event, 'warning');
+        continue;
+      }
+      if (event.type === 'end') {
+        if (this.worldEvent && this.worldEvent.id === event.id) this.worldEvent = null;
+        if (this.hooks.onWorldEvent) this.hooks.onWorldEvent(event, 'end');
+        continue;
+      }
+      this.worldWarning = null;
+      this.worldEvent = event;
+      this.worldEventLog.push({ id: event.id, title: event.title, at: Math.floor(this.elapsed) });
+      this.worldEventLog = this.worldEventLog.slice(-12);
+      const items = this.worldDirector.makeTrail(event, this.player, this.world.size);
+      this._addWorldPickups(items);
+      if (event.id === 'rival-rush') this._spawnRivalRush();
+      if (this.hooks.toast && event.type !== 'trail') this.hooks.toast(`${event.title}! ${event.message}`);
+      if (this.hooks.onWorldEvent) this.hooks.onWorldEvent(event, 'start');
+    }
+  }
+
+  _addWorldPickups(items) {
+    if (!this.adventure || !Array.isArray(items) || !items.length) return;
+    const available = Math.max(0, 24 - this.adventure.items.length);
+    this.adventure.items.push(...items.slice(0, available));
+  }
+
+  _spawnRivalRush() {
+    if (!this.player || !this.player.alive || !this.snakes) return;
+    const count = Math.min(2, Math.max(0, 16 - this.snakes.length));
+    for (let index = 0; index < count; index++) {
+      const angle = this._random() * Math.PI * 2;
+      const distance = 650 + this._random() * 250;
+      const skins = Sprites.skinDefs.map((skin) => skin.id);
+      const snake = new Snake(
+        Math.max(150, Math.min(this.world.size - 150, this.player.x + Math.cos(angle) * distance)),
+        Math.max(150, Math.min(this.world.size - 150, this.player.y + Math.sin(angle) * distance)),
+        angle + Math.PI,
+        { name: `Rush ${index + 1}`, skin: skins[(this.snakes.length + index) % skins.length],
+          color: '#ff9fba', lengthSegs: 26 });
+      snake.spawnGuard = 2;
+      this.snakes.push(snake);
+    }
+  }
+
+  _applyWorldPhysics(dt) {
+    if (!this.worldDirector || this.region.id !== 'abyss' || !window.WorldModes) return;
+    const gust = WorldModes.wind(this.region.id, this.runSeed, this.elapsed);
+    for (const snake of this.snakes) {
+      if (!snake.alive) continue;
+      snake.x += gust.x * dt;
+      snake.y += gust.y * dt;
+    }
+  }
+
+  _worldBounds() {
+    if (this.worldDirector && window.WorldModes) {
+      const regional = WorldModes.bounds(this.region.id, this.elapsed, this.world.size);
+      if (regional) return regional;
+    }
+    return window.Arena
+      ? Arena.bounds(GameConfig, this.elapsed, this.world.size)
+      : { minX: 30, minY: 30, maxX: this.world.size - 30, maxY: this.world.size - 30 };
+  }
+
+  recordWorldPickup(item) {
+    if (!this.worldDirector || !item || !item.worldEvent) return null;
+    if (this.runObjective && ['meadow-golden', 'forest-firefly'].includes(this.runObjective.id)) {
+      this.recordRunObjective('collect', 1);
+    }
+    const chain = this.worldDirector.collect(item);
+    if (!chain) return null;
+    if (this.adventure) this.adventure.coins += chain.bonus;
+    if (this.hooks.onCoinPickup) this.hooks.onCoinPickup(chain.bonus);
+    if (this.hooks.toast) this.hooks.toast(`${this.worldMechanic.name} CHAIN COMPLETE! +${chain.bonus} COINS`);
+    if (window.AudioSys) AudioSys.coin();
+    return chain;
+  }
+
   recordRunObjective(type, amount = 1) {
     if (!this.runObjective) return false;
     const completed = this.runObjective.record(type, amount);
-    if (completed && this.hooks.toast) this.hooks.toast(`RUN GOAL COMPLETE! +${this.runObjective.reward} COINS`);
+    if (completed && this.hooks.toast) {
+      this.hooks.toast(this.runObjective.guided
+        ? `GUIDE GOAL COMPLETE! ${this.runObjective.title}`
+        : `RUN GOAL COMPLETE! +${this.runObjective.reward} COINS`);
+    }
     return completed;
   }
 
@@ -581,20 +832,39 @@ class Game {
       if (window.AudioSys) AudioSys.coin();
       if (this.hooks.toast) this.hooks.toast(`${this.comboCount} FOOD COMBO! +${reward} COINS`);
     }
+    // Sunny Meadow's signature: while a golden trail is active, every three
+    // consecutive foods pays a small local chain bonus. The existing combo
+    // milestones remain unchanged on every other world.
+    const goldenEventId = this.worldEvent ? String(this.worldEvent.id || '') : '';
+    const goldenTrail = this.region.id === 'meadow' && this.worldEvent &&
+      (this.worldEvent.type === 'trail' || goldenEventId === 'food-surge' ||
+        goldenEventId === 'world-burst' || goldenEventId.startsWith('trail-'));
+    if (goldenTrail) {
+      this._goldenPaid = this._goldenPaid || new Set();
+      const chainStep = Math.floor(this.comboCount / 3) * 3;
+      if (chainStep > 0 && !this._goldenPaid.has(chainStep)) {
+        this._goldenPaid.add(chainStep);
+        const bonus = 2 + chainStep / 3;
+        if (this.adventure) this.adventure.coins += bonus;
+        if (this.hooks.onCoinPickup) this.hooks.onCoinPickup(bonus);
+        if (this.hooks.toast) this.hooks.toast(`GOLDEN CHAIN x${chainStep}! +${bonus} COINS`);
+        if (window.AudioSys) AudioSys.coin();
+      }
+    }
   }
 
   _spawnFood() {
     const F = GameConfig.food;
-    const big = Math.random() < F.bigChance;
+    const big = this._random() < F.bigChance;
     const spec = big ? F.big : F.small;
     this.foods.push({
-      x: 60 + Math.random() * (this.world.size - 120),
-      y: 60 + Math.random() * (this.world.size - 120),
+      x: 60 + this._random() * (this.world.size - 120),
+      y: 60 + this._random() * (this.world.size - 120),
       r: spec.r,
       value: spec.value,
       score: spec.score,
-      glow: Math.floor(Math.random() * Sprites.foodGlows.length),
-      phase: Math.random() * Math.PI * 2,
+      glow: Math.floor(this._random() * Sprites.foodGlows.length),
+      phase: this._random() * Math.PI * 2,
     });
   }
 
@@ -634,6 +904,20 @@ class Game {
           s.grow(f.value * growth);
           s.score += f.score * score;
           if (s.isPlayer) {
+            if (this.explorationRun && window.WorldExploration) {
+              const zone = WorldExploration.zoneAt(this.region.id, f.x, f.y, this.world.size);
+              if (zone) {
+                this._discoverZone(zone.key);
+                if (this.activeLevel && this.activeLevel.zoneId === zone.id) {
+                  const kind = this.activeLevel.type === 'boss' ? 'elite' : this.activeLevel.type;
+                  if (['normal', 'elite', 'hidden'].includes(kind) && !f.explorationCounted) {
+                    f.explorationCounted = true;
+                    this.explorationRun.picked[kind] = (this.explorationRun.picked[kind] || 0) + 1;
+                    this.explorationRun.collected[f.id || `${f.x}:${f.y}`] = 1;
+                  }
+                }
+              }
+            }
             Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
             if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
             if (window.Quests) Quests.event('eat', 1);
@@ -691,10 +975,9 @@ class Game {
       }
     }
 
-    // Out of bounds (moving-wall modifier slides these edges when enabled)
-    const wall = window.Arena
-      ? Arena.bounds(GameConfig, this.elapsed, this.world.size)
-      : { minX: 30, minY: 30, maxX: this.world.size - 30, maxY: this.world.size - 30 };
+    // Out of bounds (regional mechanics and the optional modifier share one
+    // authoritative rectangle for collision and rendering).
+    const wall = this._worldBounds();
     for (const s of this.snakes) {
       if (!s.alive) continue;
       if (s.x < wall.minX || s.y < wall.minY || s.x > wall.maxX || s.y > wall.maxY) {
@@ -777,11 +1060,11 @@ class Game {
     for (let i = 2; i < victim.trail.length; i += 3) {
       const p = victim.trail[i];
       this.foods.push({
-        x: p.x + (Math.random() - 0.5) * 14,
-        y: p.y + (Math.random() - 0.5) * 14,
+        x: p.x + (this._random() - 0.5) * 14,
+        y: p.y + (this._random() - 0.5) * 14,
         r: D.r, value: D.value, score: D.score,
-        glow: Math.floor(Math.random() * Sprites.foodGlows.length),
-        phase: Math.random() * Math.PI * 2,
+        glow: Math.floor(this._random() * Sprites.foodGlows.length),
+        phase: this._random() * Math.PI * 2,
       });
     }
     if (killer && killer.alive) {
@@ -853,11 +1136,11 @@ class Game {
     const D = GameConfig.food.bossDrop;
     for (let i = 0; i < GameConfig.food.bossDropCount; i++) {
       this.foods.push({
-        x: B.x + (Math.random() - 0.5) * 220,
-        y: B.y + (Math.random() - 0.5) * 220,
+        x: B.x + (this._random() - 0.5) * 220,
+        y: B.y + (this._random() - 0.5) * 220,
         r: D.r, value: D.value, score: D.score,
-        glow: Math.floor(Math.random() * Sprites.foodGlows.length),
-        phase: Math.random() * Math.PI * 2,
+        glow: Math.floor(this._random() * Sprites.foodGlows.length),
+        phase: this._random() * Math.PI * 2,
       });
     }
     if (this.hooks.onBoss) this.hooks.onBoss(false);
@@ -887,7 +1170,21 @@ class Game {
       itemsUsed: this.adventure ? this.adventure.itemsUsed : 0,
       challenge: this.challenge ? { id: this.challenge.id, date: this.challenge.date } : null,
       objective: this.runObjective ? this.runObjective.snapshot() : null,
+      onboarding: this.onboarding && !this.challenge ? { ...this.onboarding } : null,
       comboBest: this.comboBest,
+      region: this.region ? this.region.id : 'meadow',
+      exploration: this.explorationRun ? {
+        region: this.explorationRun.region, levelId: this.explorationRun.levelId,
+        zoneId: this.explorationRun.zoneId, visited: this.explorationRun.visited.slice(),
+        completed: this.explorationRun.completed.slice(), chests: this.explorationRun.chests.slice(),
+      } : null,
+      world: this.worldMechanic ? {
+        id: this.worldMechanic.id, name: this.worldMechanic.name,
+        mechanic: this.worldMechanic.id, description: this.worldMechanic.description,
+      } : null,
+      worldEvents: this.worldEventLog ? this.worldEventLog.slice() : [],
+      runSeed: this.runSeed || (this.trace && this.trace.seed) || '',
+      friendSeed: this.friendSeed || null,
       mode: 'solo',
     };
   }
@@ -997,6 +1294,61 @@ class Game {
     ctx.restore();
   }
 
+  _drawWorldMechanics(ctx) {
+    if (!this.worldDirector || !this.region || !window.WorldModes) return;
+    const mechanic = this.worldMechanic;
+    if (this.adventure) {
+      ctx.save();
+      ctx.strokeStyle = mechanic.color;
+      ctx.lineWidth = 3;
+      for (const item of this.adventure.items) {
+        if (!item.worldEvent) continue;
+        const pulse = 18 + Math.sin(this.elapsed * 5 + (item.phase || 0)) * 4;
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath(); ctx.arc(item.x, item.y, pulse, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (this.region.id === 'abyss') {
+      const gust = WorldModes.wind(this.region.id, this.runSeed, this.elapsed);
+      ctx.save();
+      ctx.strokeStyle = '#e8fbff';
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.32;
+      for (let index = 0; index < 9; index++) {
+        const x = this.cam.x - 700 + ((index * 173 + this.elapsed * gust.strength * 4) % 1400);
+        const y = this.cam.y - 500 + index * 115;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + gust.x * 5, y + gust.y * 5); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (this.region.id === 'factory') {
+      ctx.save();
+      ctx.fillStyle = '#efffc4';
+      for (let index = 0; index < 14; index++) {
+        const x = this.cam.x + Math.sin(index * 91 + this.elapsed * 0.7) * 520;
+        const y = this.cam.y + Math.cos(index * 57 + this.elapsed * 0.9) * 360;
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin(this.elapsed * 3 + index);
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawWorldAtmosphere(ctx, w, h) {
+    if (!this.worldDirector || this.region.id !== 'factory' || !window.WorldModes) return;
+    const alpha = WorldModes.mist(this.region.id, this.elapsed);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const gradient = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18,
+      w / 2, h / 2, Math.max(w, h) * 0.72);
+    gradient.addColorStop(0, 'rgba(20,50,35,0)');
+    gradient.addColorStop(1, `rgba(20,50,35,${alpha})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
   _draw() {
     // Stage 2 render seam: with the flag on, the overlay layer paints the
     // frame from this same state and the 2D draw is skipped entirely.
@@ -1062,13 +1414,16 @@ class Game {
       ctx.restore();
     }
     if (this.adventure) this.adventure.drawFloor(ctx);
+    this._drawExplorationChests(ctx);
+    this._drawWorldMechanics(ctx);
 
-    // Arena border (moving walls draw danger bands + a live inset frame)
-    const movingWalls = window.Arena && Arena.isEnabled(GameConfig);
-    const wallBounds = movingWalls ? Arena.bounds(GameConfig, this.elapsed, this.world.size) : null;
+    // Arena border (regional mechanics and moving walls draw danger bands).
+    const wallBounds = this._worldBounds();
+    const movingWalls = !!wallBounds && (wallBounds.kind === 'moving' || wallBounds.kind === 'tide' ||
+      (window.Arena && Arena.isEnabled(GameConfig)));
     ctx.strokeStyle = this.region.vignette;
     ctx.lineWidth = 26;
-    if (wallBounds) {
+    if (movingWalls) {
       ctx.save();
       ctx.globalAlpha = 0.3;
       ctx.fillStyle = '#ff5a4f';
@@ -1119,6 +1474,7 @@ class Game {
       ctx.fillStyle = this._vigGrad;
       ctx.fillRect(0, 0, w, h);
     }
+    this._drawWorldAtmosphere(ctx, w, h);
   }
 
   /* Catmull-Rom smoothing: resample the trail into a dense curved path */

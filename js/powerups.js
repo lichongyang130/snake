@@ -65,9 +65,12 @@ class AdventurePowerups {
   }
 
   has(id) { return !!this.effects[id] && this.effects[id].remaining > 0; }
+  _random() {
+    return this.game && typeof this.game._random === 'function' ? this.game._random() : Math.random();
+  }
   _roll(skillOnly = false) {
     const list = AdventureCatalog.filter((item) => !skillOnly || item.type === 'skill');
-    let choice = Math.random() * list.reduce((sum, item) => sum + item.weight, 0);
+    let choice = this._random() * list.reduce((sum, item) => sum + item.weight, 0);
     for (const item of list) {
       choice -= item.weight;
       if (choice <= 0) return item.id;
@@ -78,20 +81,20 @@ class AdventurePowerups {
   _put(id, x, y, life = 36) {
     const margin = 100, size = this.game.world.size;
     this.items.push({ id, x: Math.max(margin, Math.min(size - margin, x)),
-      y: Math.max(margin, Math.min(size - margin, y)), life, phase: Math.random() * Math.PI * 2 });
+      y: Math.max(margin, Math.min(size - margin, y)), life, phase: this._random() * Math.PI * 2 });
   }
 
   spawnRandom() {
     if (this.items.filter((item) => item.id !== 'chest').length >= 9) return;
     const p = this.game.player;
-    const angle = p.angle + (Math.random() - 0.5) * 2.8;
-    const distance = 280 + Math.random() * 650;
+    const angle = p.angle + (this._random() - 0.5) * 2.8;
+    const distance = 280 + this._random() * 650;
     this._put(this._roll(), p.x + Math.cos(angle) * distance, p.y + Math.sin(angle) * distance);
   }
 
   _spawnChest() {
     if (this.items.some((item) => item.id === 'chest')) return;
-    const zone = this.hazards[Math.floor(Math.random() * this.hazards.length)];
+    const zone = this.hazards[Math.floor(this._random() * this.hazards.length)];
     this._put('chest', zone.x, zone.y, 45);
   }
 
@@ -111,15 +114,18 @@ class AdventurePowerups {
     if (this.game.hooks.toast) this.game.hooks.toast(message || item.name);
   }
 
-  _collected(item) {
+  _collected(item, sourceItem = null) {
     this.itemsCollected++;
-    if (this.game.recordRunObjective) this.game.recordRunObjective('collect', 1);
+    const worldCollectionGoal = this.game.runObjective &&
+      ['meadow-golden', 'forest-firefly'].includes(this.game.runObjective.id);
+    if (this.game.recordRunObjective && !worldCollectionGoal) this.game.recordRunObjective('collect', 1);
     if (this.game.hooks.onItem) this.game.hooks.onItem(item.id, 'collect', item.type === 'instant');
     if (window.Quests) Quests.event('collect', 1);
     if (window.Analytics) Analytics.track('item_collect', { item: item.id });
+    if (sourceItem && this.game.recordWorldPickup) this.game.recordWorldPickup(sourceItem);
   }
 
-  collect(id) {
+  collect(id, sourceItem = null) {
     const item = AdventureItem(id);
     const p = this.game.player;
     if (!item || !p.alive) return false;
@@ -142,9 +148,10 @@ class AdventurePowerups {
       p.growthPulse = 0.7;
       this._feedback(item, 'Growth Mushroom +15 length');
     } else if (id === 'coin') {
-      this.coins += 5;
-      if (this.game.hooks.onCoinPickup) this.game.hooks.onCoinPickup(5);
-      this._feedback(item, '+5 coins banked');
+      const coinValue = sourceItem && Number.isFinite(sourceItem.coinValue) ? sourceItem.coinValue : 5;
+      this.coins += coinValue;
+      if (this.game.hooks.onCoinPickup) this.game.hooks.onCoinPickup(coinValue);
+      this._feedback(item, `+${coinValue} coins banked`);
     } else if (id === 'crystal') {
       p.grow(12);
       p.score += 60;
@@ -155,7 +162,7 @@ class AdventurePowerups {
       this._effect(id);
       this._feedback(item, 'Lucky Star - double food growth!');
     }
-    this._collected(item);
+    this._collected(item, sourceItem);
     return true;
   }
 
@@ -304,7 +311,7 @@ class AdventurePowerups {
 
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      this.spawnTimer = g.challenge && g.challenge.id === 'treasure' ? 2.5 + Math.random() : 5 + Math.random() * 2;
+      this.spawnTimer = g.challenge && g.challenge.id === 'treasure' ? 2.5 + this._random() : 5 + this._random() * 2;
       this.spawnRandom();
     }
     this.chestTimer -= dt;
@@ -314,8 +321,8 @@ class AdventurePowerups {
       item.life -= dt;
       if (item.life <= 0) { this.items.splice(i, 1); continue; }
       if (Math.hypot(item.x - p.x, item.y - p.y) < p.radius + (item.id === 'chest' ? 32 : 24)) {
-        const reward = item.id === 'chest' ? (Math.random() < 0.5 ? 'giant' : 'evolution') : item.id;
-        if (this.collect(reward)) {
+        const reward = item.id === 'chest' ? (this._random() < 0.5 ? 'giant' : 'evolution') : item.id;
+        if (this.collect(reward, item)) {
           if (item.id === 'chest') {
             Effects.ring(item.x, item.y, '#ffe48c', 115);
             this.chestTimer = 25;

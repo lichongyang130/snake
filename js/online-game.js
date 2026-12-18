@@ -79,6 +79,7 @@ class OnlineGame extends Game {
     this.focusInput();
 
     const welcome = await NetClient.connect({ name, skin: skinId, ...options });
+    if (window.Analytics) Analytics.gameStart(this.region.id, skinId, { mode: 'online' });
     if (this.hooks.toast) this.hooks.toast('Online: connected - good luck!');
     if (window.AudioSys) AudioSys.init();
     return welcome;

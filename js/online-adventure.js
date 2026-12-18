@@ -141,7 +141,7 @@ class OnlineAdventureGame extends OnlineGame {
 
     this._beginLoop();
     this.focusInput();
-    if (window.Analytics) Analytics.gameStart(this.region.id, skin);
+    if (window.Analytics) Analytics.gameStart(this.region.id, skin, { mode: 'online' });
     if (window.AudioSys) AudioSys.init();
 
     const welcome = await NetClient.connectAdventure({
