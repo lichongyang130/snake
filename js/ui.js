@@ -900,6 +900,43 @@ const UI = {
     const home = $('#page-home'), shop = $('#page-shop');
     let frame = 0, last = 0;
     const isStatic = () => this.save.perf || (motion && motion.matches);
+    const mascot = home.querySelector('.mascot-motion');
+    const snack = mascot.querySelector('.magic-snack');
+    const stories = ['mushroom', 'crystal', 'comet'];
+    let story = 0;
+    snack.addEventListener('animationiteration', () => {
+      story = (story + 1) % stories.length;
+      const id = stories[story];
+      mascot.dataset.story = id;
+      snack.setAttribute('href', `assets/powerups/${id}.svg`);
+    });
+    home.addEventListener('click', (event) => {
+      if (isStatic() || event.target.closest('button,a') || !mascot?.animate ||
+          mascot.parentElement.classList.contains('lobby-3d')) return;
+      const target = snack.getBoundingClientRect();
+      if (target.width > 8 && event.clientX >= target.left && event.clientX <= target.right &&
+          event.clientY >= target.top && event.clientY <= target.bottom) {
+        // Jump the synchronized story layers to the beginning of the bite.
+        for (const anim of mascot.getAnimations({ subtree: true })) {
+          if (/^(home-breathe|snack-)/.test(anim.animationName)) anim.currentTime = 1520;
+        }
+        AudioSys.transformCue(false);
+        return;
+      }
+      const box = mascot.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width;
+      const y = (event.clientY - box.top) / box.height;
+      if (x < 0.4 || x > 1 || y < 0.1 || y > 0.7) return;
+      mascot.animate([{translate:'0 0'}, {translate:'0 -7%'}, {translate:'0 0'}],
+        {duration: 420, easing: 'ease-out'});
+      AudioSys.click();
+      const heart = document.createElement('span');
+      heart.textContent = '♥';
+      heart.style.cssText = `position:absolute;left:${x * 100}%;top:${y * 100}%;color:#ff5986;font-size:38px;text-shadow:0 2px white`;
+      mascot.append(heart);
+      heart.animate([{transform:'translateY(0)'}, {transform:'translateY(-80px)', opacity:0}],
+        {duration: 720}).onfinish = () => heart.remove();
+    });
     const hasPreview = () => home.classList.contains('active') || shop.classList.contains('active');
     const paint = (phase) => {
       if (home.classList.contains('active')) {

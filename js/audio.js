@@ -253,6 +253,11 @@ window.AudioSys = {
     osc.stop(t0 + dur + 0.02);
   },
 
+  transformCue(giant) {
+    if (giant) this._tone(160, 0.42, { slide: -105, vol: 0.28 });
+    const notes = giant ? [196, 294, 392, 587] : [523, 659, 784, 1046];
+    notes.forEach((f, i) => this._tone(f, 0.19, { delay: i * 0.065, slide: 45, vol: 0.12 }));
+  },
   click()  { this._tone(660, 0.05, { type: 'triangle', vol: 0.12 }); },
   eat()    { this._tone(520 + Math.random() * 260, 0.07, { type: 'triangle', vol: 0.10 }); },
   kill()   {
