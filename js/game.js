@@ -87,6 +87,9 @@ class Game {
     const objectiveConfig = GameConfig.runObjectives || {};
     this.runObjective = !this.challenge && objectiveConfig.enabled !== false && window.RunObjectives
       ? new RunObjectives.Objective(this.trace.seed) : null;
+    this.reduceMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.feverUntil = 0;
+    this.lastPop = -1;
     this.comboCount = 0;
     this.comboBest = 0;
     this._lastComboAt = -Infinity;
@@ -457,6 +460,7 @@ class Game {
     if (this.paused) return;
     this._magnetPull(dt);
     this._eatFood();
+    this._updateRegalia();
 
     // A daily solo rule can summon the same boss earlier, without changing the world.
     const bossAt = this.challenge && this.challenge.id === 'shadow' ? 650 : this.region.bossAt;
@@ -565,11 +569,47 @@ class Game {
     return completed;
   }
 
+  // Cosmetic milestones use peak length: boosting never takes an unlock away.
+  _updateRegalia() {
+    const p = this.player;
+    if (!p.alive) return;
+    const rank = p.peakLength >= 110 ? 3 : p.peakLength >= 70 ? 2 : p.peakLength >= 40 ? 1 : 0;
+    if (!rank) return;
+    const color = ['','#71ffdf','#bd99ff','#ffe365'][rank];
+    if (rank > (p.regalia || 0)) {
+      p.regalia = rank;
+      Effects.text(p.x, p.y + 94, ['', 'STAR TRAIL!', 'MOON HALO!', 'ROYAL CROWN!'][rank], color, 24);
+      Effects.ring(p.x, p.y, color, 115, 0.8);
+      if (!this.reduceMotion) Effects.spark(p.x, p.y, color, 12, 190);
+    }
+    if (this.reduceMotion || this.elapsed < (p.nextStar || 0)) return;
+    p.nextStar = this.elapsed + (this.lowQuality ? 0.16 : 0.065);
+    const tail = p.trail[p.trail.length - 1];
+    if (!tail) return;
+    const sway = Math.sin(this.elapsed * 11) * p.radius;
+    Effects.dot(tail.x + sway, tail.y - sway, color, 6 + rank, 0.48);
+    if (rank === 3) Effects.dot(tail.x - sway, tail.y + sway, '#ff94cc', 6, 0.58);
+  }
+
   _advanceCombo() {
     const cfg = GameConfig.combo || {};
     const windowSec = Number.isFinite(cfg.windowSec) ? cfg.windowSec : 4;
     this.comboCount = this.elapsed - this._lastComboAt <= windowSec ? this.comboCount + 1 : 1;
     this._lastComboAt = this.elapsed;
+    const p = this.player, count = this.comboCount;
+    p.biteAt = this.elapsed;
+    if (window.AudioSys && this.elapsed - this.lastPop > 0.075) {
+      this.lastPop = this.elapsed;
+      AudioSys._tone?.(480 + Math.min(count, 25) * 19, 0.08, { slide: 130, vol: 0.085 });
+    }
+    const cheer = {5:'NICE!', 10:'GREAT!', 20:'AMAZING!', 30:'UNSTOPPABLE!'}[count];
+    const fever = count % 50 === 0;
+    if (fever) this.feverUntil = this.elapsed + 6;
+    if (cheer || fever) {
+      Effects.text(p.x, p.y - 60, fever ? 'FEVER MODE!' : cheer, '#ffed77', fever ? 33 : 24);
+      Effects.spark(p.x, p.y, '#ffce46', fever ? 22 : 8, 200);
+      if (fever) window.AudioSys?.transformCue?.(false);
+    }
     this.comboBest = Math.max(this.comboBest, this.comboCount);
     this.recordRunObjective('eat', 1);
 
@@ -635,7 +675,6 @@ class Game {
           s.score += f.score * score;
           if (s.isPlayer) {
             Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
-            if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
             if (window.Quests) Quests.event('eat', 1);
             this._advanceCombo();
           }
@@ -1021,7 +1060,9 @@ class Game {
     }
     const ctx = this.ctx;
     const w = this.canvas.width, h = this.canvas.height;
-    const scale = w / (this.view || 1200);
+    const giant = this.adventure?.effects.giant;
+    const zoom = giant && !this.reduceMotion ? Math.min(1, (giant.duration - giant.remaining) * 2, giant.remaining * 2) : 0;
+    const scale = w / (this.view || 1200) * (1 - zoom * 0.065);
     const shake = Effects.shakeOffset();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1188,6 +1229,28 @@ class Game {
     ctx.save();
     if (s.spawnGuard > 0) ctx.globalAlpha = 0.55 + 0.35 * Math.sin(performance.now() / 90);
     const powers = s.isPlayer ? this.adventure : null;
+    const fx = s.isPlayer && s.pickupFx;
+    const age = fx ? this.elapsed - fx.at : Infinity;
+    const wave = !this.reduceMotion && age < 0.85 && fx.big ? age / 0.85 : -1;
+    const fever = s.isPlayer && this.feverUntil > this.elapsed;
+    const giant = powers?.effects.giant;
+    if (fever || giant || wave >= 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = s.radius * 3.2;
+      ctx.globalAlpha = 0.62;
+      const step = Math.max(1, Math.ceil(path.length / 48));
+      for (let i = 0; i < path.length - 1; i += step) {
+        const t = i / path.length;
+        const end = path[Math.min(i + step, path.length - 1)];
+        if (Math.abs(wave - t) < 0.12) ctx.strokeStyle = '#ffdf47';
+        else if (fever) ctx.strokeStyle = `hsl(${t * 360 - this.elapsed * 145},95%,62%)`;
+        else if (giant) ctx.strokeStyle = '#bc66ff';
+        else continue;
+        ctx.beginPath(); ctx.moveTo(path[i].x, path[i].y); ctx.lineTo(end.x, end.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
     if (powers && powers.has('ghost')) ctx.globalAlpha *= 0.48;
 
     // Soft glow halo along the body (brighter while boosting or evolved).
@@ -1255,7 +1318,7 @@ class Game {
         if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
         const fromTail = beads.length - 1 - i;
         const taper = Math.min(1, 0.75 + fromTail * 0.15);
-        const size = s.radius * 9.85 * taper;
+        const size = s.radius * 9.85 * taper * (1 + Math.max(0, 0.42 - 3 * Math.abs(i / beads.length - wave)));
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.ang);
         ctx.drawImage(bodyImg, -size / 2, -size / 2, size, size);
         ctx.restore();
@@ -1267,7 +1330,7 @@ class Game {
         if (Math.abs(p.x - this.cam.x) > VH.w || Math.abs(p.y - this.cam.y) > VH.h) continue;
         const isTail = i >= path.length - 3;
         const img = isTail ? tailImg : bodyImg;
-        const size = s.radius * (isTail ? 2.5 : 2.35);
+        const size = s.radius * (isTail ? 2.5 : 2.35) * (1 + Math.max(0, 0.42 - 3 * Math.abs(i / path.length - wave)));
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.ang);
@@ -1315,9 +1378,35 @@ class Game {
     ctx.save();
     ctx.translate(s.x, s.y);
     ctx.rotate(s.angle);
+    if (!this.reduceMotion && s.isPlayer) {
+      const bite = Math.max(0, 1 - (this.elapsed - (s.biteAt ?? -1)) / 0.17);
+      const pop = Math.max(bite * 0.14, (fx?.big ? 0.34 : 0.2) * Math.max(0, 1 - age / 0.32));
+      ctx.scale(1 + pop * 0.55, 1 + pop);
+    }
     const hs = s.radius * (storybookParts ? 9.85 : 4.2);
     if (headImg) {
       ctx.drawImage(headImg, -hs / 2, -hs / 2, hs, hs);
+      // Facial landmarks in the default blue head's 300-square sprite.
+      if (storybookBlue && s.isPlayer && !this.reduceMotion) {
+        const elapsed = Math.min(age, this.elapsed - (s.biteAt ?? -1));
+        const open = Math.sin(Math.PI * Math.min(1, elapsed / 0.24));
+        ctx.save(); ctx.scale(hs / 300, hs / 300);
+        if (open > 0.04) {
+          ctx.save(); ctx.translate(42, 11); ctx.rotate(-0.27); ctx.scale(1, open);
+          ctx.fillStyle = '#622338'; ctx.beginPath(); ctx.ellipse(0, 2, 18, 10, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff939a'; ctx.beginPath(); ctx.ellipse(0, 7, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        if (age < 0.83 || fever) {
+          ctx.fillStyle = '#fff68b';
+          for (const [x, y] of [[-9,-13],[64,-35]]) {
+            ctx.beginPath(); ctx.moveTo(x,y-14); ctx.lineTo(x+4,y-4); ctx.lineTo(x+11,y);
+            ctx.lineTo(x+4,y+4); ctx.lineTo(x,y+14); ctx.lineTo(x-4,y+4);
+            ctx.lineTo(x-11,y); ctx.lineTo(x-4,y-4); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
     } else {
       ctx.fillStyle = s.color;
       ctx.beginPath();
@@ -1326,6 +1415,63 @@ class Game {
     }
     ctx.restore();
 
+    if (age < 0.72 && !this.reduceMotion) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      ctx.globalAlpha = 1 - age / 0.72;
+      const icon = Sprites.img(`power-${fx.id}`);
+      for (let i = 0; i < (this.lowQuality ? 4 : 8); i++) {
+        ctx.rotate(Math.PI / 4);
+        const y = s.radius * 2 + age * 120;
+        if (icon && i % 3 === 0) ctx.drawImage(icon, -11, y - 11, 22, 22);
+        else {
+          ctx.fillStyle = i % 2 ? '#fff9ab' : fx.color;
+          ctx.beginPath(); ctx.moveTo(0,y-13); ctx.lineTo(5,y); ctx.lineTo(0,y+13); ctx.lineTo(-5,y); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    if (s.regalia >= 2 && !giant) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      const royal = s.regalia === 3;
+      const phase = this.reduceMotion ? 0 : this.elapsed * 2;
+      const radius = s.radius * (fever ? 3 : 2.15);
+      ctx.strokeStyle = royal ? '#ffe375' : '#c39aff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.84, 0, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const a = phase + i * Math.PI * 2 / 3;
+        ctx.save(); ctx.translate(radius * Math.cos(a), radius * 0.84 * Math.sin(a));
+        ctx.fillStyle = '#fffde3'; ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(5,0);
+        ctx.lineTo(0,8); ctx.lineTo(-5,0); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+      }
+      if (royal && !fever) {
+        ctx.translate(0, -radius - 4);
+        ctx.fillStyle = '#ffce39'; ctx.strokeStyle = '#a85e26'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-17,-11); ctx.lineTo(-7,-4); ctx.lineTo(0,-16);
+        ctx.lineTo(7,-4); ctx.lineTo(17,-11); ctx.lineTo(13,6); ctx.lineTo(-13,6);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fc578b'; ctx.rotate(Math.PI / 4); ctx.fillRect(-3,-3,6,6);
+      }
+      ctx.restore();
+    }
+    if (giant || fever) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      const left = giant ? giant.remaining : this.feverUntil - this.elapsed;
+      if (left < 2 && !this.reduceMotion) ctx.globalAlpha = 0.72 + 0.27 * Math.cos(left * 10);
+      ctx.strokeStyle = '#ffed71'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, s.radius * 2.45, -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * left / (giant ? giant.duration : 6)); ctx.stroke();
+      ctx.translate(0, -s.radius * 2.2);
+      if (giant) {
+        ctx.fillStyle = '#ffd539'; ctx.strokeStyle = '#8242ae'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-14,6); ctx.lineTo(-19,-12); ctx.lineTo(-7,-5);
+        ctx.lineTo(0,-18); ctx.lineTo(7,-5); ctx.lineTo(19,-12); ctx.lineTo(14,6);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#682996';
+        ctx.strokeText('FEVER', 0, 0); ctx.fillText('FEVER', 0, 0);
+      }
+      ctx.restore();
+    }
     // Distinct silhouettes and colors make active powers readable in motion.
     if (powers && powers.has('fire')) {
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);

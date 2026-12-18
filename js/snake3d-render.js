@@ -151,7 +151,7 @@ class SnakeMesh {
   }
 
   /* Rebuild the tube from head-first trail points (world x, y). */
-  update(snake) {
+  update(snake, game) {
     const trail = snake.trail || [];
     const stride = trail.length > MAX_POINTS
       ? Math.ceil(trail.length / MAX_POINTS) : 1;
@@ -166,6 +166,9 @@ class SnakeMesh {
     const nor = this.normals;
     const uv = this.uvs;
     let v = 0;
+    const fx = snake.pickupFx;
+    const age = game && fx ? game.elapsed - fx.at : Infinity;
+    const wave = age < 0.85 && fx.big && !game.reduceMotion ? age / 0.85 : -1;
     let t2 = 0;
     for (let i = 0; i < n; i++) {
       const p = trail[Math.min(i * stride, trail.length - 1)];
@@ -183,6 +186,7 @@ class SnakeMesh {
       let radius = r;
       if (t < 0.1) radius = r * (0.72 + 0.28 * (t / 0.1));
       else if (t > 0.6) radius = Math.max(r * 0.18, r * (1 - ((t - 0.6) / 0.4) ** 1.4));
+      radius *= 1 + Math.max(0, 0.45 - 3 * Math.abs(t - wave));
       const cx = p.x;
       const cz = p.y;
       const cy = radius;
@@ -228,7 +232,27 @@ class SnakeMesh {
     this.head.rotation.y = Math.atan2(headP.x - ahead.x, headP.y - ahead.y);
     // Growth pulse (eat / evolution) briefly swells the head.
     const pulse = snake.growthPulse > 0 ? 1 + snake.growthPulse * 0.25 : 1;
-    this.head.scale.setScalar(r * pulse);
+    const bite = game && !game.reduceMotion ? Math.max(0, 0.17 - (game.elapsed - (snake.biteAt ?? -1))) : 0;
+    this.head.scale.setScalar(r * (pulse + bite));
+    if (snake.regalia >= 2 && !this.halo) {
+      this.halo = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.075, 8, 40),
+        new THREE.MeshBasicMaterial({ color: '#c39aff' }));
+      this.halo.rotation.x = Math.PI / 2;
+      this.halo.position.y = 0.55;
+      this.head.add(this.halo);
+    }
+    if (snake.regalia === 3 && !this.crown) {
+      this.halo.material.color.set('#ffe375');
+      const gold = new THREE.MeshStandardMaterial({color: '#ffcf36', emissive: '#724409'});
+      this.crown = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.55, 0.35, 12), gold);
+      this.crown.position.y = 1.18;
+      this.head.add(this.crown);
+      for (let i = 0; i < 6; i++) {
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.31, 0.6, 5), gold);
+        tip.position.set(0.49 * Math.cos(i * Math.PI / 3), 1.54, 0.49 * Math.sin(i * Math.PI / 3));
+        this.head.add(tip);
+      }
+    }
   }
 
   dispose(scene) {
@@ -573,7 +597,7 @@ class Renderer3D {
         mesh = new SnakeMesh(this.scene, this.stripeTexture);
         this.snakes.set(snake, mesh);
       }
-      mesh.update(snake);
+      mesh.update(snake, game);
     }
     for (const [snake, mesh] of this.snakes) {
       if (!live.has(snake)) {
@@ -645,6 +669,19 @@ class Renderer3D {
     const head = player && player.trail && player.trail[0]
       ? new THREE.Vector3(player.trail[0].x, player.radius, player.trail[0].y)
       : null;
+    if (head && player.pickupFx && this.lastPickup !== player.pickupFx) {
+      this.lastPickup = player.pickupFx;
+      this.sparks.burst(head, this.lastPickup.color, this.lastPickup.big ? 28 : 12, 240);
+    }
+    if (head && player.alive && this.frames % 4 === 0 && !game.reduceMotion) {
+      if (player.regalia && player.trail.length) {
+        const tail = player.trail[player.trail.length - 1];
+        this.sparks.burst(new THREE.Vector3(tail.x, player.radius, tail.y),
+          ['', '#71ffdf', '#bd99ff', '#ffe365'][player.regalia], player.regalia, 42, 0.45, 6);
+      }
+      if (game.feverUntil > game.elapsed) this.sparks.burst(head, `hsl(${Math.floor(game.elapsed * 180) % 360},100%,65%)`, 3, 95);
+      else if (adv?.has('giant')) this.sparks.burst(head, '#ce83ff', 2, 110);
+    }
     const score = player ? player.score : 0;
     if (this._lastScore >= 0 && score > this._lastScore && head) {
       this.sparks.burst(head, '#ffd36e', 8, 130);

@@ -249,7 +249,7 @@
    illustration's viewBox; the equipped-skin canvas remains the real skin. */
 #page-home .mascot-motion {
   position: relative; width: 100%; height: 100%; transform-origin: 50% 90%;
-  animation: home-breathe 4.4s ease-in-out infinite;
+  animation: home-breathe 8s ease-in-out infinite;
 }
 #page-home .mascot-expression {
   position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
@@ -286,10 +286,6 @@
 #page-home .butterfly-wing path { fill: url('#homeButterflyWing'); stroke: #b87572; stroke-width: 2; stroke-linejoin: round; }
 #page-home .butterfly-body { fill: #976656; }
 #page-home .butterfly-antennae { fill: none; stroke: #976656; stroke-width: 2; stroke-linecap: round; }
-@keyframes home-breathe {
-  0%, 100% { transform: translateY(0) rotate(-.4deg) scale(1); }
-  50% { transform: translateY(-.7%) rotate(.5deg) scale(1.008, 1.012); }
-}
 @keyframes home-blink {
   0%, 15%, 19%, 21.5%, 100% { clip-path: inset(0 0 100% 0); }
   16%, 17.3%, 19.7%, 20.6% { clip-path: inset(0); }
@@ -351,4 +347,66 @@
   #page-home .hero-art,
   #page-home .home-status { transform: none !important; }
   #page-home .home-ambient { display: none; }
+}
+
+/* One shared timeline: the snack lands at the illustrated mouth at 25%. */
+#page-home .magic-snack { transform-origin: 871px 419px; filter: drop-shadow(0 0 12px #ffdf54); }
+#page-home :is(.magic-stars,.magic-ring) { opacity: 0; }
+@media (prefers-reduced-motion:no-preference) {
+  #page-home .magic-snack { animation: snack-flight 8s ease-in-out infinite; }
+  #page-home .magic-ring { animation: snack-flash 8s ease-out infinite; }
+  #page-home .magic-stars { animation: snack-spark 8s ease-out infinite; }
+  #page-home.active:not(.home-motion-off) #btnStart { animation: launch-glow 2.6s ease-in-out infinite; }
+}
+@keyframes snack-flight {
+  0%,100% { transform: translate(-8px,0) rotate(10deg); }
+  10% { transform: translate(-22px,-68px) rotate(-12deg); }
+  19% { transform: translate(-14px,4px) rotate(8deg); }
+  25%,88% { transform: translate(-184px,-34px) scale(0); }
+  96% { transform: translate(-10px,-16px) scale(1.09); }
+}
+@keyframes home-breathe {
+  0%,100% { transform: scale(.96); }
+  18% { transform: scale(.94,.9) rotate(-3deg); }
+  25% { transform: translateX(4%) scale(.98); }
+  28% { transform: scale(1.13,.95); }
+  33% { transform: scale(1.06,1.13); }
+  40%,70% { transform: scale(1.06); }
+  55% { transform: scale(1.08,1.1) rotate(-2deg); }
+}
+@keyframes snack-flash {
+  0%,24% { opacity:0; transform:scale(.1); }
+  26% { opacity:1; }
+  33%,100% { opacity:0; transform:scale(1.65); }
+}
+@keyframes snack-spark {
+  0%,25% { opacity:0; transform:scale(.15); }
+  29%,34% { opacity:1; }
+  43%,100% { opacity:0; transform:scale(1.4) rotate(28deg); }
+}
+@keyframes launch-glow { 50% { filter:brightness(1.09) drop-shadow(0 0 7px #ffbd31); } }
+
+#page-home :is(.snack-mouth,.snack-joy) { opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+  #page-home .snack-mouth { animation: snack-chomp 8s ease-in-out infinite; }
+  #page-home .snack-joy { animation: snack-delight 8s ease-out infinite; }
+  #page-home [data-story="crystal"] .magic-stars { fill:#e1a1ff; }
+  #page-home [data-story="crystal"] .magic-ring { stroke:#85eeff; }
+  #page-home [data-story="comet"] .magic-stars { fill:#ff7948; }
+  #page-home [data-story="comet"] .magic-ring { stroke:#ff944c; }
+  #page-home .mascot-motion[data-story] { animation-name:home-breathe,snack-reaction; }
+}
+@keyframes snack-chomp {
+  0%,17%,27%,100% { opacity:0; transform:scaleY(.1); }
+  20%,24% { opacity:1; transform:scaleY(1.2); }
+}
+@keyframes snack-delight {
+  0%,26%,49%,100% { opacity:0; }
+  29%,40% { opacity:1; }
+}
+#page-home [data-story="crystal"] { --magic-glow:#b579ff; --magic-turn:-5deg; --magic-lift:-6%; }
+#page-home [data-story="comet"] { --magic-glow:#ff752f; --magic-turn:5deg; --magic-lift:-2%; }
+@keyframes snack-reaction {
+  0%,25%,50%,100% { translate:0; rotate:0deg; filter:none; }
+  31%,38% { translate:0 var(--magic-lift); rotate:var(--magic-turn); filter:drop-shadow(0 0 12px var(--magic-glow)); }
 }

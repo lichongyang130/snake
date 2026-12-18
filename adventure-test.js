@@ -225,7 +225,16 @@ async function testMechanics(browser) {
       start = p.lengthSegs;
       g.foods = [{ x: p.x, y: p.y, value: 2, score: 3, glow: 0 }]; g._eatFood();
       ensure(p.lengthSegs === start + 4, 'lucky star doubles actual food growth');
-      results.push('growth and lucky');
+      p = reset();
+      for (const [peak, rank] of [[39, 0], [40, 1], [70, 2], [110, 3]]) {
+        p.grow(peak - p.lengthSegs);
+        g._updateRegalia();
+        ensure((p.regalia || 0) === rank, `cosmetic rank ${rank}`);
+      }
+      p.lengthSegs = 35;
+      g._updateRegalia();
+      ensure(p.regalia === 3, 'boost retains peak-length crown');
+      results.push('growth, regalia and lucky');
 
       p = reset(); let rival = bot(1010);
       p.trail = Array.from({ length: 10 }, () => ({ x: 1010, y: 1000 }));

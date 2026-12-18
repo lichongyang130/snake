@@ -101,13 +101,26 @@ class AdventurePowerups {
     this.effects[id] = { remaining: item.duration, duration: item.duration };
   }
 
-  _feedback(item, message) {
+  _feedback(item, message, stored = false) {
     const p = this.game.player;
-    Effects.ring(p.x, p.y, item.color, 62);
-    Effects.spark(p.x, p.y, item.color, 9, 155);
-    Effects.text(p.x, p.y - 45, message || item.name.toUpperCase(), item.color, 15);
-    if (window.AudioSys) AudioSys.coin();
-    Effects.haptic(18);
+    const giant = !stored && item.id === 'giant';
+    const grow = item.id === 'mushroom';
+    const big = giant || grow;
+    const label = stored ? `${item.short} READY` : giant ? 'GIANT MODE!' : grow ? '+15 GROW!' : item.short;
+    p.pickupFx = { id: item.id, color: item.color, at: this.game.elapsed, big };
+    Effects.ring(p.x, p.y, item.color, big ? 142 : 84, 0.58);
+    Effects.spark(p.x, p.y, item.color, big ? 22 : 10, big ? 260 : 165);
+    Effects.text(p.x, p.y - 66, label, big ? '#fff39a' : item.color, big ? 31 : 21);
+    if (big) {
+      Effects.ring(p.x, p.y, '#fffaca', 84, 0.35);
+      if (!this.game.lowQuality && !this.game.reduceMotion) Effects.addShake(giant ? 5 : 2);
+      if (giant) p.growthPulse = 0.7;
+    }
+    if (window.AudioSys) {
+      if (big) AudioSys.transformCue?.(giant);
+      else AudioSys.coin();
+    }
+    Effects.haptic(giant ? [24, 36, 32] : 18);
     if (this.game.hooks.toast) this.game.hooks.toast(message || item.name);
   }
 
@@ -134,7 +147,7 @@ class AdventurePowerups {
       }
       this.slots[index] = id;
       this._collected(item);
-      this._feedback(item, `${item.name} stored in slot ${index + 1}`);
+      this._feedback(item, `${item.name} stored in slot ${index + 1}`, true);
       return true;
     }
     if (id === 'mushroom') {
@@ -411,7 +424,20 @@ class AdventurePowerups {
       const bob = Math.sin(time * 3 + item.phase) * 4;
       const img = Sprites.img(`power-${item.id}`);
       ctx.save();
-      ctx.translate(item.x, item.y + bob);
+      const player = this.game.player;
+      const dx = player.x - item.x, dy = player.y - item.y;
+      const pull = item.id === 'mushroom' ? Math.max(0, 1 - Math.hypot(dx, dy) / 110) : 0;
+      ctx.translate(item.x + dx * pull, item.y + bob + dy * pull);
+      if (item.id === 'mushroom' || item.id === 'giant') {
+        const pulse = 1.15 + bob * 0.025;
+        ctx.scale(pulse, pulse);
+        if (!this.game.lowQuality) { ctx.shadowColor = color; ctx.shadowBlur = 16; }
+        ctx.fillStyle = '#fffbb2';
+        for (let k = 0; k < 5; k++) {
+          const angle = time * 1.5 + k * Math.PI * 0.4;
+          ctx.fillRect(40 * Math.cos(angle) - 2, 40 * Math.sin(angle) - 2, 4, 4);
+        }
+      }
       ctx.fillStyle = color + '55';
       ctx.beginPath(); ctx.arc(0, 0, item.id === 'chest' ? 36 : 30, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 2;
