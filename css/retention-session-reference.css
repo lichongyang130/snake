@@ -1,0 +1,64 @@
+/* Device-local retention UI. These panels never capture steering input. */
+.home-retention-copy { display: flex; flex: none; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0; pointer-events: auto; }
+.home-retention-link {
+  max-width: 100%; min-height: 28px; padding: 5px 8px; border: 1px solid #c79b72;
+  border-radius: 999px; background: #fff8e8e8; color: #714832;
+  font: 800 9px/1.2 system-ui, sans-serif; text-align: left; cursor: pointer;
+}
+.home-retention-link:empty { display: none; }
+.home-retention-link:hover, .home-retention-link:focus-visible { background: #fff1c9; outline: 2px solid #b47b45; }
+
+#gameHud .retention-hud, #gameHud .ghost-hud, #gameHud .risk-hud {
+  position: absolute; z-index: 2; pointer-events: none; max-width: min(280px, 34vw);
+  padding: 7px 9px; border: 2px solid #d6ae80; border-radius: 12px;
+  background: #fff8e7ed; color: #5c321c; box-shadow: 0 3px 0 #ad805455;
+  font-family: 'Fredoka Game', system-ui, sans-serif; line-height: 1.2;
+}
+#gameHud .retention-hud { left: 3%; top: 22%; }
+#gameHud .ghost-hud { right: 3%; top: 22%; border-color: #8dc9dc; background: #eaf8ffed; color: #285b70; }
+#gameHud .risk-hud { left: 50%; top: 31%; transform: translateX(-50%); border-color: #d99b55; background: #fff0c9ed; }
+#gameHud .retention-hud small, #gameHud .ghost-hud small, #gameHud .risk-hud small { display: block; font-size: 8px; letter-spacing: .08em; opacity: .75; }
+#gameHud .retention-hud strong, #gameHud .ghost-hud strong, #gameHud .risk-hud strong { display: block; margin-top: 2px; font-size: 11px; }
+#gameHud .retention-hud span, #gameHud .ghost-hud span, #gameHud .risk-hud span { display: block; margin-top: 2px; font-size: 9px; }
+.retention-track { height: 4px; margin-top: 5px; overflow: hidden; border-radius: 4px; background: #dfd4bd; }
+.retention-track i { display: block; height: 100%; width: 0; background: #e5a83e; transition: width .2s linear; }
+
+#modalRisk .risk-dialog { width: min(560px, 92%); }
+#modalRisk .risk-choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+#modalRisk .risk-choice-grid > div { padding: 12px; border: 2px solid #d8b17e; border-radius: 12px; background: #fff8e9; }
+#modalRisk .risk-choice-grid > div:last-child { border-color: #d5a63e; background: #fff0c4; }
+#modalRisk .risk-choice-grid b { display: block; margin-bottom: 5px; color: #8a5b32; font-size: 11px; letter-spacing: .1em; }
+#modalRisk .risk-choice-grid span { display: block; font-size: 13px; line-height: 1.4; }
+#modalRisk .risk-choice-note { color: #7c654f; font-size: 12px; }
+#modalRisk .choices { display: flex; justify-content: flex-end; gap: 9px; }
+#modalUpgrade.build-evolution .upgrade-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+#modalUpgrade.build-evolution .upgrade-card { min-width: 0; }
+#modalEnd #btnContinue { grid-column: 1 / -1; border-color: #c28a3e; background: linear-gradient(#fff0b0, #f4c86d); color: #714414; }
+#modalEnd #btnGhostShare { border-color: #83b9cf; background: linear-gradient(#e1f6ff, #b4e2f2); color: #42778e; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  .home-retention-copy { gap: 3px; }
+  .home-retention-link { min-height: 24px; padding: 3px 6px; font-size: 8px; }
+  #gameHud .retention-hud, #gameHud .ghost-hud, #gameHud .risk-hud { max-width: 42vw; padding: 5px 6px; }
+  #gameHud .retention-hud { top: 20%; }
+  #gameHud .ghost-hud { top: 20%; }
+  #gameHud .risk-hud { top: 29%; }
+  #gameHud .retention-hud small, #gameHud .ghost-hud small, #gameHud .risk-hud small { font-size: 7px; }
+  #gameHud .retention-hud strong, #gameHud .ghost-hud strong, #gameHud .risk-hud strong { font-size: 9px; }
+  #gameHud .retention-hud span, #gameHud .ghost-hud span, #gameHud .risk-hud span { font-size: 8px; }
+  #modalRisk .risk-choice-grid { grid-template-columns: 1fr; gap: 6px; margin: 8px 0; }
+  #modalRisk .risk-choice-grid > div { padding: 8px; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  #page-home .home-retention-copy { flex-wrap: nowrap; width: 100%; gap: 3px; }
+  #page-home .home-retention-link {
+    flex: 1 1 0; min-width: 0; max-width: 50%; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  #page-home .launch-heading .eyebrow { display: none; }
+  #page-home .home-nav { min-height: 82px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .retention-track i { transition: none; }
+  #gameHud .risk-hud { transform: translateX(-50%); }
+}

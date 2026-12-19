@@ -407,7 +407,7 @@ async function testCompactLandscapeHome(browser) {
   try {
     await ready(page);
     await page.waitForTimeout(500); // allow the home entrance animation to finish
-    for (const selector of ['#btnStart', '#btnOnline', '#btnPrivate', '#btnQuests', '.home-nav [data-page="regions"]', '.home-nav [data-page="shop"]', '#btnSeason', '.home-nav [data-page="stats"]', '.home-nav [data-page="settings"]']) {
+    for (const selector of ['#btnStart', '#btnOnline', '#btnPrivate', '#btnQuests', '#btnReturnGoal', '#btnUnlockPreview', '.home-nav [data-page="regions"]', '.home-nav [data-page="shop"]', '#btnSeason', '.home-nav [data-page="stats"]', '.home-nav [data-page="settings"]']) {
       const box = await page.locator(selector).boundingBox();
       assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 568 && box.y + box.height <= 320, `${selector} must fit the compact landscape viewport`);
       assert.equal(await page.evaluate((selector) => {

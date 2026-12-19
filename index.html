@@ -20,11 +20,13 @@
 <link rel="stylesheet" href="css/retention-reference.css?v=1">
 <link rel="stylesheet" href="css/rookie-reference.css?v=1">
 <link rel="stylesheet" href="css/exploration-reference.css?v=1">
+<link rel="stylesheet" href="css/atlas-reference.css?v=1">
 <link rel="stylesheet" href="css/artwork-reference.css?v=1">
 <link rel="stylesheet" href="css/stages-reference.css?v=1">
 <link rel="stylesheet" href="css/login-reference.css?v=1">
 <link rel="stylesheet" href="css/register-reference.css?v=1">
 <link rel="stylesheet" href="css/settings-reference.css?v=1">
+<link rel="stylesheet" href="css/retention-session-reference.css?v=1">
 </head>
 <body>
 <div id="app" class="app">
@@ -118,6 +120,7 @@
     <header class="home-header">
       <div class="brand"><img src="assets/cute/home-logo.webp" alt="Snake: Evolution Adventure"></div>
       <div class="home-header-actions">
+        <button class="home-icon atlas-compact-entry" id="btnAtlasHomeCompact" type="button" aria-label="Open world atlas and base" title="World Atlas + Base">ATLAS</button>
         <button class="home-icon" data-page="stats" title="Local profile" aria-label="Local profile">&#9733;</button>
         <button class="home-icon" data-page="settings" title="Settings" aria-label="Settings">&#9881;</button>
         <div class="home-wallet"><span class="coin-icon" aria-hidden="true"></span> <span class="coins">0</span></div>
@@ -156,7 +159,12 @@
     </div>
     <div class="home-actions">
       <div class="launch-heading"><div><span class="eyebrow">READY WHEN YOU ARE</span><h2>YOUR NEXT RUN</h2></div></div>
+      <div class="home-retention-copy" aria-label="Personal goals and unlocks">
+        <button type="button" id="btnReturnGoal" class="home-retention-link"></button>
+        <button type="button" id="btnUnlockPreview" class="home-retention-link">NEXT UNLOCK</button>
+      </div>
       <button class="btn gold big play-button" id="btnStart"><span>PLAY ADVENTURE</span><span aria-hidden="true">&#9654;</span></button>
+      <button class="atlas-entry-button" id="btnAtlasHome" type="button"><span>WORLD ATLAS + BASE</span><span>8 WORLDS · BUILD · GROW</span></button>
       <button class="btn online-button" id="btnOnline"><span id="onlineLabel">PLAY ONLINE</span></button>
       <button class="btn online-button" id="btnTrusted" hidden><span>PLAY ADVENTURE (TRUSTED)</span></button>
       <button class="private-button" id="btnPrivate" aria-label="Create private room">PRIVATE ROOM</button>
@@ -189,6 +197,7 @@
         <span id="worldCurrentInfo">UNLOCKED FROM THE START</span>
         <button id="worldConfirm" type="button" aria-label="Use selected world and return home">SELECT</button>
         <button type="button" class="world-explore" aria-label="Explore the selected world">EXPLORE</button>
+        <button type="button" class="atlas-world-button" id="btnAtlasWorld">ATLAS + BASE</button>
       </div>
       <img class="world-mascot" src="assets/cute/world-map-mascot.webp" alt="" aria-hidden="true">
     </div>
@@ -321,6 +330,9 @@
         <strong id="fieldEventTitle"></strong>
         <span id="fieldEventDetail"></span>
       </div>
+      <div class="atlas-hud" id="atlasHud" role="status" aria-live="polite" hidden>
+        <span id="atlasHudWorld"></span><span id="atlasHudZone"></span><span id="atlasHudEnvironment"></span><span class="atlas-event" id="atlasHudEvent"></span>
+      </div>
       <div class="run-objective-hud" id="runObjectiveHud" aria-live="polite" hidden>
         <small>RUN GOAL</small>
         <strong id="runObjectiveTitle"></strong>
@@ -337,6 +349,16 @@
       <div class="combo-hud" id="comboHud" aria-live="polite" hidden>
         <strong id="comboTitle"></strong>
         <span id="comboDetail"></span>
+      </div>
+      <div class="retention-hud" id="milestoneHud" aria-live="polite" hidden>
+        <small>NEXT MILESTONE</small><strong id="milestoneTitle"></strong><span id="milestoneDetail"></span>
+        <div class="retention-track"><i id="milestoneBar"></i></div>
+      </div>
+      <div class="ghost-hud" id="ghostHud" hidden>
+        <small>FRIEND GHOST · NON-COLLIDING</small><strong id="ghostName"></strong><span id="ghostTarget"></span>
+      </div>
+      <div class="risk-hud" id="riskHud" role="status" aria-live="polite" hidden>
+        <small>OPTIONAL RISK</small><strong id="riskTitle"></strong><span id="riskDetail"></span>
       </div>
       <div class="adventure-hud" id="adventureHud" hidden>
         <div class="active-effects" id="activeEffects" aria-label="Active item effects"></div>
@@ -413,6 +435,16 @@
       <div class="pause-content"><span class="pause-kicker">A LITTLE BREATHER</span><h2 id="pauseTitle">GAME PAUSED</h2><p id="pauseMessage">Take a break. Resume anytime.</p><div class="choices"><button class="btn gold" id="btnResume">RESUME</button><button class="btn" id="btnQuit">QUIT MATCH</button></div></div>
     </div>
   </div>
+  <div class="modal" id="modalRisk" role="dialog" aria-modal="true" aria-labelledby="riskChoiceTitle" aria-describedby="riskChoiceDescription" tabindex="-1">
+    <div class="dialog risk-dialog">
+      <span class="eyebrow">OPTIONAL · SOLO ONLY</span>
+      <h2 id="riskChoiceTitle">RISK / REWARD</h2>
+      <p id="riskChoiceDescription"></p>
+      <div class="risk-choice-grid"><div><b>RISK</b><span id="riskChoiceRisk"></span></div><div><b>REWARD</b><span id="riskChoiceReward"></span></div></div>
+      <p class="risk-choice-note">Declining is always free. There is no random penalty.</p>
+      <div class="choices"><button class="btn gold" type="button" id="btnRiskAccept">ACCEPT RISK</button><button class="btn" type="button" id="btnRiskDecline">NOT NOW</button></div>
+    </div>
+  </div>
   <div class="modal" id="modalUpgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" tabindex="-1"><div class="dialog wide"><img id="upgradeArt" class="upgrade-art" src="assets/concepts/effects/11-level-up-starburst.webp" alt="" aria-hidden="true" data-art-fallback=""><div class="upgrade-copy"><h2 id="upgradeTitle">GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div></div>
   <div class="modal" id="modalEnd" role="dialog" aria-modal="true" aria-labelledby="endTitle" tabindex="-1">
     <div class="result-stage">
@@ -429,7 +461,7 @@
         </section>
       </div>
       <p class="result-scroll-hint" id="endScrollHint" hidden>SCROLL FOR RUN DETAILS</p>
-      <div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnFriendShare" hidden>FRIEND MAP</button><button class="btn" id="btnHome">HOME</button></div>
+      <div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnContinue" hidden>CONTINUE THIS RUN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnFriendShare" hidden>FRIEND MAP</button><button class="btn" id="btnGhostShare" hidden>FRIEND GHOST</button><button class="btn" id="btnAtlasBaseEnd" hidden>RETURN TO BASE</button><button class="btn" id="btnHome">HOME</button></div>
     </div>
   </div>
   <div class="modal" id="modalReturner" role="dialog" aria-modal="true" aria-labelledby="returnerTitle" tabindex="-1">
@@ -496,6 +528,39 @@
       <p id="explorationSummary" class="exploration-summary"></p>
       <div id="explorationZones" class="exploration-zones"></div>
       <div class="choices"><button type="button" class="btn" id="btnExplorationClose">CLOSE</button></div>
+    </div>
+  </div>
+  <div class="modal" id="modalAtlas" role="dialog" aria-modal="true" aria-labelledby="atlasTitle" aria-describedby="atlasSummary" tabindex="-1">
+    <div class="dialog atlas-dialog">
+      <header class="atlas-header">
+        <div><span class="eyebrow">LOCAL SOLO · DATA-DRIVEN WORLD LAYER</span><h2 id="atlasTitle">WORLD ATLAS + BASE</h2><p id="atlasSummary">Travel, explore, restore and grow. Competitive modes stay unchanged.</p></div>
+        <button type="button" class="btn round atlas-close" id="btnAtlasClose" aria-label="Close world atlas">×</button>
+      </header>
+      <div class="atlas-wallet" id="atlasWallet" aria-label="Atlas resources"></div>
+      <div class="atlas-tabs" role="tablist" aria-label="Atlas sections">
+        <button type="button" class="atlas-tab active" data-atlas-tab="map" role="tab" aria-selected="true">TRAVEL MAP</button>
+        <button type="button" class="atlas-tab" data-atlas-tab="base" role="tab" aria-selected="false">BASE CONSTRUCTION</button>
+        <button type="button" class="atlas-tab" data-atlas-tab="projects" role="tab" aria-selected="false">WORLD PROJECTS</button>
+      </div>
+      <section id="atlasMapPanel" role="tabpanel" aria-label="Travel map">
+        <div class="atlas-map-layout">
+          <div class="atlas-world-map" id="atlasWorldMap">
+            <svg class="atlas-routes" id="atlasWorldRoutes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="atlas-world-nodes" id="atlasWorldNodes"></div>
+          </div>
+          <aside class="atlas-world-detail" id="atlasWorldDetail"></aside>
+        </div>
+        <div id="atlasRegionDetail"></div>
+      </section>
+      <section id="atlasBasePanel" role="tabpanel" aria-label="Base construction" hidden>
+        <p class="atlas-panel-note">Facilities only affect local atlas runs. Online rooms, classic arenas and daily challenges never receive these bonuses.</p>
+        <div class="atlas-build-grid" id="atlasBaseGrid"></div>
+      </section>
+      <section id="atlasProjectsPanel" role="tabpanel" aria-label="World projects" hidden>
+        <p class="atlas-panel-note">Explore a world to unlock its restoration projects. Built landmarks persist and improve local resource yields.</p>
+        <div class="atlas-project-grid" id="atlasProjectGrid"></div>
+      </section>
+      <footer class="atlas-footer"><button type="button" class="btn" id="btnAtlasLegacy">LEGACY ZONES</button><button type="button" class="btn gold" id="btnAtlasCloseFooter">BACK TO HOME</button></footer>
     </div>
   </div>
   <div class="modal" id="modalStages" role="dialog" aria-modal="true" aria-labelledby="stageAtlasTitle" aria-describedby="stageAtlasSummary" tabindex="-1">
@@ -593,10 +658,13 @@
 <script src="js/arena.js?v=3.2"></script>
 <script src="js/world-modes.js?v=1.0"></script>
 <script src="js/world-exploration.js?v=1.0"></script>
+<script src="js/world-atlas.js?v=1.0"></script>
+<script src="js/atlas-systems.js?v=1.0"></script>
 <script src="js/powerups.js?v=3.1"></script>
 <script src="js/field-events.js?v=1.0"></script>
 <script src="js/run-objectives.js?v=1.0"></script>
 <script src="js/retention-flow.js?v=1.0"></script>
+<script src="js/retention-session.js?v=1.0"></script>
 <script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
 <script src="js/online-adventure.js?v=1.0"></script>
@@ -607,6 +675,7 @@
 <script src="js/challenges.js?v=3.1"></script>
 <script src="js/season.js?v=3.0"></script>
 <script src="js/ui.js?v=3.2-worlds"></script>
+<script src="js/atlas-ui.js?v=1.0"></script>
 <script src="js/main.js"></script>
 <script type="module" src="js/snake3d-render.js"></script>
 </body>

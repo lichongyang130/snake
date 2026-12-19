@@ -7,6 +7,11 @@ window.Effects = {
   flash: 0,
   flashColor: '#ffffff',
 
+  reducedMotion() {
+    return !!(typeof window !== 'undefined' && window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  },
+
   /* Low-end mode: fewer, cheaper particles */
   setLite(on) {
     this.lite = !!on;
@@ -62,7 +67,9 @@ window.Effects = {
         big ? '#fff7b0' : color, big ? 26 : 18, big ? 1.15 : 0.75);
     }
     this.flashColor = color;
-    this.flash = Math.max(this.flash, big ? (this.lite ? 0.1 : 0.22) : (this.lite ? 0.035 : 0.08));
+    if (!this.reducedMotion()) {
+      this.flash = Math.max(this.flash, big ? (this.lite ? 0.1 : 0.22) : (this.lite ? 0.035 : 0.08));
+    }
     // Callers own screen shake so ordinary food keeps its established tuning.
   },
 
@@ -95,7 +102,9 @@ window.Effects = {
 
   /* ---- Screen shake (screen px) ---- */
   addShake(mag) {
-    this._shake = Math.min(14, this._shake + mag);
+    if (this.reducedMotion()) return;
+    const amount = this.lite ? mag * 0.5 : mag;
+    this._shake = Math.min(14, this._shake + amount);
   },
 
   shakeOffset() {
@@ -110,7 +119,10 @@ window.Effects = {
   /* ---- Haptics (best-effort; silently no-op where unsupported) ---- */
   haptic(pattern) {
     try {
-      if (navigator.vibrate) navigator.vibrate(pattern);
+      if (!navigator.vibrate) return;
+      // Performance Mode keeps a short key-action tap instead of long patterns.
+      const value = this.lite && Array.isArray(pattern) ? pattern[0] || 0 : pattern;
+      if (value) navigator.vibrate(value);
     } catch (e) { /* unsupported */ }
   },
 

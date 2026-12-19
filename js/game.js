@@ -70,6 +70,20 @@ class Game {
     this.worldWarning = null;
     this.worldEventLog = [];
 
+    // Device-local retention state is deliberately separate from online state.
+    this.retention = null;
+    this.retentionAllowed = false;
+    this.friendGhost = null;
+    this.riskPortals = [];
+    this._ghostPath = [];
+    this._lastGhostPathAt = -Infinity;
+    this._lastAutoCheckpointAt = 0;
+    this._activeBuildDraft = null;
+    this._activeRiskOffer = null;
+    this._bossJustSpawned = false;
+    this._ghostRender = null;
+    this.checkpointRestoreFailed = false;
+
     this._bindInput();
   }
 
@@ -78,9 +92,26 @@ class Game {
    * legacy world-selection thresholds; the caller supplies an immutable copy
    * of save progress and commits the result through the existing result flow. */
   _initExploration(options) {
-    const enabled = !this.challenge && !options.stageId && !!window.WorldExploration && !options.online &&
-      !options.noExploration && options.regionUnlocked !== false && !!options.explorationState;
-    if (!enabled) {
+    const atlasRequested = !!options.atlasWorldId;
+    const atlasWorld = atlasRequested && window.WorldAtlas && !this.challenge && !options.stageId &&
+      !options.online && !this.online ? WorldAtlas.getWorld(options.atlasWorldId) : null;
+    const atlasEnabled = !!atlasWorld && options.regionUnlocked !== false && !!options.atlasState;
+    const enabled = !atlasRequested && !this.challenge && !options.stageId && !!window.WorldExploration &&
+      !options.online && !this.online && !options.noExploration && options.regionUnlocked !== false &&
+      !!options.explorationState;
+    this.explorationCatalog = null;
+    this.explorationRegionId = null;
+    this.atlasWorld = null;
+    this.atlasRun = null;
+    this.atlasGenerated = null;
+    this.atlasResources = [];
+    this.atlasBonuses = null;
+    this.atlasProjectBonuses = null;
+    this.atlasDirector = null;
+    this.atlasEnvironment = null;
+    this.atlasEvent = null;
+    this._atlasEventId = null;
+    if (!atlasEnabled && !enabled) {
       this.activeZone = null;
       this.activeLevel = null;
       this.explorationRun = null;
@@ -88,63 +119,90 @@ class Game {
       this.explorationChests = [];
       return null;
     }
-    const source = WorldExploration.normalizeState(options.explorationState);
+    const catalog = atlasEnabled ? WorldAtlas : WorldExploration;
+    const catalogRegion = atlasEnabled ? atlasWorld.id : this.region.id;
+    const source = atlasEnabled ? WorldAtlas.normalizeExploration(options.atlasState)
+      : WorldExploration.normalizeState(options.explorationState);
+    this.explorationCatalog = catalog;
+    this.explorationRegionId = catalogRegion;
     this.explorationKnownState = source;
-    const requestedLevel = enabled ? WorldExploration.getLevel(options.levelId) : null;
-    const levelAllowed = requestedLevel && requestedLevel.regionId === this.region.id &&
-      !WorldExploration.levelStatus(source, this.region.id, requestedLevel).locked;
+    this.atlasWorld = atlasEnabled ? atlasWorld : null;
+    const requestedLevel = catalog.getLevel(atlasEnabled ? options.atlasLevelId : options.levelId);
+    const levelAllowed = requestedLevel && requestedLevel.regionId === catalogRegion &&
+      !catalog.levelStatus(source, catalogRegion, requestedLevel).locked;
     const level = levelAllowed ? requestedLevel : null;
-    const requestedZone = level ? WorldExploration.getZone(this.region.id, level.zoneId)
-      : enabled && options.zoneId ? WorldExploration.getZone(this.region.id, options.zoneId) : null;
-    const heart = enabled ? WorldExploration.getZone(this.region.id, 'heart') : null;
-    const targetZone = requestedZone && WorldExploration.canEnterZone(source, this.region.id, requestedZone)
+    const requestedZoneId = atlasEnabled ? options.atlasZoneId : options.zoneId;
+    const requestedZone = level ? catalog.getZone(catalogRegion, level.zoneId)
+      : requestedZoneId ? catalog.getZone(catalogRegion, requestedZoneId) : null;
+    const heart = catalog.getZone(catalogRegion, 'heart');
+    const targetZone = requestedZone && catalog.canEnterZone(source, catalogRegion, requestedZone)
       ? requestedZone : heart;
     this.activeZone = targetZone || null;
     this.activeLevel = level;
     this.explorationRun = {
-      region: this.region.id,
+      region: catalogRegion,
       levelId: level ? level.id : null,
       zoneId: targetZone ? targetZone.key : null,
       visited: [], completed: [], chests: [],
       collected: {},
       picked: { normal: 0, elite: 0, hidden: 0 },
+      ...(atlasEnabled ? { atlas: true, resources: [] } : {}),
     };
+    this.atlasRun = atlasEnabled ? this.explorationRun : null;
     // Entering a Solo run discovers its starting area immediately. A level
     // starts at that area's center rather than silently playing in the heart.
     if (targetZone) this._discoverZone(targetZone.key);
     this.explorationChests = [];
-    if (enabled) {
-      for (const chest of WorldExploration.chests(this.region.id)) {
-        if (WorldExploration.has(source, 'chests', chest.id)) continue;
-        this.explorationChests.push({ ...chest, x: chest.x * this.world.size, y: chest.y * this.world.size,
-          opened: false, revealed: false });
-      }
+    for (const chest of catalog.chests(catalogRegion)) {
+      if (catalog.has(source, 'chests', chest.id)) continue;
+      this.explorationChests.push({ ...chest, x: chest.x * this.world.size, y: chest.y * this.world.size,
+        opened: false, revealed: false });
+    }
+    if (atlasEnabled) {
+      const bonuses = { shield: 0, resourceMul: 1, speed: 1, growth: 0, boostEfficiency: 0, reveal: false,
+        ...(options.atlasBonuses || {}) };
+      this.atlasBonuses = bonuses;
+      this.atlasProjectBonuses = { restored: 0, resourceMul: 1, ...(options.atlasProjectBonuses || {}) };
+      if (bonuses.reveal) for (const chest of this.explorationChests) chest.revealed = true;
+      const generated = WorldAtlas.generateRegion(catalogRegion, options.atlasSeed || this.runSeed, {
+        ...source, worldBuilds: options.atlasWorldBuilds || {},
+      });
+      this.atlasGenerated = generated;
+      this.atlasResources = generated ? generated.resources.map((resource) => ({
+        ...resource, x: resource.x * this.world.size, y: resource.y * this.world.size, collected: false,
+      })) : [];
+      this.atlasDirector = window.AtlasSystems ? AtlasSystems.createDirector(catalogRegion, options.atlasSeed || this.runSeed) : null;
     }
     return this.explorationRun;
   }
 
   _discoverZone(zoneKey) {
-    if (!window.WorldExploration || !this.explorationRun || this.explorationRun.visited.includes(zoneKey)) return false;
-    const zone = WorldExploration.getZone(this.region.id, zoneKey);
-    if (!zone || !WorldExploration.canEnterZone(this.explorationKnownState, this.region.id, zone)) return false;
+    const catalog = this.explorationCatalog || (window.WorldExploration ? WorldExploration : null);
+    const regionId = this.explorationRegionId || this.region.id;
+    if (!catalog || !this.explorationRun || this.explorationRun.visited.includes(zoneKey)) return false;
+    const zone = catalog.getZone(regionId, zoneKey);
+    if (!zone || !catalog.canEnterZone(this.explorationKnownState, regionId, zone)) return false;
     this.explorationRun.visited.push(zoneKey);
-    WorldExploration.add(this.explorationKnownState, 'visited', zoneKey);
+    catalog.add(this.explorationKnownState, 'visited', zoneKey);
     if (this.hooks.toast) this.hooks.toast(`REGION DISCOVERED: ${zone.name}`);
     if (this.hooks.onExploration) this.hooks.onExploration('visited', zoneKey);
     return true;
   }
 
   _updateExploration() {
-    if (!window.WorldExploration || !this.explorationRun || !this.player || !this.player.alive) return;
+    const catalog = this.explorationCatalog || (window.WorldExploration ? WorldExploration : null);
+    const regionId = this.explorationRegionId || this.region.id;
+    if (!catalog || !this.explorationRun || !this.player || !this.player.alive) return;
     const P = this.player;
-    let zone = WorldExploration.zoneAt(this.region.id, P.x, P.y, this.world.size);
-    if (zone && zone.regionId === this.region.id &&
-      WorldExploration.canEnterZone(this.explorationKnownState, this.region.id, zone)) {
+    const zone = catalog.zoneAt(regionId, P.x, P.y, this.world.size);
+    if (zone && zone.regionId === regionId && catalog.canEnterZone(this.explorationKnownState, regionId, zone)) {
       this._discoverZone(zone.key);
       this.activeZone = zone;
     }
     for (const chest of this.explorationChests) {
       if (chest.opened) continue;
+      const chestZone = catalog.getZone(regionId, chest.zoneKey || chest.zoneId);
+      if (chestZone && !catalog.canEnterZone(this.explorationKnownState, regionId, chestZone)) continue;
       const activeHidden = this.activeLevel && this.activeLevel.type === 'hidden' &&
         this.activeLevel.zoneKey === chest.zoneKey;
       const revealed = chest.revealed || this.explorationRun.visited.includes(chest.zoneKey) || activeHidden;
@@ -154,7 +212,7 @@ class Game {
       if ((P.x - chest.x) ** 2 + (P.y - chest.y) ** 2 > radius * radius) continue;
       chest.opened = true;
       this.explorationRun.chests.push(chest.id);
-      WorldExploration.add(this.explorationKnownState, 'chests', chest.id);
+      catalog.add(this.explorationKnownState, 'chests', chest.id);
       if (this.hooks.onExploration) this.hooks.onExploration('chests', chest.id);
       const reward = chest.reward || 10;
       if (this.adventure) this.adventure.coins += reward;
@@ -163,7 +221,8 @@ class Game {
       if (window.Effects) Effects.text(chest.x, chest.y - 30, `+${reward}`, '#ffe148', 18);
       if (window.AudioSys) AudioSys.coin();
     }
-    if (!this.activeLevel || WorldExploration.has({ completed: this.explorationRun.completed }, 'completed', this.activeLevel.id)) return;
+    if (this.atlasRun) this._updateAtlasResources();
+    if (!this.activeLevel || catalog.has({ completed: this.explorationRun.completed }, 'completed', this.activeLevel.id)) return;
     const type = this.activeLevel.type;
     let complete = false;
     if (type === 'normal' || type === 'elite' || type === 'hidden') {
@@ -172,6 +231,157 @@ class Game {
     if (!complete) return;
     this.explorationRun.completed.push(this.activeLevel.id);
     if (this.hooks.toast) this.hooks.toast(`${this.activeLevel.name.toUpperCase()} COMPLETE!`);
+  }
+
+  _updateAtlasResources() {
+    if (!this.atlasRun || !window.WorldAtlas || !this.player || !this.player.alive) return;
+    const P = this.player;
+    for (const node of this.atlasResources) {
+      if (node.collected) continue;
+      const zone = WorldAtlas.getZone(this.explorationRegionId, node.zoneKey);
+      if (!zone || !WorldAtlas.canEnterZone(this.explorationKnownState, this.explorationRegionId, zone)) continue;
+      const radius = P.pickupRadius() + 18;
+      if ((P.x - node.x) ** 2 + (P.y - node.y) ** 2 > radius * radius) continue;
+      const eventMultiplier = this.atlasEnvironment && this.atlasEnvironment.resourceMul || 1;
+      const projectMultiplier = this.atlasProjectBonuses && this.atlasProjectBonuses.resourceMul || 1;
+      const baseMultiplier = this.atlasBonuses && this.atlasBonuses.resourceMul || 1;
+      const amount = Math.max(1, Math.round(node.amount * eventMultiplier * projectMultiplier * baseMultiplier));
+      let accepted = true;
+      if (this.hooks.onAtlasResource) {
+        try { accepted = this.hooks.onAtlasResource(node, amount) !== false; }
+        catch (error) { accepted = false; }
+      }
+      if (!accepted) continue;
+      node.collected = true;
+      this.explorationRun.resources.push(node.id);
+      if (this.hooks.toast) this.hooks.toast(`${node.name.toUpperCase()} +${amount}`);
+      if (window.Effects) Effects.text(node.x, node.y - 24, `+${amount} ${node.type.toUpperCase()}`, '#d8f5b0', 16);
+      if (window.AudioSys) AudioSys.coin();
+    }
+  }
+
+  _updateAtlasSystems() {
+    if (!this.atlasRun || !this.atlasDirector) return;
+    const sample = this.atlasDirector.update(this.elapsed);
+    this.atlasEnvironment = sample;
+    this.atlasEvent = sample.event || null;
+    if (sample.started && sample.started.id !== this._atlasEventId) {
+      this._atlasEventId = sample.started.id;
+      if (this.hooks.toast) this.hooks.toast(`MAP EVENT: ${sample.started.title}`);
+      if (sample.started.type === 'chest-pulse') {
+        for (const chest of this.explorationChests) chest.revealed = true;
+      } else if (sample.started.type === 'monster-migration') this._spawnRivalRush();
+    }
+  }
+
+  _applyAtlasBonuses() {
+    if (!this.atlasRun || !this.player || !this.player.alive || !window.WorldAtlas) return;
+    const P = this.player;
+    const terrain = WorldAtlas.terrainAt(this.explorationRegionId, P.x, P.y, this.world.size, this.activeZone);
+    const bonuses = this.atlasBonuses || {};
+    P.adventureSpeed *= (Number(bonuses.speed) || 1) * (Number(terrain.speed) || 1);
+    P.adventureBoostCost *= Math.max(0.5, 1 - (Number(bonuses.boostEfficiency) || 0));
+  }
+
+  _drawAtlasTerrain(ctx) {
+    if (!this.atlasRun || !this.atlasWorld || !this.atlasGenerated || !window.WorldAtlas) return;
+    const generated = this.atlasGenerated;
+    const size = this.world.size;
+    const colorFor = (type) => type === 'wood' ? '#8fc77e' : type === 'stone' ? '#b2b2c0' : '#c38be8';
+    ctx.save();
+    // Connected regions are real routes on the playable terrain.
+    ctx.strokeStyle = '#f7f1c9';
+    ctx.lineWidth = 18;
+    ctx.globalAlpha = 0.55;
+    ctx.setLineDash([28, 22]);
+    for (const zone of generated.zones) {
+      for (const connection of zone.connections) {
+        const other = generated.zones.find((item) => item.id === connection);
+        if (!other) continue;
+        ctx.beginPath(); ctx.moveTo(zone.x * size, zone.y * size);
+        ctx.lineTo(other.x * size, other.y * size); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    for (const zone of generated.zones) {
+      const x = zone.x * size, y = zone.y * size, radius = zone.r * size;
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = zone.terrainInfo.color;
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = zone.terrainInfo.color;
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(zone.name, x, y - radius * 0.62);
+      for (const landmark of zone.landmarks) {
+        const lx = landmark.x * size, ly = landmark.y * size;
+        ctx.globalAlpha = 0.82;
+        ctx.fillStyle = ['river', 'water', 'ocean'].includes(landmark.type) ? '#65c8e8'
+          : landmark.type === 'cave' || landmark.type === 'ship' ? '#71617f'
+            : landmark.type === 'crystal' || landmark.type === 'portal' ? '#c38be8'
+              : landmark.type === 'mountain' || landmark.type === 'volcano' ? '#9b8790' : '#77ad78';
+        ctx.beginPath();
+        if (['river', 'water', 'ocean'].includes(landmark.type)) ctx.ellipse(lx, ly, landmark.r * size, landmark.r * size * 0.55, 0, 0, Math.PI * 2);
+        else if (landmark.type === 'village') ctx.rect(lx - 28, ly - 22, 56, 44);
+        else ctx.arc(lx, ly, landmark.r * size * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText(landmark.name, lx, ly + 42);
+      }
+    }
+    // Restored projects leave a visible golden landmark in the world.
+    for (const project of generated.projects) {
+      const zone = generated.zones[project.id.endsWith(':village') ? 0 : project.id.endsWith(':bridge') ? 1 : 2];
+      if (!zone) continue;
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = '#ffe38a'; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.arc(zone.x * size, zone.y * size, 62, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff2b0'; ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('RESTORED', zone.x * size, zone.y * size + 92);
+    }
+    for (const node of this.atlasResources) {
+      if (node.collected) continue;
+      const zone = WorldAtlas.getZone(this.explorationRegionId, node.zoneKey);
+      if (!zone || !WorldAtlas.canEnterZone(this.explorationKnownState, this.explorationRegionId, zone)) continue;
+      const pulse = 1 + Math.sin(this.elapsed * 4 + node.x) * 0.12;
+      ctx.save(); ctx.translate(node.x, node.y); ctx.rotate(Math.PI / 4); ctx.scale(pulse, pulse);
+      ctx.globalAlpha = 0.95; ctx.fillStyle = colorFor(node.type);
+      ctx.fillRect(-17, -17, 34, 34);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(-17, -17, 34, 34);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  _drawAtlasWeather(ctx, w, h) {
+    if (!this.atlasRun || !this.atlasEnvironment) return;
+    const environment = this.atlasEnvironment;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (environment.weather === 'fog') {
+      const gradient = ctx.createLinearGradient(0, 0, 0, h);
+      gradient.addColorStop(0, 'rgba(225,238,235,0.08)');
+      gradient.addColorStop(1, 'rgba(225,238,235,0.42)');
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
+    }
+    if (['rain', 'snow', 'embers', 'wind'].includes(environment.weather)) {
+      const count = this.lowQuality ? 18 : 42;
+      ctx.fillStyle = environment.weatherColor;
+      for (let index = 0; index < count; index++) {
+        const speed = environment.weather === 'rain' ? 420 : 70;
+        const x = ((index * 97 + this.elapsed * (environment.weather === 'wind' ? 130 : 24)) % (w + 80)) - 40;
+        const y = ((index * 53 + this.elapsed * speed) % (h + 60)) - 30;
+        ctx.globalAlpha = 0.25 + (index % 4) * 0.1;
+        if (environment.weather === 'snow') { ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); }
+        else ctx.fillRect(x, y, environment.weather === 'rain' ? 2 : 5, environment.weather === 'rain' ? 18 : 5);
+      }
+    }
+    ctx.restore();
   }
 
   _drawExplorationChests(ctx) {
@@ -208,8 +418,17 @@ class Game {
     const requestedSeed = typeof this.runOptions.seed === 'string'
       ? this.runOptions.seed.trim().slice(0, 64) : '';
     const dailySeed = this.challenge && this.challenge.date ? `daily-${this.challenge.date}` : '';
-    const seed = requestedSeed || dailySeed || Math.random().toString(36).slice(2, 10);
+    const checkpoint = this.runOptions.checkpoint && typeof this.runOptions.checkpoint === 'object'
+      ? this.runOptions.checkpoint : null;
+    const checkpointState = checkpoint && checkpoint.state ? checkpoint.state : checkpoint;
+    const checkpointEligible = !!(window.RetentionSession && checkpointState && !this.challenge &&
+      !this.runOptions.online && !this.online && !requestedSeed && !this.runOptions.atlasWorldId);
+    const checkpointId = checkpoint && typeof checkpoint.runId === 'string' ? checkpoint.runId : '';
+    const checkpointSeed = checkpointEligible && (checkpointId || checkpointState.runSeed)
+      ? String(checkpointId || checkpointState.runSeed) : '';
+    const seed = requestedSeed || dailySeed || checkpointSeed || Math.random().toString(36).slice(2, 10);
     this.runSeed = seed;
+    this.checkpointRestoreFailed = false;
     this.friendSeed = requestedSeed || null;
     // Ordinary runs retain the original Math.random behavior. Explicit friend
     // seeds and daily challenges use a local, reproducible gameplay RNG.
@@ -218,6 +437,7 @@ class Game {
       : () => Math.random();
     this.trace = { seed, events: [], partial: false, region: region.id, worldSeed: seed };
     this.exploration = this._initExploration(this.runOptions || {});
+    if (this.atlasRun) this.renderer3dEnabled = false;
     this.foods = [];
     this.snakes = [];
     this.boss = null;
@@ -229,19 +449,34 @@ class Game {
     const fieldEventConfig = GameConfig.fieldEvents || {};
     this.fieldEvents = !this.challenge && fieldEventConfig.enabled !== false && window.FieldEvents
       ? new FieldEvents.Director(this.trace.seed, fieldEventConfig) : null;
+    if (this.atlasRun) this.fieldEvents = null;
     this.fieldEvent = null;
-    this.worldMechanic = window.WorldModes ? WorldModes.mechanic(region.id) : null;
-    this.worldDirector = !this.challenge && window.WorldModes
+    this.worldMechanic = !this.atlasRun && window.WorldModes ? WorldModes.mechanic(region.id) : null;
+    this.worldDirector = !this.challenge && !this.atlasRun && window.WorldModes
       ? new WorldModes.Director(seed, region.id) : null;
     this.worldEvent = null;
     this.worldWarning = null;
     this.worldEventLog = [];
+    this._bossJustSpawned = false;
+    this._activeBuildDraft = null;
+    this._activeRiskOffer = null;
+    this.riskPortals = [];
+    this._lastAutoCheckpointAt = 0;
+    this.retentionAllowed = !!(window.RetentionSession && !this.challenge && !this.runOptions.online &&
+      !this.online && !requestedSeed && !this.atlasRun);
+    this.retention = this.retentionAllowed ? RetentionSession.createState(seed) : null;
+    this.friendGhost = null;
+    this._ghostRender = null;
+    if (window.RetentionSession && !this.challenge && !this.runOptions.online && !this.online) {
+      const requestedGhost = this.runOptions.friendGhost || (requestedSeed && RetentionSession.getGhost(requestedSeed));
+      this.friendGhost = requestedGhost ? RetentionSession.normalizeGhost(requestedGhost) : null;
+    }
     const objectiveConfig = GameConfig.runObjectives || {};
     const guidedStep = this.onboarding && !this.challenge && window.Onboarding
       ? window.Onboarding.STEPS[Number(this.onboarding.step) - 1] : null;
     // Guided objectives are required even when optional run goals are disabled;
     // otherwise a player could never complete the first-run path.
-    this.runObjective = !this.challenge && (objectiveConfig.enabled !== false || guidedStep) && window.RunObjectives
+    this.runObjective = !this.challenge && !this.atlasRun && (objectiveConfig.enabled !== false || guidedStep) && window.RunObjectives
       ? new RunObjectives.Objective(this.trace.seed, guidedStep ? { ...guidedStep, reward: 0 } : null, this.region.id) : null;
     if (this.activeStage && window.RunObjectives) {
       this.runObjective = new RunObjectives.Objective(this.trace.seed, {
@@ -257,6 +492,7 @@ class Game {
     } else this.onboarding = null;
     this.comboCount = 0;
     this.comboBest = 0;
+    this.comboWindowBonus = 0;
     this._lastComboAt = -Infinity;
     this._comboPaid = new Set();
     this._goldenPaid = new Set();
@@ -274,6 +510,10 @@ class Game {
     this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
     this._dying = 0;
     this._deathSummary = null;
+    if (window.AudioSys) {
+      if (AudioSys.setComboLayer) AudioSys.setComboLayer(0);
+      if (AudioSys.setBossAtmosphere) AudioSys.setBossAtmosphere(false);
+    }
 
     const cx = this.activeZone ? this.activeZone.x * this.world.size : this.world.size / 2;
     const cy = this.activeZone ? this.activeZone.y * this.world.size : this.world.size / 2;
@@ -282,7 +522,14 @@ class Game {
       color: '#4fc9ff', lengthSegs: GameConfig.snake.startSegs,
     });
     this.snakes.push(this.player);
+    if (this.atlasRun && this.atlasBonuses) {
+      this.player.up.shield += Math.max(0, Math.floor(Number(this.atlasBonuses.shield) || 0));
+      const growth = Math.max(0, Number(this.atlasBonuses.growth) || 0);
+      if (growth) this.player.grow(growth);
+    }
     this._stageScore = Math.floor(this.player.score || 0);
+    this._ghostPath = [{ t: 0, x: this.player.x, y: this.player.y, a: this.player.angle }];
+    this._lastGhostPathAt = 0;
 
     const skins = Sprites.skinDefs.map(s => s.id);
     const colors = Sprites.skinDefs.map(s => s.hue);
@@ -307,18 +554,296 @@ class Game {
     this.world.adventure = this.adventure;
     for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
     Effects.spawnRing(this.player.x, this.player.y, '#4fc9ff');
-    if (window.Analytics) Analytics.gameStart(this.region.id, skinId, {
-      mode: this.challenge ? 'challenge' : 'solo',
-      guideStep: this.onboarding ? this.onboarding.step : null,
-    });
-    this.hexPattern = Sprites.buildHexPattern(this.ctx, region.base, region.line);
+    const renderWorld = this.atlasWorld || region;
+    this.hexPattern = Sprites.buildHexPattern(this.ctx, renderWorld.base, renderWorld.line);
     this.cam.x = this.player.x;
     this.cam.y = this.player.y;
     this.view = this._cameraView(this.player.lengthSegs);
 
+    if (checkpointEligible) {
+      try { this.restoreCheckpoint(checkpointState); }
+      catch (error) {
+        // Restoration can fail after partially assigning nested state. Start a
+        // genuinely fresh run instead of leaving a half-restored player behind.
+        const fallbackOptions = { ...(this.runOptions || {}) };
+        delete fallbackOptions.checkpoint;
+        delete fallbackOptions.resumeOptions;
+        delete fallbackOptions.friendGhost;
+        this.start(region, skinId, supplies, challenge, fallbackOptions);
+        this.checkpointRestoreFailed = true;
+        console.warn('Retention checkpoint could not be restored; starting fresh.', error);
+        return;
+      }
+    }
+    if (window.Analytics) Analytics.gameStart(this.region.id, skinId, {
+      mode: this.challenge ? 'challenge' : 'solo',
+      guideStep: this.onboarding ? this.onboarding.step : null,
+    });
+    if (this.boss && this.boss.alive && window.AudioSys && AudioSys.setBossAtmosphere) {
+      AudioSys.setBossAtmosphere(true);
+    }
     this._beginLoop();
     this.focusInput();
     if (window.AudioSys) AudioSys.init();
+  }
+
+  /* ---------------- Device-local retention ---------------- */
+  _retentionActive() {
+    return !!(this.retentionAllowed && this.retention && this.player && this.player.alive &&
+      !this.challenge && !this.online && !(this.runOptions && this.runOptions.online) && !this.friendSeed);
+  }
+
+  _requestCheckpoint(reason) {
+    if (!this._retentionActive() || !this.hooks.onCheckpoint) return false;
+    try { return this.hooks.onCheckpoint(this, reason) !== false; }
+    catch (error) {
+      // Persistence is an enhancement; a quota or serialization failure must
+      // never interrupt the simulation or its input handling.
+      console.warn('Retention checkpoint failed; continuing without it.', error);
+      return false;
+    }
+  }
+
+  _grantRetentionReward(reward, label = '') {
+    if (!reward) return;
+    const coins = Math.max(0, Math.floor(Number(reward.coins) || 0));
+    if (coins) {
+      if (this.adventure) this.adventure.coins += coins;
+      if (this.hooks.onCoinPickup) this.hooks.onCoinPickup(coins);
+      if (window.AudioSys) AudioSys.coin();
+    }
+    const xp = Math.max(0, Math.floor(Number(reward.xp) || 0));
+    if (xp && this.hooks.onRetentionProgress) this.hooks.onRetentionProgress({ xp, unlock: 1 });
+    if (reward.item && this.adventure && this.player && this.player.alive) {
+      this.adventure.collect(reward.item);
+    }
+    if (label && this.hooks.toast) this.hooks.toast(label);
+    if (window.Effects) Effects.haptic(this.lowQuality ? 8 : [12, 20, 28]);
+  }
+
+  _recordGhostPath() {
+    if (!this.player || !Array.isArray(this._ghostPath)) return;
+    if (this.elapsed - this._lastGhostPathAt < 0.5 && this.player.alive) return;
+    // Keep the beginning and end while bounding the shared URL payload.
+    if (this._ghostPath.length >= 96) {
+      this._ghostPath = this._ghostPath.filter((point, index) => index % 2 === 0);
+    }
+    this._ghostPath.push({ t: Math.round(this.elapsed * 100) / 100,
+      x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10,
+      a: Math.round(this.player.angle * 1000) / 1000 });
+    this._lastGhostPathAt = this.elapsed;
+  }
+
+  _updateFriendGhost() {
+    const ghost = this.friendGhost;
+    if (!ghost || !window.RetentionSession) { this._ghostRender = null; return; }
+    const point = RetentionSession.ghostAt(ghost, this.elapsed);
+    if (!point) { this._ghostRender = null; return; }
+    const past = (ghost.path || []).filter((item) => item.t <= this.elapsed).slice(-10).reverse();
+    // Keep the serialized challenge immutable. Only this separate render copy
+    // receives derived trail/visibility fields; it is never added to snakes.
+    this._ghostRender = Object.assign({}, ghost, point, {
+      visible: true, alive: true, isGhost: true, isPlayer: false,
+      targetAngle: point.a, radius: 13, baseRadius: 13,
+      spacing: GameConfig.snake.spacing, color: ghost.color || '#8dc9dc',
+      up: { speed: 0, shield: 0, magnet: 0, efficiency: 0 },
+      lengthSegs: Math.max(4, Math.min(40, ghost.length || 26)),
+      boosting: false, boostSmooth: 0, spawnGuard: 0,
+      trail: [{ x: point.x, y: point.y }, ...past.map((item) => ({ x: item.x, y: item.y }))],
+    });
+  }
+
+  _drawFriendGhost(ctx) {
+    const ghost = this._ghostRender;
+    if (!ghost || !ghost.visible || !ghost.trail || ghost.trail.length < 2) return;
+    ctx.save();
+    ctx.globalAlpha = this.lowQuality ? 0.24 : 0.42;
+    this._drawSnake(ctx, ghost);
+    ctx.restore();
+    ctx.save();
+    ctx.font = 'bold 14px system-ui';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#173c55aa';
+    const label = `GHOST ${ghost.name} · ${ghost.score}`;
+    ctx.strokeText(label, ghost.x, ghost.y - 42);
+    ctx.fillStyle = '#e8f7ff';
+    ctx.fillText(label, ghost.x, ghost.y - 42);
+    ctx.restore();
+  }
+
+  _comboWindow() {
+    const configured = GameConfig.combo && GameConfig.combo.windowSec || 4;
+    const bonus = this.retentionAllowed && this.retention && !this.challenge && !this.online &&
+      !this.friendSeed && !(this.runOptions && this.runOptions.online)
+      ? Math.max(0, this.comboWindowBonus || 0) : 0;
+    return configured + bonus;
+  }
+
+  _scoreMultiplier(snake) {
+    const eligible = this.retentionAllowed && this.retention && !this.challenge && !this.online && !this.friendSeed &&
+      !(this.runOptions && this.runOptions.online);
+    return eligible ? Math.max(1, Number(snake && snake.retentionScoreMul) || 1) : 1;
+  }
+
+  _updateRetention() {
+    if (!this._retentionActive()) return;
+    const completed = RetentionSession.updateMilestones(this.retention, this.elapsed, this.comboBest);
+    for (const reward of completed) {
+      this._grantRetentionReward(reward, `MILESTONE: ${reward.title}  +${reward.coins} COINS`);
+    }
+    this._updateRiskState();
+    if (this.paused || !this.player.alive) return;
+    const choice = RetentionSession.scheduleChoice(this.retention, this.elapsed, {
+      bossJustSpawned: this._bossJustSpawned,
+      hasActiveRisk: !!(this.retention && this.retention.activeRisk),
+    });
+    this.retention = choice.state;
+    this._bossJustSpawned = false;
+    if (choice.type === 'upgrade' && this.hooks.showBuildUpgrade) {
+      this._activeBuildDraft = choice.draft;
+      this.pause();
+      this.hooks.showBuildUpgrade(choice.draft);
+    } else if (choice.type === 'risk' && this.hooks.showRiskChoice) {
+      this._activeRiskOffer = choice.offer;
+      this.pause();
+      this.hooks.showRiskChoice(choice.offer);
+    }
+  }
+
+  _completeRisk(risk, message) {
+    if (!risk || !this.retention || this.retention.activeRisk !== risk) return;
+    this.retention.completedRisks.push(risk.id);
+    this.retention.completedRisks = this.retention.completedRisks.slice(-30);
+    this.retention.activeRisk = null;
+    this.riskPortals = this.riskPortals.filter((portal) => portal.riskId !== risk.id);
+    if (risk.type === 'hidden') {
+      this.snakes = this.snakes.filter((snake) => snake.guardRiskId !== risk.id);
+    }
+    if (risk.coins) this._grantRetentionReward({ coins: risk.coins, xp: 3 }, message || `RISK REWARD: +${risk.coins} COINS`);
+    else if (message && this.hooks.toast) this.hooks.toast(message);
+  }
+
+  _updateRiskState() {
+    const risk = this.retention && this.retention.activeRisk;
+    if (!risk || !this.player || !this.player.alive) return;
+    if (risk.type === 'elite') {
+      risk.remaining = this.snakes.filter((snake) => snake.alive && snake.eliteRiskId === risk.id).length;
+      if (risk.remaining === 0) this._completeRisk(risk, `ELITE WAVE CLEARED! +${risk.coins} COINS`);
+      return;
+    }
+    if (risk.type === 'golden') {
+      const remaining = this.foods.filter((food) => food.riskTrailId === risk.id);
+      risk.remaining = remaining.length;
+      if (this.elapsed >= risk.expiresAt) {
+        this.foods = this.foods.filter((food) => food.riskTrailId !== risk.id);
+        this._completeRisk(risk, 'GOLDEN TRAIL EXPIRED — NO PENALTY');
+      } else if (!remaining.length) {
+        if (risk.collected >= risk.total) this._completeRisk(risk, `GOLDEN TRAIL COMPLETE! +${risk.coins} COINS`);
+        else this._completeRisk(risk, 'GOLDEN TRAIL ENDED — NO PENALTY');
+      }
+      return;
+    }
+    if (risk.type === 'hidden') {
+      const portal = this.riskPortals.find((item) => item.riskId === risk.id);
+      if (!portal) { this.retention.activeRisk = null; return; }
+      risk.remaining = 1;
+      if (Math.hypot(this.player.x - portal.x, this.player.y - portal.y) < this.player.radius + portal.r) {
+        this._completeRisk(risk, `HIDDEN ENTRANCE OPENED! +${risk.coins} COINS`);
+      } else if (this.elapsed >= risk.expiresAt) {
+        this.riskPortals = this.riskPortals.filter((item) => item.riskId !== risk.id);
+        this._completeRisk(risk, 'HIDDEN ENTRANCE CLOSED — NO PENALTY');
+      }
+    }
+  }
+
+  acceptRiskEvent(offer) {
+    const riskOffer = this._activeRiskOffer;
+    if (!this._retentionActive() || !riskOffer || !this.retention ||
+        (offer && offer.id && offer.id !== riskOffer.id)) return false;
+    const risk = { ...riskOffer, acceptedAt: this.elapsed, remaining: 0, collected: 0, total: 0 };
+    this.retention.activeRisk = risk;
+    if (risk.type === 'elite') {
+      risk.total = 2;
+      for (let index = 0; index < 2; index++) {
+        const angle = this._random() * Math.PI * 2;
+        const snake = new Snake(
+          Math.max(100, Math.min(this.world.size - 100, this.player.x + Math.cos(angle) * 430)),
+          Math.max(100, Math.min(this.world.size - 100, this.player.y + Math.sin(angle) * 430)),
+          angle + Math.PI,
+          { name: `Elite ${index + 1}`, skin: 'crimson-shark', color: '#ff5a4f', lengthSegs: 64 });
+        snake.isElite = true;
+        snake.eliteRiskId = risk.id;
+        snake.speedBase *= 1.18;
+        snake.spawnGuard = 1.5;
+        this.snakes.push(snake);
+      }
+    } else if (risk.type === 'golden') {
+      risk.total = 8;
+      risk.expiresAt = this.elapsed + risk.duration;
+      for (let index = 0; index < 8; index++) {
+        const along = (index - 3.5) * 68;
+        const x = Math.max(70, Math.min(this.world.size - 70,
+          this.player.x + Math.cos(this.player.angle) * (180 + along)));
+        const y = Math.max(70, Math.min(this.world.size - 70,
+          this.player.y + Math.sin(this.player.angle) * (180 + along)));
+        this.foods.push({ x, y, r: 6, value: 1.2, score: 12, glow: 1,
+          phase: index * 0.4, riskTrailId: risk.id });
+      }
+    } else if (risk.type === 'hidden') {
+      risk.expiresAt = this.elapsed + risk.duration;
+      const angle = this.player.angle + Math.PI / 2;
+      const portal = {
+        id: `portal-${risk.id}`, riskId: risk.id, coins: risk.coins,
+        x: Math.max(100, Math.min(this.world.size - 100, this.player.x + Math.cos(angle) * 420)),
+        y: Math.max(100, Math.min(this.world.size - 100, this.player.y + Math.sin(angle) * 420)), r: 42,
+      };
+      this.riskPortals.push(portal);
+      const guard = new Snake(portal.x + 90, portal.y, Math.PI,
+        { name: 'Portal Guard', skin: 'shadow-lynx', color: '#7d8cff', lengthSegs: 44 });
+      guard.isRiskGuard = true;
+      guard.guardRiskId = risk.id;
+      guard.speedBase *= 1.1;
+      this.snakes.push(guard);
+    }
+    this._activeRiskOffer = null;
+    if (this.hooks.toast) this.hooks.toast(`${risk.title} ACCEPTED — ${risk.reward}`);
+    this.resume();
+    return true;
+  }
+
+  declineRiskEvent() {
+    if (!this._retentionActive() || !this.retention || !this._activeRiskOffer) return false;
+    this.retention.declinedRisks += 1;
+    this._activeRiskOffer = null;
+    this.resume();
+    if (this.hooks.toast) this.hooks.toast('Risk declined — no penalty, keep exploring.');
+    return true;
+  }
+
+  _drawRetentionRisks(ctx) {
+    for (const portal of this.riskPortals || []) {
+      const pulse = this.lowQuality ? 0 : Math.sin(this.elapsed * 4) * 4;
+      ctx.save();
+      ctx.translate(portal.x, portal.y);
+      ctx.strokeStyle = '#ffd76a';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, portal.r + pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#8b5cf6';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, portal.r - 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff3bd';
+      ctx.font = 'bold 14px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(`HIDDEN +${portal.coins}`, 0, -portal.r - 12);
+      ctx.restore();
+    }
+    for (const snake of this.snakes || []) {
+      if (!snake.alive || !snake.isElite) continue;
+      ctx.save();
+      ctx.strokeStyle = '#ff5a4f'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(snake.x, snake.y, snake.radius + 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   /* Shared render/update loop (solo + online) */
@@ -326,23 +851,40 @@ class Game {
     this._resize();
     cancelAnimationFrame(this.raf);
     this.last = performance.now();
+    // Keep the old collision-safe step size, but do not let a slow renderer
+    // slow the simulation down with it. A 3D frame can take hundreds of ms on
+    // a low-end device; without catch-up, the snake appears to only turn while
+    // barely moving. Rendering still happens once per animation frame.
+    const maxStep = 0.034;
+    const maxCatchup = 0.5;
+    let accumulator = 0;
     const loop = (t) => {
       if (!this.running) return;
       const realDt = Math.max(0.001, (t - this.last) / 1000 || 0.016);
-      const dt = Math.min(0.034, realDt);
       this.last = t;
       if (!this.paused) {
-        if (this._dying > 0) {
-          // Slow-motion death cam: world crawls while the timer ticks normally
-          this.elapsed += dt * 0.22;
-          this._dying -= dt;
-          this._update(dt * 0.22, realDt);
-          if (this._dying <= 0) this._finalizeDeath();
-        } else {
-          this.elapsed += dt;
-          this._update(dt, realDt);
+        // Bound catch-up after a suspended tab or a long blocking frame. The
+        // excess is discarded rather than causing a runaway spiral of death.
+        accumulator = Math.min(maxCatchup, accumulator + realDt);
+        let remaining = accumulator;
+        while (remaining > 0 && this.running && !this.paused) {
+          const dt = Math.min(maxStep, remaining);
+          remaining = Math.max(0, remaining - dt);
+          const finalStep = remaining <= 0.000001;
+          if (finalStep) remaining = 0;
+          if (this._dying > 0) {
+            // Slow-motion death cam: world crawls while the timer ticks normally
+            this.elapsed += dt * 0.22;
+            this._dying -= dt;
+            this._update(dt * 0.22, finalStep ? realDt : 0, finalStep);
+            if (this._dying <= 0) this._finalizeDeath();
+          } else {
+            this.elapsed += dt;
+            this._update(dt, finalStep ? realDt : 0, finalStep);
+          }
         }
-      }
+        accumulator = this.paused || !this.running ? 0 : remaining;
+      } else accumulator = 0;
       this._draw();
       this.raf = requestAnimationFrame(loop);
     };
@@ -362,6 +904,7 @@ class Game {
     this.paused = true;
     if (this.player) this.player.boosting = false;
     this._resetInput();
+    this._requestCheckpoint('pause');
   }
 
   resume() {
@@ -560,6 +1103,149 @@ class Game {
     if (Math.hypot(dx, dy) / worldPerCss > 24) p.targetAngle = Math.atan2(dy, dx);
   }
 
+  /* ---------------- Local checkpoint continuation ---------------- */
+  captureCheckpoint() {
+    if (!this._retentionActive() || !this.player || !this.player.alive) return null;
+    const copy = (value) => window.RetentionSession ? RetentionSession.clone(value) : value;
+    const adventureKeys = ['slots', 'effects', 'items', 'projectiles', 'puddles', 'coins', 'bonusXp',
+      'itemsCollected', 'itemsUsed', 'sizeFactor', 'fireTimer', 'spawnTimer', 'chestTimer',
+      '_fullNoticeAt', 'hazards'];
+    const adventure = {};
+    if (this.adventure) for (const key of adventureKeys) adventure[key] = copy(this.adventure[key]);
+    const directorKeys = ['nextTrailAt', 'trailCount', 'chainTarget', 'chains', 'active', 'warning', 'schedule', '_phase'];
+    const worldDirector = {};
+    if (this.worldDirector) for (const key of directorKeys) worldDirector[key] = copy(this.worldDirector[key]);
+    const fieldKeys = ['firstAt', 'intervalMin', 'intervalMax', 'coinCount', 'coinLifetime', 'nextAt', 'active', 'lastId'];
+    const fieldEvents = {};
+    if (this.fieldEvents) for (const key of fieldKeys) fieldEvents[key] = copy(this.fieldEvents[key]);
+    return copy({
+      version: 1,
+      runSeed: this.runSeed,
+      regionId: this.region && this.region.id,
+      stageId: this.activeStage ? this.activeStage.id : null,
+      activeStage: this.activeStage || null,
+      elapsed: this.elapsed,
+      player: this.player,
+      snakes: this.snakes,
+      foods: this.foods,
+      boss: this.boss,
+      bossType: this.bossType || null,
+      bossSpawned: this.bossSpawned,
+      adventure,
+      runObjective: this.runObjective || null,
+      explorationRun: this.explorationRun || null,
+      explorationKnownState: this.explorationKnownState || null,
+      explorationChests: this.explorationChests || [],
+      activeZone: this.activeZone || null,
+      activeLevel: this.activeLevel || null,
+      worldDirector,
+      fieldEvents,
+      worldEvent: this.worldEvent || null,
+      worldWarning: this.worldWarning || null,
+      fieldEvent: this.fieldEvent || null,
+      worldEventLog: this.worldEventLog || [],
+      trace: this.trace || null,
+      onboarding: this.onboarding || null,
+      comboCount: this.comboCount,
+      comboBest: this.comboBest,
+      comboWindowBonus: this.comboWindowBonus || 0,
+      _lastComboAt: this._lastComboAt,
+      _comboPaid: [...(this._comboPaid || [])],
+      _goldenPaid: [...(this._goldenPaid || [])],
+      evolutions: this.evolutions,
+      bossKills: this.bossKills,
+      rivalKills: this.rivalKills,
+      bossScore: this.bossScore,
+      _koStreak: this._koStreak,
+      _lastKoAt: this._lastKoAt,
+      upgradeAt: this.upgradeAt,
+      _stageScore: this._stageScore || 0,
+      retention: this.retention,
+      friendGhost: this.friendGhost || null,
+      riskPortals: this.riskPortals || [],
+      ghostPath: this._ghostPath || [],
+      _lastGhostPathAt: this._lastGhostPathAt,
+      _lastAutoCheckpointAt: this._lastAutoCheckpointAt,
+    });
+  }
+
+  restoreCheckpoint(state) {
+    if (!this.retentionAllowed || !window.RetentionSession ||
+        !RetentionSession.validCheckpointState(state, this.runSeed)) {
+      throw new Error('Invalid retention checkpoint');
+    }
+    if (state.regionId && (!this.region || state.regionId !== this.region.id)) {
+      throw new Error('Checkpoint region does not match the run');
+    }
+    const copy = (value) => RetentionSession.clone(value);
+    this.runSeed = state.runSeed;
+    this.elapsed = state.elapsed;
+    if (state.stageId) {
+      const stage = window.StageCatalog && StageCatalog.getStage(state.stageId);
+      if (!stage) throw new Error('Checkpoint stage is no longer available');
+      this.activeStage = stage;
+    } else this.activeStage = null;
+    this.trace = copy(state.trace) || { seed: this.runSeed, events: [], partial: false,
+      region: this.region.id, worldSeed: this.runSeed };
+    this.snakes = state.snakes.map((data) => {
+      const snake = new Snake(0, 0, 0, {});
+      return Object.assign(snake, copy(data));
+    });
+    this.player = this.snakes.find((snake) => snake.isPlayer) || this.snakes[0];
+    if (state.player) Object.assign(this.player, copy(state.player));
+    this.player.isPlayer = true;
+    if (!this.snakes.includes(this.player)) this.snakes.unshift(this.player);
+    for (const snake of this.snakes) {
+      if (!snake.up) snake.up = { speed: 0, shield: 0, magnet: 0, efficiency: 0 };
+      if (!Array.isArray(snake.trail)) snake.trail = [{ x: snake.x, y: snake.y }];
+    }
+    this.foods = copy(state.foods) || [];
+    if (state.boss) {
+      const prototype = state.boss.type === 'storm-hawk' ? HawkBoss.prototype : Boss.prototype;
+      this.boss = Object.assign(Object.create(prototype), copy(state.boss));
+    } else this.boss = null;
+    this.world.boss = this.boss;
+    if (state.adventure && this.adventure) {
+      Object.assign(this.adventure, copy(state.adventure));
+      this.adventure.game = this;
+      this.world.adventure = this.adventure;
+    }
+    if (state.runObjective && window.RunObjectives) {
+      const objective = new RunObjectives.Objective(this.trace.seed, null, this.region.id);
+      this.runObjective = Object.assign(objective, copy(state.runObjective));
+    } else this.runObjective = copy(state.runObjective) || null;
+    const scalarKeys = ['bossType', 'bossSpawned', 'explorationRun', 'explorationKnownState',
+      'explorationChests', 'activeZone', 'activeLevel', 'worldEvent', 'worldWarning', 'fieldEvent',
+      'worldEventLog', 'onboarding', 'comboCount', 'comboBest', 'comboWindowBonus',
+      'evolutions', 'bossKills', 'rivalKills', 'bossScore', '_koStreak', 'upgradeAt', '_stageScore',
+      'riskPortals', '_lastGhostPathAt', '_lastAutoCheckpointAt'];
+    for (const key of scalarKeys) if (Object.prototype.hasOwnProperty.call(state, key)) this[key] = copy(state[key]);
+    this._lastComboAt = state._lastComboAt == null ? -Infinity : copy(state._lastComboAt);
+    this._lastKoAt = state._lastKoAt == null ? -Infinity : copy(state._lastKoAt);
+    this._ghostPath = copy(state.ghostPath) || [{ t: 0, x: this.player.x, y: this.player.y, a: this.player.angle }];
+    this._comboPaid = new Set(copy(state._comboPaid) || []);
+    this._goldenPaid = new Set(copy(state._goldenPaid) || []);
+    if (state.worldDirector && this.worldDirector) Object.assign(this.worldDirector, copy(state.worldDirector));
+    if (state.fieldEvents && this.fieldEvents) Object.assign(this.fieldEvents, copy(state.fieldEvents));
+    this.retention = RetentionSession.normalizeState(state.retention, this.runSeed);
+    this.retentionAllowed = true;
+    this.friendGhost = state.friendGhost ? RetentionSession.normalizeGhost(state.friendGhost) : null;
+    this._ghostRender = null;
+    this._deathSummary = null;
+    this._dying = 0;
+    this._bossJustSpawned = false;
+    this._activeBuildDraft = null;
+    this._activeRiskOffer = null;
+    this.running = true;
+    this.paused = false;
+    this._resetInput();
+    this.cam.x = this.player.x;
+    this.cam.y = this.player.y;
+    this.view = this._cameraView(this.player.lengthSegs);
+    this._updateFriendGhost();
+    return true;
+  }
+
   /* Record the run's input trace for server-side replay validation.
    * Change-based with a 0.25 s floor (boost flips record immediately) so
    * continuous mouse aim cannot flood the payload; capped at 13000 events
@@ -581,21 +1267,24 @@ class Game {
   }
 
   /* ---------------- Update ---------------- */
-  _update(dt, realDt = dt) {
+  _update(dt, realDt = dt, notify = true) {
     if (this.adventure) this.adventure.update(dt);
+    this._applyAtlasBonuses();
     // A projectile can defeat the boss and open an evolution modal mid-tick.
     if (this.paused) return;
+    this._bossJustSpawned = false;
     this._syncStageScore();
     if (this.player.alive) {
       if (this.runObjective) this.runObjective.update(this.elapsed);
-      const comboWindow = (GameConfig.combo && GameConfig.combo.windowSec) || 4;
-      if (this.comboCount && this.elapsed - this._lastComboAt > comboWindow) {
+      if (this.comboCount && this.elapsed - this._lastComboAt > this._comboWindow()) {
         this.comboCount = 0;
         this._comboPaid.clear();
         this._goldenPaid.clear();
+        if (window.AudioSys) AudioSys.setComboLayer(0);
       }
     }
     this._updateWorldDirector();
+    this._updateAtlasSystems();
     this._updateFieldEvents();
     this._updateExploration();
     this._steerPlayer(dt);
@@ -626,6 +1315,8 @@ class Game {
         }
       }
     }
+    this._recordGhostPath();
+    this._updateFriendGhost();
     Effects.update(dt);
 
     if (this.boss) {
@@ -642,6 +1333,7 @@ class Game {
     const bossAt = this.challenge && this.challenge.id === 'shadow' ? 650 : this.region.bossAt;
     if (!this.bossSpawned && this.player.score >= bossAt) {
       this.bossSpawned = true;
+      this._bossJustSpawned = true;
       const a = this._random() * Math.PI * 2;
       const bx = Math.max(120, Math.min(this.world.size - 120, this.player.x + Math.cos(a) * 560));
       const by = Math.max(120, Math.min(this.world.size - 120, this.player.y + Math.sin(a) * 560));
@@ -656,7 +1348,7 @@ class Game {
       // The live boss meter announces the encounter without a large toast
       // covering the player during the first moments of the fight.
       if (this.hooks.onBoss) this.hooks.onBoss(true);
-      if (window.AudioSys) { AudioSys.boss(); AudioSys.duck(0.35, 1.2); }
+      if (window.AudioSys) { AudioSys.boss(); AudioSys.duck(0.35, 1.2); AudioSys.setBossAtmosphere(true); }
       if (window.Analytics) Analytics.bossSpawn(this.region.id);
       if (window.Quests) Quests.event('boss', 1);
     }
@@ -668,13 +1360,15 @@ class Game {
       if (this.hooks.showUpgrade) this.hooks.showUpgrade();
     }
 
+    this._updateRetention();
+
     // Keep the food population full
     while (this.foods.length < GameConfig.world.foodCount) this._spawnFood();
 
     // Bot respawn
     for (let i = 0; i < this.snakes.length; i++) {
       const s = this.snakes[i];
-      if (!s.alive && !s.isPlayer) {
+      if (!s.alive && !s.isPlayer && !s.isElite && !s.isRiskGuard) {
         s.respawnTimer = (s.respawnTimer || GameConfig.bots.respawnDelay) - dt;
         if (s.respawnTimer <= 0) {
           const a = this._random() * Math.PI * 2;
@@ -709,18 +1403,26 @@ class Game {
         .map(s => ({ name: s.name, score: Math.floor(s.score), you: s.isPlayer }));
       if (this.hooks.onLeaderboard) this.hooks.onLeaderboard(ranked);
     }
-    // Performance watchdog: auto-reduce effects quality if fps drops
-    this._fpsAcc += realDt;
-    this._fpsN += 1;
-    this._fpsTime += realDt;
-    if (this._fpsTime >= GameConfig.perf.qualitySampleSec) {
-      const fps = this._fpsN / this._fpsAcc;
-      this.lowQuality = this.forceLow || fps < GameConfig.perf.targetFps;
-      if (window.Effects) Effects.setLite(this.lowQuality);
-      this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
+    // Performance watchdog: auto-reduce effects quality if fps drops. Catch-up
+    // steps pass zero for realDt; only the final step samples the render frame.
+    if (realDt > 0) {
+      this._fpsAcc += realDt;
+      this._fpsN += 1;
+      this._fpsTime += realDt;
+      if (this._fpsTime >= GameConfig.perf.qualitySampleSec) {
+        const fps = this._fpsN / this._fpsAcc;
+        this.lowQuality = this.forceLow || fps < GameConfig.perf.targetFps;
+        if (window.Effects) Effects.setLite(this.lowQuality);
+        this._fpsAcc = 0; this._fpsN = 0; this._fpsTime = 0;
+      }
     }
 
-    if (this.hooks.updateHud) this.hooks.updateHud(this);
+    if (this._retentionActive() && !this.paused &&
+        this.elapsed - this._lastAutoCheckpointAt >= 30) {
+      this._lastAutoCheckpointAt = this.elapsed;
+      this._requestCheckpoint('auto');
+    }
+    if (notify && this.hooks.updateHud) this.hooks.updateHud(this);
   }
 
   _updateFieldEvents() {
@@ -793,6 +1495,15 @@ class Game {
   }
 
   _applyWorldPhysics(dt) {
+    if (this.atlasRun && this.atlasEnvironment) {
+      const wind = this.atlasEnvironment.wind;
+      for (const snake of this.snakes) {
+        if (!snake.alive) continue;
+        snake.x += wind.x * dt * 0.18;
+        snake.y += wind.y * dt * 0.18;
+      }
+      return;
+    }
     if (!this.worldDirector || this.region.id !== 'abyss' || !window.WorldModes) return;
     const gust = WorldModes.wind(this.region.id, this.runSeed, this.elapsed);
     for (const snake of this.snakes) {
@@ -848,10 +1559,11 @@ class Game {
 
   _advanceCombo() {
     const cfg = GameConfig.combo || {};
-    const windowSec = Number.isFinite(cfg.windowSec) ? cfg.windowSec : 4;
+    const windowSec = this._comboWindow();
     this.comboCount = this.elapsed - this._lastComboAt <= windowSec ? this.comboCount + 1 : 1;
     this._lastComboAt = this.elapsed;
     this.comboBest = Math.max(this.comboBest, this.comboCount);
+    if (window.AudioSys) AudioSys.setComboLayer(this.comboCount);
     this.recordRunObjective('eat', 1);
 
     const reward = cfg.rewards && cfg.rewards[this.comboCount];
@@ -924,18 +1636,28 @@ class Game {
       const pr = s.pickupRadius();
       for (let i = this.foods.length - 1; i >= 0; i--) {
         const f = this.foods[i];
+        // Risk-trail orbs are a fair, player-only challenge; bots never steal them.
+        if (f.riskTrailId && !s.isPlayer) continue;
         const dx = f.x - s.x, dy = f.y - s.y;
         if (dx * dx + dy * dy < pr * pr) {
           this.foods.splice(i, 1);
+          if (s.isPlayer && f.riskTrailId && this.retention && this.retention.activeRisk &&
+              this.retention.activeRisk.id === f.riskTrailId) {
+            const risk = this.retention.activeRisk;
+            risk.collected = Math.min(risk.total, (risk.collected || 0) + 1);
+          }
           const growth = (s.isPlayer && this.adventure && this.adventure.has('lucky') ? 2 : 1) *
             (s.isPlayer && this.challenge && this.challenge.id === 'sprout' ? 1.5 : 1);
           const score = (s.isPlayer && this.adventure && this.adventure.has('prism') ? 2 : 1) *
-            (s.isPlayer && this.challenge && this.challenge.id === 'rainbow' ? 2 : 1);
+            (s.isPlayer && this.challenge && this.challenge.id === 'rainbow' ? 2 : 1) *
+            (s.isPlayer ? this._scoreMultiplier(s) : 1);
           s.grow(f.value * growth);
           s.score += f.score * score;
           if (s.isPlayer) {
-            if (this.explorationRun && window.WorldExploration) {
-              const zone = WorldExploration.zoneAt(this.region.id, f.x, f.y, this.world.size);
+            if (this.explorationRun && this.explorationCatalog) {
+              const catalog = this.explorationCatalog;
+              const regionId = this.explorationRegionId || this.region.id;
+              const zone = catalog.zoneAt(regionId, f.x, f.y, this.world.size);
               if (zone) {
                 this._discoverZone(zone.key);
                 if (this.activeLevel && this.activeLevel.zoneId === zone.id) {
@@ -1078,6 +1800,10 @@ class Game {
       }
       return false;
     }
+    // Save the still-live state immediately before a fatal hit. UI settlement
+    // happens later; Continue restores both this snapshot and its pre-settlement
+    // save, so the death rewards are never granted a second time.
+    if (victim.isPlayer) this._requestCheckpoint('death');
     // This is the live arena placement at the instant of elimination.
     const ranked = victim.isPlayer ? this.snakes.filter((s) => s.alive)
       .sort((a, b) => b.score - a.score || b.lengthSegs - a.lengthSegs) : null;
@@ -1106,7 +1832,7 @@ class Game {
       });
     }
     if (killer && killer.alive) {
-      killer.score += GameConfig.economy.killScore;
+      killer.score += GameConfig.economy.killScore * (killer.isPlayer ? this._scoreMultiplier(killer) : 1);
       killer.kills++;
       if (killer.isPlayer) {
         this.rivalKills++;
@@ -1131,6 +1857,7 @@ class Game {
       }
     }
     if (victim.isPlayer) {
+      this._recordGhostPath();
       if (window.AudioSys) { AudioSys.end(); AudioSys.duck(0.5, 1.7); }
       // Enter slow-motion death cam; the end screen shows when it finishes
       this._deathSummary = Object.assign(this._summary(), {
@@ -1162,7 +1889,7 @@ class Game {
     B.alive = false;
     this.boss = null;
     this.world.boss = null;
-    this.player.score += CFG.scoreReward;
+    this.player.score += CFG.scoreReward * this._scoreMultiplier(this.player);
     this.player.kills += CFG.killCredit;
 
     // Boss death VFX
@@ -1182,6 +1909,7 @@ class Game {
       });
     }
     if (this.hooks.onBoss) this.hooks.onBoss(false);
+    if (window.AudioSys) AudioSys.setBossAtmosphere(false);
     if (this.hooks.toast) this.hooks.toast(`BOSS defeated!  +${CFG.scoreReward}`);
     if (window.AudioSys) AudioSys.victory();
     if (window.Analytics) Analytics.bossKill(this._summary());
@@ -1214,10 +1942,12 @@ class Game {
       onboarding: this.onboarding && !this.challenge ? { ...this.onboarding } : null,
       comboBest: this.comboBest,
       region: this.region ? this.region.id : 'meadow',
+      ...(this.atlasRun ? { atlasWorldId: this.explorationRegionId } : {}),
       exploration: this.explorationRun ? {
         region: this.explorationRun.region, levelId: this.explorationRun.levelId,
         zoneId: this.explorationRun.zoneId, visited: this.explorationRun.visited.slice(),
         completed: this.explorationRun.completed.slice(), chests: this.explorationRun.chests.slice(),
+        ...(this.atlasRun ? { atlas: true, resources: this.explorationRun.resources.slice() } : {}),
       } : null,
       world: this.worldMechanic ? {
         id: this.worldMechanic.id, name: this.worldMechanic.name,
@@ -1226,6 +1956,14 @@ class Game {
       worldEvents: this.worldEventLog ? this.worldEventLog.slice() : [],
       runSeed: this.runSeed || (this.trace && this.trace.seed) || '',
       friendSeed: this.friendSeed || null,
+      ghostPath: (this._ghostPath || []).slice(-96),
+      skin: this.player.skin,
+      friendGhost: this.friendGhost ? {
+        name: this.friendGhost.name, score: this.friendGhost.score, time: this.friendGhost.time,
+      } : null,
+      ghostBeaten: !!(this.friendGhost && this.player.score > this.friendGhost.score),
+      continued: !!(this.retention && this.retention.continuation > 0),
+      checkpointResume: !!(this.runOptions && this.runOptions.checkpoint),
       stageId: this.activeStage ? this.activeStage.id : null,
       mode: 'solo',
     };
@@ -1394,7 +2132,7 @@ class Game {
   _conceptMap() {
     // OnlineGame and OnlineAdventureGame inherit this renderer. Concept maps
     // are Solo-only so network snapshots and the classic room stay unchanged.
-    if (this.online || !this.region) return null;
+    if (this.online || !this.region || this.atlasRun) return null;
     if (this.activeStage && window.StageCatalog) return this.activeStage;
     if (!window.Artwork) return null;
     // Ordinary runs keep one backdrop per legacy region. Exploration levels
@@ -1453,7 +2191,7 @@ class Game {
     const shake = Effects.shakeOffset();
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = this.region.base;
+    ctx.fillStyle = this.atlasWorld ? this.atlasWorld.base : this.region.base;
     ctx.fillRect(0, 0, w, h);
     const conceptMap = this._conceptMap();
     this.currentConceptMap = conceptMap ? conceptMap.id : null;
@@ -1473,7 +2211,7 @@ class Game {
     // a translucent legacy texture. The original floor is only the fallback.
     if (!hasConceptBackdrop) {
       const meadow = this.region.id === 'meadow' && Sprites.img('meadow-floor');
-      const floor = Sprites.img(this.region.floor);
+      const floor = Sprites.img(this.atlasWorld ? this.atlasWorld.floor : this.region.floor);
       ctx.save();
       if (meadow) {
         if (!this._meadowPattern) this._meadowPattern = ctx.createPattern(meadow, 'repeat');
@@ -1496,14 +2234,16 @@ class Game {
       }
     }
     if (this.adventure) this.adventure.drawFloor(ctx);
+    this._drawAtlasTerrain(ctx);
     this._drawExplorationChests(ctx);
     this._drawWorldMechanics(ctx);
+    this._drawRetentionRisks(ctx);
 
     // Arena border (regional mechanics and moving walls draw danger bands).
     const wallBounds = this._worldBounds();
     const movingWalls = !!wallBounds && (wallBounds.kind === 'moving' || wallBounds.kind === 'tide' ||
       (window.Arena && Arena.isEnabled(GameConfig)));
-    ctx.strokeStyle = this.region.vignette;
+    ctx.strokeStyle = this.atlasWorld ? this.atlasWorld.vignette : this.region.vignette;
     ctx.lineWidth = 26;
     if (movingWalls) {
       ctx.save();
@@ -1533,6 +2273,13 @@ class Game {
       const pulse = this.lowQuality ? 1 : 1 + 0.13 * Math.sin(pulseT + (f.phase || 0));
       const size = f.r * glowMul * pulse;
       ctx.drawImage(g.canvas, f.x - size, f.y - size, size * 2, size * 2);
+      if (f.riskTrailId) {
+        ctx.save();
+        ctx.strokeStyle = '#fff08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 7, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Pickups and projectiles sit above the floor but below the snakes.
@@ -1573,6 +2320,7 @@ class Game {
       }
       this._drawSnake(ctx, s);
     }
+    this._drawFriendGhost(ctx);
 
     // Particles (world space)
     Effects.draw(ctx);
@@ -1584,6 +2332,7 @@ class Game {
       ctx.fillRect(0, 0, w, h);
     }
     this._drawWorldAtmosphere(ctx, w, h);
+    this._drawAtlasWeather(ctx, w, h);
     Effects.drawScreen(ctx, w, h);
   }
 
@@ -1637,7 +2386,7 @@ class Game {
     // Local AI uses the three little reference-art palettes. A player's
     // equipped skin, and every online player's actual skin, remain their own.
     const skinIndex = Sprites.skinDefs.findIndex((def) => def.id === skin);
-    const rivalColor = !this.online && !s.isPlayer
+    const rivalColor = !this.online && !s.isPlayer && !s.isGhost
       ? ['pink', 'yellow', 'purple'][(Math.max(1, skinIndex) - 1) % 3] : null;
     const rivalHead = rivalColor && Sprites.img(`rival-${rivalColor}-head`);
     const rivalBody = rivalColor && Sprites.img(`rival-${rivalColor}-body`);
@@ -1695,7 +2444,7 @@ class Game {
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.strokeStyle = '#e9d8a3'; ctx.lineWidth = s.radius * 2.25;
         ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
-        for (let i = 1; i < Math.max(2, Math.floor(path.length * 0.94)); i++) {
+        for (let i = 1; i < path.length; i++) {
           ctx.lineTo(path[i].x, path[i].y);
         }
         ctx.stroke(); ctx.restore();

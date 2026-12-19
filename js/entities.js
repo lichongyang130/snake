@@ -133,6 +133,8 @@ function updateBotAI(snake, world, dt, foods, snakes, random = Math.random) {
     // 1) Seek nearest food cluster
     let best = null, bestD = 620 * 620;
     for (const f of foods) {
+      // Optional risk-trail orbs are player-only objectives, not bot food.
+      if (f.riskTrailId) continue;
       const dx = f.x - snake.x, dy = f.y - snake.y;
       const d = dx * dx + dy * dy;
       if (d < bestD) { bestD = d; best = f; }

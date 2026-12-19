@@ -189,6 +189,49 @@ async function testDesktop(browser) {
   }
 }
 
+async function testSlowFrameCatchup(browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    await openGame(page, 'solo');
+    const before = await page.evaluate(() => {
+      const g = window.__game;
+      g._resetInput();
+      g.steerMode = 'hold';
+      g.player.x = 2100; g.player.y = 2100;
+      g.player.angle = 0; g.player.targetAngle = 0;
+      g.player.trail = []; g.player.spawnGuard = 120;
+      g.cam.x = 2100; g.cam.y = 2100;
+      // Simulate a slow 3D/low-end render without requiring a GPU in CI.
+      g._draw = () => {
+        const until = performance.now() + 100;
+        while (performance.now() < until) { /* deliberately slow frame */ }
+      };
+      return { elapsed: g.elapsed, x: g.player.x, at: performance.now() };
+    });
+    await page.waitForTimeout(800);
+    const after = await page.evaluate(() => ({
+      elapsed: window.__game.elapsed,
+      x: window.__game.player.x,
+      at: performance.now(),
+    }));
+    const realSeconds = (after.at - before.at) / 1000;
+    const simulatedSeconds = after.elapsed - before.elapsed;
+    const distance = after.x - before.x;
+    assert(realSeconds >= 0.6, 'slow-frame fixture should span enough real time');
+    assert(simulatedSeconds >= 0.45,
+      `slow frames must not freeze simulation time (${simulatedSeconds.toFixed(3)}s simulated / ${realSeconds.toFixed(3)}s real)`);
+    assert(distance >= 55,
+      `slow frames must not leave the snake turning in place (moved ${distance.toFixed(1)} world units)`);
+    assert.deepEqual(errors, [], 'slow-frame catch-up should not report JavaScript errors');
+    console.log('Slow frames: simulation time and forward movement keep pace without tunneling steps');
+  } finally {
+    await context.close();
+  }
+}
+
 async function testEmbeddedPreview(browser) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   const page = await context.newPage();
@@ -590,6 +633,7 @@ async function testOnline(browser, url) {
   const browser = await chromium.launch({ executablePath: await chromiumPkg.executablePath(), args, headless: true });
   try {
     await testDesktop(browser);
+    await testSlowFrameCatchup(browser);
     await testEmbeddedPreview(browser);
     await testTouch(browser);
     const fixture = await startOnlineFixture();
