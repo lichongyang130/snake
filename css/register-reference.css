@@ -1,0 +1,170 @@
+/* Registration preview: the same storybook language as the login gate. */
+#page-register {
+  overflow-x: hidden; overflow-y: auto;
+  background: #f8d7b9 url('../assets/cute/home-meadow.webp') center / cover no-repeat;
+  color: #704332; font-family: 'Fredoka Game', system-ui, sans-serif;
+}
+#page-register::before {
+  content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(110deg, #fff4d82e, #fff8e812 48%, #5d8f6b18);
+}
+.register-background {
+  position: fixed; inset: 0; z-index: 0; display: block;
+  width: 100%; height: 100%; pointer-events: none;
+}
+.register-stage { width: min(560px, 94vw); }
+.register-visual { margin-bottom: -24px; }
+.register-logo { width: min(58vw, 220px); }
+.register-mascot { width: min(36vw, 135px); }
+.register-panel { padding: 40px 26px 18px; }
+.register-back {
+  position: absolute; z-index: 3; top: 12px; left: 12px;
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 2px solid #c28d5e; border-radius: 50%;
+  background: linear-gradient(#fffdf0, #ffe8c7); color: #815539;
+  box-shadow: inset 0 2px #fff, 0 3px 0 #b7835c;
+  font: 900 25px/1 system-ui, sans-serif;
+}
+.register-sound {
+  position: absolute; z-index: 3; top: 12px; right: 12px;
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 2px solid #c28d5e; border-radius: 50%;
+  background: linear-gradient(#fffdf0, #ffe8c7); color: #815539;
+  box-shadow: inset 0 2px #fff, 0 3px 0 #b7835c;
+  font: 900 23px/1 system-ui, sans-serif; cursor: pointer;
+}
+.register-sound-text { display: none; }
+.register-sound[aria-pressed='false'] { color: #9a806a; }
+.register-sound[aria-pressed='false']::after {
+  content: ''; position: absolute; width: 28px; height: 2px;
+  border-radius: 2px; background: #9a5c45; transform: rotate(-45deg);
+}
+#registerTitle { padding: 0 52px; }
+.register-intro { margin-bottom: 16px; }
+#registerForm { display: grid; gap: 12px; }
+.register-field { display: grid; gap: 5px; min-width: 0; }
+.register-field > label {
+  color: #70452f; font: 800 13px/1.2 system-ui, sans-serif;
+}
+.register-input-wrap { position: relative; min-width: 0; }
+.register-input-wrap svg {
+  position: absolute; z-index: 1; left: 14px; top: 50%;
+  width: 20px; height: 20px; transform: translateY(-50%);
+  fill: none; stroke: #a17b58; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
+.register-input-wrap input {
+  display: block; width: 100%; min-height: 48px;
+  padding: 10px 14px 10px 44px;
+  border: 2px solid #d7b18c; border-radius: 14px;
+  outline: none; background: #fffdf5; color: #704332;
+  box-shadow: inset 0 2px 4px #8c674718;
+  font: 700 14px/1.25 system-ui, sans-serif;
+  -webkit-user-select: text; user-select: text;
+}
+.register-input-wrap input::placeholder { color: #a58c76; opacity: 1; }
+.register-input-wrap input:focus {
+  border-color: #8eaa62; box-shadow: 0 0 0 3px #b7d69b55, inset 0 2px 4px #8c674718;
+}
+.register-input-wrap input[aria-invalid='true'] { border-color: #c46f62; }
+.register-terms {
+  display: flex; align-items: flex-start; gap: 9px;
+  min-height: 44px; color: #70452f; cursor: pointer;
+  font: 700 13px/1.35 system-ui, sans-serif;
+}
+.register-terms input {
+  flex: none; width: 22px; height: 22px; margin: 0;
+  accent-color: #79a657; cursor: pointer;
+}
+.register-status {
+  min-height: 18px; margin: 0; color: #9a5c45;
+  font: 700 12px/1.35 system-ui, sans-serif; text-align: center;
+}
+.register-status:empty { min-height: 0; }
+.register-submit {
+  width: 100%; min-height: 52px; padding: 10px 14px;
+  border: 2px solid #80a95c; border-radius: 16px;
+  background: linear-gradient(#d8f5a9, #a4d77c); color: #4e743d;
+  box-shadow: inset 0 2px #fff9, 0 3px 0 #759b53;
+  font: 900 17px/1.15 system-ui, sans-serif; text-shadow: none;
+}
+.register-submit:hover { filter: brightness(1.04); }
+.register-note {
+  margin: 10px 0 0; color: #8a6a4e; text-align: center;
+  font: 700 11px/1.35 system-ui, sans-serif;
+}
+.register-login-link {
+  display: block; min-height: 44px; margin: 3px auto 0; padding: 8px 12px;
+  color: #8a5b3c; font: 900 13px/1.3 system-ui, sans-serif;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.register-back:focus-visible, .register-sound:focus-visible,
+.register-login-link:focus-visible, .register-submit:focus-visible,
+.register-terms input:focus-visible {
+  outline: 3px solid #9c5e57; outline-offset: 3px;
+}
+
+/* Desktop has enough room for a compact two-column composition. */
+@media (min-width: 800px) and (min-height: 600px) {
+  .register-stage {
+    display: grid; grid-template-columns: minmax(220px, .8fr) minmax(390px, 1.15fr);
+    align-items: center; gap: 24px; width: min(1040px, 92vw);
+    min-height: 100vh; min-height: 100dvh; padding: 24px;
+  }
+  .register-visual { align-self: center; margin: 0; }
+  .register-logo { width: min(24vw, 280px); }
+  .register-mascot { width: min(16vw, 180px); margin-top: -12px; }
+  .register-panel {
+    max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px);
+    margin: 0; padding: 34px 26px 18px; overflow-y: auto;
+  }
+  #registerTitle { font-size: 28px; }
+  #registerForm { gap: 10px; }
+  .register-input-wrap input { min-height: 46px; }
+}
+
+/* Portrait and small screens keep the approved single-column mockup. */
+@media (max-width: 799px), (max-height: 599px) {
+  .register-stage {
+    display: flex; flex-direction: column; width: min(100%, 560px);
+    padding: 10px 12px 18px;
+  }
+  .register-visual { margin-top: auto; margin-bottom: -20px; }
+  .register-logo { width: min(58vw, 210px); }
+  .register-mascot { width: min(36vw, 130px); }
+  .register-panel { padding: 38px 18px 16px; }
+  #registerTitle { font-size: clamp(24px, 7vw, 29px); }
+}
+@media (max-width: 420px) {
+  .register-stage { padding: 10px 10px 18px; }
+  .register-logo { width: min(62vw, 200px); }
+  .register-mascot { width: min(39vw, 120px); }
+  .register-panel { padding: 36px 15px 14px; border-radius: 23px; }
+  .register-input-wrap input { font-size: 16px; }
+  .register-field > label, .register-terms { font-size: 13px; }
+}
+/* Short landscape uses the same two-column idea without shrinking targets. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .register-stage {
+    display: grid; grid-template-columns: 180px minmax(0, 1fr);
+    gap: 12px; width: min(900px, 96vw); padding: 8px;
+  }
+  .register-visual { margin: 0; }
+  .register-logo { width: 150px; }
+  .register-mascot { width: 90px; margin-top: -5px; }
+  .register-panel {
+    max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+    margin: 0; padding: 26px 16px 12px; overflow-y: auto;
+  }
+  #registerTitle { font-size: 22px; }
+  .register-intro { margin-bottom: 8px; }
+  #registerForm { gap: 7px; }
+  .register-input-wrap input { min-height: 44px; }
+  .register-submit { min-height: 44px; }
+  .register-note { margin-top: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #page-register *, #page-register *::before, #page-register *::after {
+    animation: none !important; transition: none !important;
+  }
+}

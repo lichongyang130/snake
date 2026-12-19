@@ -114,14 +114,15 @@ const SaveMerge = require('./js/save-merge.js');
 
 test('save-merge: counters take the max, arrays union, server wins strings', () => {
   const merged = SaveMerge.mergeSaves(
-    { best: 900, coins: 50, bought: ['blue-snake'], playerName: 'Server', progress: { xp: 10 } },
-    { best: 1200, coins: 40, bought: ['pink-cat'], playerName: 'Client', progress: { xp: 7 } },
+    { best: 900, coins: 50, firstSeenAt: 200, bought: ['blue-snake'], playerName: 'Server', progress: { xp: 10 } },
+    { best: 1200, coins: 40, firstSeenAt: 100, bought: ['pink-cat'], playerName: 'Client', progress: { xp: 7 } },
   );
   assert.equal(merged.best, 1200);
   assert.equal(merged.coins, 50);
   assert.deepEqual(merged.bought, ['blue-snake', 'pink-cat']);
   assert.equal(merged.playerName, 'Server');
   assert.equal(merged.progress.xp, 10);
+  assert.equal(merged.firstSeenAt, 100, 'cohort starts never move forward during a merge');
 });
 
 test('save-merge: keys only one side has survive', () => {
@@ -395,6 +396,81 @@ test('retention: streak milestones and the returner gift pay correctly', () => {
   assert.equal(LocalRetention.returnerReward(boot, now + 6 * 86400000), 0, 'the gift pays once per absence');
   assert.equal(LocalRetention.returnerReward(boot, now + 13 * 86400000), 500, 'a week away pays 500');
   assert.equal(LocalRetention.returnerReward(boot, now + 12 * 86400000), 0, 'a backwards clock never pays');
+});
+
+test('retention flow: completed goals advance, failed goals retry, and legacy saves stay untouched', () => {
+  const { Onboarding, NextGoal } = require('./js/retention-flow.js');
+  const now = Date.UTC(2026, 0, 7, 12);
+  const save = { tutorialSeen: false, games: 0 };
+  Onboarding.ensure(save, null);
+  assert.equal(Onboarding.status(save).active, true);
+  assert.equal(Onboarding.status(save).step.run, 1);
+
+  const failedContext = Onboarding.runContext(save);
+  failedContext.runId = 'guided-run-failed';
+  const failed = Onboarding.recordRun(save, {
+    onboarding: failedContext,
+    objective: { ...Onboarding.STEPS[0], progress: 1, complete: false },
+  }, now + 1000);
+  assert.equal(failed.step, 1);
+  assert.equal(failed.retry, true);
+  assert.equal(Onboarding.status(save).completedRuns, 0, 'an incomplete goal never advances');
+  assert.equal(Onboarding.recordRun(save, { onboarding: failedContext }, now + 1000), null,
+    'the same death summary cannot be consumed twice');
+
+  for (let run = 1; run <= 3; run++) {
+    const context = Onboarding.runContext(save);
+    context.runId = `guided-run-${run}`;
+    const step = Onboarding.STEPS[run - 1];
+    const result = Onboarding.recordRun(save, {
+      onboarding: context,
+      objective: { ...step, progress: step.target, complete: true },
+    }, now + (run + 1) * 1000);
+    assert.equal(result.step, run);
+    assert.equal(result.completed, run === 3);
+    assert.equal(result.goalComplete, true);
+    assert.equal(Onboarding.recordRun(save, { onboarding: context }, now + (run + 1) * 1000), null,
+      'the same death summary cannot consume another guide run');
+  }
+  assert.equal(Onboarding.status(save).completed, true);
+  assert.equal(Onboarding.status(save).active, false);
+  assert.equal(NextGoal.next(save).kind !== 'guide', true);
+
+  const legacy = { tutorialSeen: true, games: 8 };
+  Onboarding.ensure(legacy, legacy);
+  assert.equal(Onboarding.status(legacy).active, false, 'existing players are not forced through onboarding');
+  assert.equal(Onboarding.runContext(legacy), null);
+});
+
+test('retention flow: next goal opens existing missions and returner gifts include items', () => {
+  const { NextGoal } = require('./js/retention-flow.js');
+  const now = Date.UTC(2026, 0, 7, 12);
+  const save = {
+    onboarding: { active: false, legacy: true, completed: true, completedRuns: 3 },
+    dailyChallenge: { date: '2026-01-07', claimed: true }, season: { cycle: 1, xp: 0, claimed: [] },
+  };
+  const quests = {
+    state: { items: [{ id: 'daily-ready', type: 'play', target: 3, progress: 3, claimed: false,
+      title: 'Warm Up', desc: 'Finish 3 solo runs' }], weekly: { items: [] } },
+    list(kind) { return kind === 'daily' ? this.state.items : this.state.weekly.items; },
+  };
+  const goal = NextGoal.next(save, {}, now, {
+    Quests: quests,
+    LocalRetention: { status: () => ({ days: 0 }) },
+    LocalSeason: { tiers: [], sync: () => ({ blocked: true, state: { xp: 0, claimed: [] } }) },
+  });
+  assert.equal(goal.id, 'daily-ready');
+  assert.equal(goal.action, 'missions');
+  assert.equal(goal.actionLabel, 'VIEW MISSIONS');
+
+  const LocalRetention = loadBrowserGlobal('./js/retention.js', 'LocalRetention');
+  const returning = { lastSeen: now - 4 * 86400000, coins: 120, giftInbox: [] };
+  const gift = LocalRetention.returnerGift(returning, now);
+  assert.equal(gift.tier, 3);
+  assert.deepEqual(gift.items, ['shield']);
+  assert.equal(returning.coins, 370);
+  assert.deepEqual(returning.giftInbox, ['shield']);
+  assert.equal(LocalRetention.returnerGift(returning, now), null, 'a gift is paid once per absence');
 });
 
 test('rules mirror: season period and xp formula match js/season.js', () => {
@@ -1435,7 +1511,12 @@ test('voice: manifest, shipped formats and catalog coverage stay in sync', () =>
     assert(fs.existsSync(`assets/audio/voice/${id}.ogg`), `${id}.ogg exists`);
     assert(fs.existsSync(`assets/audio/voice/${id}.mp3`), `${id}.mp3 exists`);
   }
-  assert(ids.length >= 25, 'five scene lines plus twenty item lines ship');
+  for (const id of ['tutorial_intro', 'tutorial_ready']) {
+    assert(!ids.includes(id), `${id} is not shipped for the text-only rookie guide`);
+    assert(!fs.existsSync(`assets/audio/voice/${id}.ogg`), `${id}.ogg is removed`);
+    assert(!fs.existsSync(`assets/audio/voice/${id}.mp3`), `${id}.mp3 is removed`);
+  }
+  assert(ids.length >= 25, 'remaining scene lines plus item lines ship');
 });
 
 test('intro movie: committed video, poster and narration ship together', () => {

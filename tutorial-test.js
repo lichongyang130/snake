@@ -63,9 +63,10 @@ async function testLayouts(browser) {
     { label: 'wide-landscape', viewport: { width: 844, height: 390 }, touch: true },
   ];
   for (const { label, viewport, touch } of cases) {
-    const { context, page, errors, activate } = await newPage(browser, { viewport, touch });
+    const { context, page, errors, activate } = await newPage(browser, { viewport, touch, seen: true });
     try {
-      await activate('#btnStart');
+      await activate('#page-home .home-actions [data-page="settings"]');
+      await activate('#btnReplayTutorial');
       assert(await page.getByRole('dialog', { name: 'Rookie Guide' }).isVisible());
       assert.equal(await page.getAttribute('#modalTutorial', 'aria-modal'), 'true');
       assert.equal(await page.evaluate(() => document.activeElement.id), 'modalTutorial');
@@ -118,6 +119,55 @@ async function testLayouts(browser) {
   }
 }
 
+async function testRookieLayouts(browser) {
+  const cases = [
+    { viewport: { width: 1280, height: 720 }, touch: false },
+    { viewport: { width: 1024, height: 768 }, touch: true },
+    { viewport: { width: 390, height: 844 }, touch: true },
+    { viewport: { width: 320, height: 568 }, touch: true },
+    { viewport: { width: 568, height: 320 }, touch: true },
+  ];
+  const artwork = ['01-welcome.png', '02-eat.png', '03-survive.png', '04-collect.png', '05-retry.png'];
+  for (const { viewport, touch } of cases) {
+    const { context, page, errors, activate } = await newPage(browser, { viewport, touch });
+    try {
+      await activate('#btnStart');
+      await page.waitForSelector('#modalRookie.show');
+      await page.waitForFunction(() => {
+        const image = document.querySelector('#rookieArt');
+        return image.complete && image.naturalWidth > 0;
+      });
+      assert.equal(await page.getAttribute('#modalRookie', 'aria-modal'), 'true');
+      assert((await page.getAttribute('#rookieArt', 'src')).includes(artwork[0]));
+      assert.equal(await page.getAttribute('#rookieArt', 'alt'), '');
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.rookie-panel h2, .rookie-panel p')]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)), []);
+      await assertReachable(page, '#btnRookieStart', viewport, touch);
+      await assertReachable(page, '#btnRookieSkip', viewport, touch);
+      for (let step = 1; step <= 3; step++) {
+        await page.evaluate((value) => __UI._showRookie('briefing', value), step);
+        await page.waitForFunction((expected) => {
+          const image = document.querySelector('#rookieArt');
+          return image.complete && image.naturalWidth > 0 && image.src.includes(expected);
+        }, artwork[step]);
+        assert.equal(await page.getAttribute('#modalRookie', 'data-view'), 'briefing');
+        assert.equal(await page.isVisible('#btnRookieStart'), true);
+        assert((await page.textContent('#rookieProgressText')).startsWith('0 /'));
+      }
+      await page.evaluate(() => __UI._showRookie('retry', 1, { objective: { progress: 1, target: 3 } }));
+      await page.waitForFunction(() => {
+        const image = document.querySelector('#rookieArt');
+        return image.complete && image.naturalWidth > 0 && image.src.includes('05-retry.png');
+      });
+      assert.equal(await page.isVisible('#btnRookieRetry'), true);
+      assert.equal(await page.isVisible('#rookieNextGoals'), true);
+      assert.equal(await page.textContent('#rookieProgressText'), '1 / 3 FOOD');
+      assert.deepEqual(errors, []);
+      console.log(`Illustrated rookie layout: ${viewport.width}x${viewport.height} passed`);
+    } finally { await context.close(); }
+  }
+}
+
 async function enter(page, activate, mode) {
   if (mode === 'solo') await activate('#btnStart');
   else if (mode === 'online') await activate('#btnOnline');
@@ -131,16 +181,25 @@ async function enter(page, activate, mode) {
     await activate('[data-preview-skin="snow-fox"]');
     await activate('#skinTry');
   }
-  await page.waitForSelector('#modalTutorial.show');
+  await page.waitForSelector('#modalRookie.show');
 }
 
 async function testEntry(browser, mode, action) {
   const { context, page, errors, activate } = await newPage(browser, { save: { supplies: ['shield'] } });
   try {
+    await page.evaluate(() => {
+      window.__voiceCalls = [];
+      const playVoice = AudioSys.playVoice;
+      AudioSys.playVoice = function (id) {
+        window.__voiceCalls.push(id);
+        return playVoice.call(this, id);
+      };
+    });
     await page.evaluate(() => AudioSys.loadVoice());
     await enter(page, activate, mode);
-    assert.equal(await page.evaluate(() => AudioSys.voice.last), 'tutorial_intro',
-      'opening the guide speaks the intro line');
+    assert.equal(await page.evaluate(() => window.__voiceCalls.some((id) =>
+      id === 'tutorial_intro' || id === 'tutorial_ready')), false,
+    'opening the guide is silent');
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), true,
       'showing the first guide preserves the existing seen flag');
     assert.equal(await page.evaluate(() => __game.running || __online.running), false,
@@ -148,13 +207,23 @@ async function testEntry(browser, mode, action) {
     if (mode === 'trial') assert.equal(await page.evaluate(() => __UI._pendingTrialSkin), 'snow-fox');
     if (mode === 'private') assert.equal(await page.evaluate(() => __UI._pendingOnlineOptions.createPrivate), true);
     if (mode === 'challenge') assert(await page.isHidden('#modalQuests'));
+    if (mode === 'online' || mode === 'private' || mode === 'challenge') {
+      assert.equal(await page.evaluate(() => __UI.save.onboarding.skipped), false,
+        'online and challenge entry must not skip the separate solo guide');
+    }
 
     if (action === 'escape') await page.keyboard.press('Escape');
-    else await activate(action === 'start' ? '#btnTutorialOk' : '#btnTutorialSkip');
-    assert.equal(await page.evaluate(() => AudioSys.voice.last),
-      action === 'start' ? 'tutorial_ready' : 'tutorial_intro',
-      'starting speaks the ready line; leaving keeps the intro as the last voice');
-    assert(await page.isHidden('#modalTutorial'));
+    else {
+      await activate(action === 'start' ? '#btnRookieStart' : '#btnRookieSkip');
+      if (action === 'start' && (mode === 'solo' || mode === 'trial') && await page.isVisible('#modalRookie')) {
+        assert.equal(await page.getAttribute('#modalRookie', 'data-view'), 'briefing');
+        await activate('#btnRookieStart');
+      }
+    }
+    assert.equal(await page.evaluate(() => window.__voiceCalls.some((id) =>
+      id === 'tutorial_intro' || id === 'tutorial_ready')), false,
+    'starting or leaving the guide does not play tutorial narration');
+    assert(await page.isHidden('#modalRookie'));
     if (mode === 'online' || mode === 'private') {
       await page.waitForFunction(() => NetClient.joined && __online.running && !__online._waitingForSelf, null, { timeout: 12000 });
       assert.equal(await page.evaluate(() => __UI._lastMode), 'online');
@@ -189,10 +258,11 @@ async function testTouchControls(browser, viewport, action) {
   const { context, page, errors, activate } = await newPage(browser, { viewport, touch: true });
   try {
     await activate('#btnStart');
-    assert(await page.isVisible('.tutorial-touch-hint'));
-    await activate(action === 'start' ? '#btnTutorialOk' : '#btnTutorialSkip');
+    await page.waitForSelector('#modalRookie.show');
+    await activate(action === 'start' ? '#btnRookieStart' : '#btnRookieSkip');
+    if (action === 'start' && await page.isVisible('#modalRookie')) await activate('#btnRookieStart');
     await page.waitForFunction(() => __game.running && __game.player && __game.player.alive);
-    assert(await page.isHidden('#modalTutorial'));
+    assert(await page.isHidden('#modalRookie'));
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), true);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
@@ -273,14 +343,15 @@ async function testSeenAfterReload(browser) {
   const { context, page, errors } = await newPage(browser);
   try {
     await page.click('#btnStart');
-    await page.click('#btnTutorialSkip');
+    await page.waitForSelector('#modalRookie.show');
+    await page.click('#btnRookieSkip');
     await page.waitForFunction(() => __game.running);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForFunction(() => __UI.save && Sprites.ready);
     assert.equal(await page.evaluate(() => __UI.save.tutorialSeen), true);
     await page.click('#btnStart');
     await page.waitForFunction(() => __game.running);
-    assert(await page.isHidden('#modalTutorial'), 'a seen guide must not interrupt subsequent runs');
+    assert(await page.isHidden('#modalRookie'), 'a seen guide must not interrupt subsequent runs');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
   console.log('Rookie guide seen state persists across reloads');
@@ -298,22 +369,23 @@ async function testSaveFailure(browser) {
       };
     });
     await page.click('#btnStart');
-    assert(await page.isVisible('#modalTutorial'), 'a failed save must not prevent opening the guide');
+    assert(await page.isVisible('#modalRookie'), 'a failed save must not prevent opening the guide');
     assert.equal(await page.textContent('#toast'), 'Unable to save guide progress on this device.');
     assert(await page.isVisible('#toast'));
     assert.equal(await page.evaluate(() => __UI.save.tutorialSeen), false, 'a failed write must roll back memory');
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), false);
     assert(await page.evaluate(() => Quests.owner === __UI.save), 'rollback must retain the mission save binding');
     const toast = await page.locator('#toast').boundingBox();
-    const skip = await page.locator('#btnTutorialSkip').boundingBox();
+    const skip = await page.locator('#btnRookieSkip').boundingBox();
     assert(toast.y + toast.height < skip.y, 'save feedback must not cover the guide actions');
-    await page.click('#btnTutorialOk');
+    await page.click('#btnRookieStart');
+    if (await page.isVisible('#modalRookie')) await page.click('#btnRookieStart');
     await page.waitForFunction(() => __game.running && __game.player.alive);
     await page.evaluate(() => window.__restoreTutorialStorage());
     await page.click('#btnPause');
     await page.click('#btnQuit');
     await page.click('#btnStart');
-    assert(await page.isVisible('#modalTutorial'), 'the guide should retry after storage becomes available');
+    assert(await page.isVisible('#modalRookie'), 'the guide should retry after storage becomes available');
     assert.equal(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tutorialSeen, SAVE_KEY), true);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
@@ -333,9 +405,9 @@ async function testInviteKeepsRoom(browser) {
     guest = await newPage(browser, { url: link.href });
     assert.equal(await guest.page.textContent('#onlineLabel'), 'JOIN PRIVATE ROOM');
     await guest.page.click('#btnOnline');
-    await guest.page.waitForSelector('#modalTutorial.show');
+    await guest.page.waitForSelector('#modalRookie.show');
     assert.equal(await guest.page.evaluate(() => __UI._pendingOnlineOptions.roomCode), room.code);
-    await guest.page.click('#btnTutorialSkip');
+    await guest.page.click('#btnRookieSkip');
     await guest.page.waitForFunction(() => NetClient.joined && __online.running && !__online._waitingForSelf, null, { timeout: 12000 });
     assert.equal(await guest.page.evaluate(() => NetClient.roomId), room.id, 'the tutorial must preserve the invite destination');
     assert.equal(await guest.page.evaluate(() => __UI._lastOnlineOptions.roomCode), room.code);
@@ -354,6 +426,7 @@ async function testInviteKeepsRoom(browser) {
   const browser = await chromium.launch({ executablePath: await chromiumPkg.executablePath(), args, headless: true });
   try {
     await testLayouts(browser);
+    await testRookieLayouts(browser);
     for (const mode of ['solo', 'online', 'private', 'challenge', 'trial']) {
       await testEntry(browser, mode, 'start');
       await testEntry(browser, mode, 'skip');

@@ -16,6 +16,21 @@
     { id: 'long-haul', type: 'survive', target: 75, title: 'LONG HAUL', description: 'Survive for 75 seconds', reward: 35 },
   ];
 
+  /* World goals make each arena a different short-run promise. Direct
+   * callers that omit regionId keep the original seeded catalog. */
+  const REGION_GOALS = {
+    meadow: { id: 'meadow-golden', type: 'collect', target: 12,
+      title: 'GOLDEN HARVEST', description: 'Collect 12 golden trail coins', reward: 30 },
+    'neon-city': { id: 'candy-survive', type: 'survive', target: 60,
+      title: 'SWEET SURVIVAL', description: 'Survive 60 seconds', reward: 35 },
+    desert: { id: 'desert-survive', type: 'survive', target: 75,
+      title: 'ISLAND KEEPER', description: 'Survive 75 seconds', reward: 40 },
+    factory: { id: 'forest-firefly', type: 'collect', target: 8,
+      title: 'FIREFLY TRAIL', description: 'Collect 8 firefly coins', reward: 35 },
+    abyss: { id: 'abyss-survive', type: 'survive', target: 90,
+      title: 'SKY RUNNER', description: 'Survive 90 seconds', reward: 45 },
+  };
+
   function seededRandom(seed) {
     let hash = 2166136261;
     for (const char of String(seed || 'run-objective')) {
@@ -33,10 +48,14 @@
   }
 
   class Objective {
-    constructor(seed) {
+    constructor(seed, guidedDefinition = null, regionId = null) {
       const random = seededRandom(seed);
-      const definition = DEFINITIONS[Math.floor(random() * DEFINITIONS.length)] || DEFINITIONS[0];
+      const regionalGoal = regionId && REGION_GOALS[regionId] ? REGION_GOALS[regionId] : null;
+      const definition = guidedDefinition || regionalGoal ||
+        DEFINITIONS[Math.floor(random() * DEFINITIONS.length)] || DEFINITIONS[0];
       Object.assign(this, definition);
+      this.guided = !!guidedDefinition;
+      this.region = regionId || null;
       this.progress = 0;
       this.complete = false;
     }
@@ -64,5 +83,5 @@
     }
   }
 
-  return { DEFINITIONS, Objective, seededRandom };
+  return { DEFINITIONS, REGION_GOALS, Objective, seededRandom };
 });

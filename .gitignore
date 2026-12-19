@@ -16,6 +16,7 @@ android/*.apk
 
 # Test artifacts
 test-*.png
+onboarding-preview/
 
 # Server API data (player records, saves, ledgers, secrets)
 server/data/

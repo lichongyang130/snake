@@ -44,16 +44,37 @@ window.LocalRetention = {
   },
 
   /* Returning-player gift: called once per boot, stamps save.lastSeen and
-     pays a tiered coin gift after a long absence. A brand-new save (no
-     stamp) only records the stamp; a backwards clock never pays. */
-  returnerReward(save, now = Date.now()) {
+     grants content as well as the original tiered coins. A brand-new save
+     (no stamp) only records the stamp; a backwards clock never pays. The
+     legacy returnerReward wrapper keeps its original coin-only return value
+     and does not apply the new content, so old callers remain compatible. */
+  _returnerGift(save, now, apply) {
     const last = Number.isFinite(save.lastSeen) ? save.lastSeen : 0;
     save.lastSeen = now;
-    if (!last || last > now + 86400000) return 0;
+    if (!last || last > now + 86400000) return null;
     const day = 86400000;
     const gap = now - last;
-    if (gap >= 7 * day) return 500;
-    if (gap >= 3 * day) return 250;
-    return 0;
+    const tier = gap >= 7 * day ? 7 : gap >= 3 * day ? 3 : 0;
+    if (!tier) return null;
+    const gift = {
+      id: `returner-${tier}`, tier, coins: tier === 7 ? 500 : 250,
+      items: tier === 7 ? ['giant', 'magnet'] : ['shield'],
+      title: tier === 7 ? 'WEEK-LONG ADVENTURER GIFT' : 'WELCOME-BACK STARTER GIFT',
+    };
+    if (apply) {
+      save.coins = (Number.isFinite(save.coins) ? Math.max(0, save.coins) : 0) + gift.coins;
+      if (!Array.isArray(save.giftInbox)) save.giftInbox = [];
+      save.giftInbox.push(...gift.items);
+    }
+    return gift;
+  },
+
+  returnerGift(save, now = Date.now()) {
+    return this._returnerGift(save, now, true);
+  },
+
+  returnerReward(save, now = Date.now()) {
+    const gift = this._returnerGift(save, now, false);
+    return gift ? gift.coins : 0;
   },
 };

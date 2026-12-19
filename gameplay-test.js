@@ -289,6 +289,57 @@ async function testLiveControls(browser) {
   } finally { await context.close(); }
 }
 
+async function testPickupFeedback(browser) {
+  const { context, page, errors } = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+  try {
+    const result = await page.evaluate(() => {
+      const g = __game;
+      g.pause(); cancelAnimationFrame(g.raf);
+      g.adventure.items = []; g.adventure.hazards = []; g.foods = [];
+      g.player.speedBase = 0; g.player.spawnGuard = 120;
+      Effects.clear();
+      const p = g.player;
+      const before = { score: p.score, length: p.lengthSegs };
+      g.foods = [{ x: p.x, y: p.y, r: 6, value: 1, score: 3, glow: 0 }];
+      g._eatFood();
+      const food = {
+        scoreDelta: p.score - before.score, lengthDelta: p.lengthSegs - before.length,
+        types: Effects.parts.map((part) => part.type), flash: Effects.flash, shake: Effects._shake,
+        snakeFlash: p.eatFlash, snakeBurst: p.eatBurst,
+      };
+      Effects.clear();
+      const beforeCoins = g.adventure.coins;
+      g.adventure.spawnTimer = 100; g.adventure.chestTimer = 100;
+      g.adventure.items = [{ id: 'coin', x: p.x, y: p.y, life: 30, phase: 0 }];
+      g.adventure.update(0);
+      const item = {
+        coinDelta: g.adventure.coins - beforeCoins,
+        types: Effects.parts.map((part) => part.type), flash: Effects.flash, shake: Effects._shake,
+        snakeFlash: p.eatFlash, snakeBurst: p.eatBurst,
+      };
+      g._draw();
+      return { food, item, expectedFoodShake: g.lowQuality ? 2 : 4 };
+    });
+    assert.equal(result.food.scoreDelta, 3, 'food still awards the same score');
+    assert.equal(result.food.lengthDelta, 1, 'food still awards the same growth');
+    assert(result.food.types.includes('ring') && result.food.types.includes('starburst') &&
+      result.food.types.includes('text'), 'food has a visible pickup burst and score label');
+    assert(result.food.flash > 0 && result.food.snakeFlash > 0 && result.food.snakeBurst > 0,
+      'food flashes the screen and snake');
+    assert.equal(result.food.shake, result.expectedFoodShake,
+      'shared particles do not double the established food shake');
+    assert.equal(result.item.coinDelta, 5, 'item pickup keeps its existing reward');
+    assert(result.item.types.filter((type) => type === 'ring').length >= 3 &&
+      result.item.types.includes('starburst') && result.item.types.includes('text'),
+    'adventure items have a triple-ring starburst and label');
+    assert(result.item.flash > 0 && result.item.snakeFlash > 0 && result.item.snakeBurst > 0,
+      'adventure items have stronger screen and snake feedback');
+    assert(result.item.shake > result.food.shake, 'adventure items have a stronger deliberate shake');
+    assert.deepEqual(errors, []);
+    console.log('Gameplay pickups: food rules, item rewards and layered visual feedback passed');
+  } finally { await context.close(); }
+}
+
 async function testLiveRenderer(browser) {
   const { context, page, errors } = await openGame(browser, { viewport: { width: 1280, height: 720 } });
   try {
@@ -325,17 +376,19 @@ async function testLiveRenderer(browser) {
       const online = render();
       g.online = false; g.snakes = [];
       const a = render();
-      const pixels1 = Array.from(ctx.getImageData(600, 320, 40, 40).data);
-      g.cam.x += 180;
-      render();
-      const pixels2 = Array.from(ctx.getImageData(600, 320, 40, 40).data);
+      const pixels1 = Array.from(ctx.getImageData(0, 0, 600, 320).data);
+      g.cam.x += 180; g.cam.y += 180;
+      const afterCamera = render();
+      const pixels2 = Array.from(ctx.getImageData(0, 0, 600, 320).data);
       g.region = REGIONS.find((r) => r.id === 'neon-city');
+      g.activeZone = null; g.activeLevel = null; g.explorationRun = null; g.explorationChests = [];
       const otherWorld = render();
       ctx.drawImage = original;
       return {
         head1, head2,
         first: first.map((d) => d.src), equipped: equipped.map((d) => d.src),
         online: online.map((d) => d.src), otherWorld: otherWorld.map((d) => d.src),
+        afterCamera: afterCamera.map((d) => d.src),
         floorChanged: pixels1.some((value, i) => value !== pixels2[i]),
         usedFloor: a.some((d) => d.src.includes('adventure-meadow-frame.webp')),
         manifest: Object.values(Sprites.manifest()),
@@ -346,15 +399,19 @@ async function testLiveRenderer(browser) {
       'the illustrated player head must move with the real snake');
     assert(has(result.first, 'adventure-blue-body.webp') && has(result.first, 'adventure-rival-pink-head.webp'),
       'real player and solo AI must use independently drawn reference-art parts');
-    assert(result.first.findIndex((src) => src.includes('adventure-meadow-frame.webp')) <
+    assert(result.first.findIndex((src) => src.includes('18-extra-jungle-temple.webp')) >= 0 &&
+      result.first.findIndex((src) => src.includes('18-extra-jungle-temple.webp')) <
       result.first.findIndex((src) => src.includes('adventure-blue-head.webp')),
-    'decorative edge art must be behind live snakes');
+    'the painted backdrop must be behind live snakes');
     assert(has(result.equipped, 'assets/skins/tiger-head.png'), 'equipped non-blue skins must remain real');
     assert(has(result.online, 'assets/skins/pink-cat-head.png') && !has(result.online, 'adventure-rival-pink-head.webp'),
       'online opponents must retain their actual chosen skins');
-    assert(result.floorChanged && result.usedFloor, 'meadow ground must move with the world camera');
-    assert(has(result.otherWorld, 'adventure-candy.jpg') && !has(result.otherWorld, 'adventure-meadow-frame.webp'),
-      'other unlocked worlds must retain their own floors');
+    assert(result.floorChanged, 'the painted backdrop must shift with the world camera');
+    assert(has(result.afterCamera, 'extra-jungle-temple.webp') && !has(result.afterCamera, 'adventure-meadow-frame.webp'),
+      'the sharp current-zone painting replaces the old translucent floor and frame');
+    assert(!result.usedFloor, 'the old meadow frame must not overlay the concept painting');
+    assert(has(result.otherWorld, '03-sky-aurora-palace.webp') && !has(result.otherWorld, 'adventure-meadow-frame.webp'),
+      'other unlocked worlds must retain their own painted backdrops');
     assert(!result.manifest.some((src) => src.includes('adventure-gameplay-render')),
       'the complete reference image must never replace live gameplay');
     assert.deepEqual(errors, []);
@@ -370,6 +427,7 @@ async function testLiveRenderer(browser) {
   try {
     await testLayouts(browser);
     await testLiveControls(browser);
+    await testPickupFeedback(browser);
     await testLiveRenderer(browser);
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

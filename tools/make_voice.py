@@ -2,7 +2,7 @@
 """Generate the cute English voiceover clips in assets/audio/voice/.
 
 Sources of truth:
-  - tools/voice-lines.json  -> scene lines (home, tutorial, guide)
+  - tools/voice-lines.json  -> scene lines (home, guide and intro)
   - js/powerups.js          -> one line per AdventureCatalog item: "<name>. <desc>"
 
 Pipeline per line: Piper TTS (en_US-lessac-medium, a warm female voice)

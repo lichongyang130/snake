@@ -77,6 +77,8 @@ class OnlineAdventureGame extends OnlineGame {
     if (NetClient.advSocket) NetClient.disconnectAdventure();
     this._resetInput();
     this.region = region || REGIONS[0];
+    // Do not leak a previously selected Solo painting into server play.
+    this.activeStage = null;
     this.challenge = null;
     this.bossType = bossType === 'storm-hawk' ? 'storm-hawk' : 'shadow-serpent';
 
@@ -141,7 +143,7 @@ class OnlineAdventureGame extends OnlineGame {
 
     this._beginLoop();
     this.focusInput();
-    if (window.Analytics) Analytics.gameStart(this.region.id, skin);
+    if (window.Analytics) Analytics.gameStart(this.region.id, skin, { mode: 'online' });
     if (window.AudioSys) AudioSys.init();
 
     const welcome = await NetClient.connectAdventure({

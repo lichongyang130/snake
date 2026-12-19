@@ -1,0 +1,53 @@
+/* Generated concept paintings are decorative scenes. Live controls, collision
+   rules and the original fallback artwork remain independent of these files. */
+.exploration-zone-art {
+  display: block; width: 100%; height: 64px; margin: 0 0 9px;
+  object-fit: cover; object-position: center 42%; border-radius: 10px;
+  border: 1px solid #d4e9d2; background: #e9f7e7;
+}
+.exploration-zone.locked .exploration-zone-art { filter: saturate(.65); }
+
+/* Region cards keep their original map positions and captions. The new
+   full-scene paintings become framed cards instead of being stretched over
+   the transparent island artwork or changing the world-select layout. */
+#page-regions #regionGrid .region-art.concept-region-art {
+  overflow: hidden; border-radius: clamp(10px, 1.8vw, 24px);
+  background: #e9f7e7; box-shadow: 0 4px 0 #ffffff88, inset 0 0 0 2px #ffffffaa;
+}
+#page-regions #regionGrid .tile .concept-region-art .thumb {
+  object-fit: cover; object-position: center; border-radius: inherit;
+}
+#page-regions #regionGrid .tile.selected .concept-region-art {
+  box-shadow: 0 0 0 3px #fff3b0, 0 5px 0 #d49d49, inset 0 0 0 2px #ffffffcc;
+}
+
+/* Full-scene effect art is used in the item guide and active-effect chips;
+   small SVG icons remain the fallback for items without a painting. */
+.effect-chip img[src*="assets/concepts/"],
+.ability-slot img[src*="assets/concepts/"] { object-fit: cover; object-position: center; }
+#modalGuide .guide-item img[src*="assets/concepts/"] { object-fit: cover; object-position: center; }
+#modalGuide .guide-detail-art {
+  display: block; flex: none; width: 100%; height: 18%; min-height: 48px; max-height: 112px;
+  margin-bottom: 2px; object-fit: cover; object-position: center 42%;
+  border: 1px solid #d7b98f; border-radius: 12px; background: #fff4df;
+}
+
+/* The evolution scene sits above the cards without changing their live state. */
+#modalUpgrade .dialog.wide { max-height: calc(100% - 24px); overflow-y: auto; }
+#modalUpgrade .upgrade-art {
+  display: block; width: 100%; height: clamp(64px, 10vw, 116px); margin: 0 0 10px;
+  object-fit: cover; object-position: center 38%; border-radius: 13px;
+  border: 1px solid #e5c98e; background: #fff4d8;
+}
+#modalUpgrade.boss-evolution .upgrade-art { object-position: center 46%; border-color: #b58ac7; }
+#modalUpgrade .upgrade-copy { position: relative; }
+
+@media (max-width: 600px) {
+  .exploration-zone-art { height: 54px; }
+  #modalGuide .guide-detail-art { display: none; }
+  #modalUpgrade .upgrade-art { height: 58px; margin-bottom: 7px; }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  #modalUpgrade .upgrade-art { height: 48px; margin-bottom: 5px; }
+  .exploration-zone-art { height: 42px; margin-bottom: 6px; }
+}

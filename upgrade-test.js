@@ -40,6 +40,7 @@ function testAuthoritativeSummary() {
 async function ready(page, url = BASE) {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+  if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
 }
 
 async function testProgressAndShop(browser) {
@@ -274,7 +275,10 @@ async function testStaticSolo(browser) {
     await page.click('#btnOnline');
     assert((await page.textContent('#toast')).includes('server unavailable'));
     await page.click('#btnStart');
-    if (await page.isVisible('#modalTutorial')) await page.click('#btnTutorialOk');
+    if (await page.isVisible('#modalRookie')) {
+      await page.click('#btnRookieStart');
+      if (await page.isVisible('#modalRookie')) await page.click('#btnRookieStart');
+    }
     await page.waitForFunction(() => window.__game.running && window.__game.player?.alive);
     console.log('Static-only mode: unavailable online notice and working solo passed');
   } finally {
@@ -290,6 +294,7 @@ async function testWeekendReward(browser) {
     await page.evaluate(() => {
       GameConfig.bots.count = 0; GameConfig.world.foodCount = 0;
       window.__UI.save.tutorialSeen = true; window.__UI.persist();
+      window.__UI.skipOnboarding(); // this settlement fixture uses a regular solo run
       Date.now = () => Date.UTC(2026, 0, 10, 12); // Saturday UTC
     });
     await page.click('#btnStart');
@@ -443,7 +448,7 @@ async function testCompactLandscapeHome(browser) {
 async function joinOnline(page, button, url = BASE) {
   await ready(page, url);
   await page.click(button);
-  if (await page.isVisible('#modalTutorial')) await page.click('#btnTutorialOk');
+  if (await page.isVisible('#modalRookie')) await page.click('#btnRookieStart');
   await page.waitForFunction(() => NetClient.joined && window.__online.running && !window.__online._waitingForSelf,
     null, { timeout: 10000 });
 }
@@ -654,7 +659,7 @@ async function testPrivateRooms(browser) {
 
     await ready(invalid, `${fixture.url}?room=${'a'.repeat(32)}`);
     await invalid.click('#btnOnline');
-    if (await invalid.isVisible('#modalTutorial')) await invalid.click('#btnTutorialOk');
+    if (await invalid.isVisible('#modalRookie')) await invalid.click('#btnRookieStart');
     await invalid.waitForFunction(() => document.querySelector('#page-home').classList.contains('active') &&
       document.querySelector('#toast').textContent.includes('unavailable'), null, { timeout: 6000 });
     assert.deepEqual(errors, []);

@@ -11,7 +11,8 @@
  */
 'use strict';
 
-const { AdventureSim } = require('./adventure-sim');
+const { AdventureSim, WORLD } = require('./adventure-sim');
+const WorldModes = require('../js/world-modes.js');
 const { fnv1a } = require('./rules');
 
 const TICK = 1 / 30;          // matches the live room tick rate
@@ -31,7 +32,7 @@ function mulberry32(seed) {
 
 /**
  * Play a recorded trace back through the simulation.
- * @param {{seed: string, events: Array, durationMs: number,
+ * @param {{seed: string, events: Array, durationMs: number, region?: string,
  *          bossAt?: number, bossType?: string, name?: string}} run
  * @returns {{summary: Object, replayedSeconds: number, ticks: number,
  *            probe: Object}}
@@ -45,6 +46,7 @@ function replayRun(run) {
   try {
     const sim = new AdventureSim({
       seed,
+      region: run.region,
       bossAt: run.bossAt,
       bossType: run.bossType,
       name: run.name || 'Replay',
@@ -71,6 +73,11 @@ function replayRun(run) {
       // World fingerprint so tests can prove the seed shapes the replay.
       probe: {
         food0: sim.foods[0] ? { x: Math.round(sim.foods[0].x), y: Math.round(sim.foods[0].y) } : null,
+        world: {
+          region: sim.region,
+          bounds: WorldModes.bounds(sim.region, sim.elapsed, WORLD),
+          wind: WorldModes.wind(sim.region, seed, sim.elapsed),
+        },
       },
     };
   } finally {

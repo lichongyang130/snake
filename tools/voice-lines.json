@@ -3,8 +3,6 @@
   "sceneLines": [
     { "id": "home_greet", "text": "Hi there, explorer! Ready to grow wild?" },
     { "id": "home_return", "text": "Welcome back! Let's find some magic today." },
-    { "id": "tutorial_intro", "text": "Hi! Steer with the arrows, grab the glowing food, and grow your snake!" },
-    { "id": "tutorial_ready", "text": "Ready? Let's grow wild!" },
     { "id": "guide_intro", "text": "Tap any item to hear what it does!" },
     { "id": "intro_welcome", "text": "Welcome to the Evolution Zone!" },
     { "id": "intro_core", "text": "Steer, eat, grow. Outsmart every rival." },

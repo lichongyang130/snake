@@ -17,9 +17,100 @@
 <link rel="stylesheet" href="css/profile-reference.css?v=1">
 <link rel="stylesheet" href="css/boss-reference.css?v=1">
 <link rel="stylesheet" href="css/results-reference.css?v=1">
+<link rel="stylesheet" href="css/retention-reference.css?v=1">
+<link rel="stylesheet" href="css/rookie-reference.css?v=1">
+<link rel="stylesheet" href="css/exploration-reference.css?v=1">
+<link rel="stylesheet" href="css/artwork-reference.css?v=1">
+<link rel="stylesheet" href="css/stages-reference.css?v=1">
+<link rel="stylesheet" href="css/login-reference.css?v=1">
+<link rel="stylesheet" href="css/register-reference.css?v=1">
+<link rel="stylesheet" href="css/settings-reference.css?v=1">
 </head>
 <body>
 <div id="app" class="app">
+
+  <!-- ========== FIRST-VISIT LOGIN GATE ========== -->
+  <section id="page-login" class="page login-page" aria-labelledby="loginTitle">
+    <div class="login-stage">
+      <div class="login-visual" aria-hidden="true">
+        <img class="login-logo" src="assets/cute/home-logo.webp" alt="">
+        <img class="login-mascot" src="assets/cute/home-mascot.webp" alt="">
+      </div>
+      <div class="login-panel">
+        <h1 id="loginTitle" tabindex="-1">Welcome to Snake Evolution!</h1>
+        <p class="login-intro">Choose how to continue. Your save stays on this device.</p>
+        <div class="login-methods" aria-label="Account sign in">
+          <button type="button" id="btnGoogleLogin" class="login-provider" aria-disabled="true" aria-describedby="loginProviderNote">
+            <span class="login-provider-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.9h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.4Z"/><path fill="#34a853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1a5.9 5.9 0 0 1-5.5-4.1H3.2v2.6A10 10 0 0 0 12 22Z"/><path fill="#fbbc05" d="M6.5 14a6 6 0 0 1 0-3.9V7.5H3.2a10 10 0 0 0 0 9.1L6.5 14Z"/><path fill="#ea4335" d="M12 6c1.5 0 2.8.5 3.8 1.5L18.7 4A10 10 0 0 0 3.2 7.5L6.5 10A5.9 5.9 0 0 1 12 6Z"/></svg></span>
+            <span><b>Continue with Google</b><small>NOT CONFIGURED</small></span>
+          </button>
+          <button type="button" id="btnGithubLogin" class="login-provider" aria-disabled="true" aria-describedby="loginProviderNote">
+            <span class="login-provider-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#24292f" d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.5-.3-5.1-1.2-5.1-5.5 0-1.2.4-2.2 1.2-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.3 1.1a11 11 0 0 1 6 0c2.3-1.4 3.3-1.1 3.3-1.1.6 1.5.2 2.7.1 3 .8.8 1.2 1.8 1.2 3 0 4.3-2.6 5.2-5.1 5.5.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .7Z"/></svg></span>
+            <span><b>Continue with GitHub</b><small>NOT CONFIGURED</small></span>
+          </button>
+        </div>
+        <p id="loginProviderNote" class="login-provider-note">Google and GitHub sign-in are not configured yet.</p>
+        <button type="button" id="btnGuestContinue" class="btn login-guest">Continue as guest <span aria-hidden="true">→</span></button>
+        <button type="button" id="btnLoginRegister" class="login-register"><span>New here? Create an account</span></button>
+        <p id="loginStatus" class="login-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== REGISTRATION PREVIEW ========== -->
+  <section id="page-register" class="page register-page" aria-labelledby="registerTitle">
+    <canvas id="registerBackground" class="register-background" aria-hidden="true"></canvas>
+    <div class="login-stage register-stage">
+      <div class="login-visual register-visual" aria-hidden="true">
+        <img class="login-logo register-logo" src="assets/cute/home-logo.webp" alt="">
+        <img class="login-mascot register-mascot" src="assets/cute/home-mascot.webp" alt="">
+      </div>
+      <div class="login-panel register-panel">
+        <button type="button" id="btnRegisterBack" class="register-back" aria-label="Back to login">←</button>
+        <button type="button" id="btnRegisterSound" class="register-sound" aria-pressed="true" aria-label="Mute environment sound" title="Mute environment sound"><span aria-hidden="true">♪</span><span class="register-sound-text">Sound on</span></button>
+        <h1 id="registerTitle" tabindex="-1">Create your account</h1>
+        <p class="register-intro">Start your Snake Evolution adventure.</p>
+        <form id="registerForm" novalidate>
+          <div class="register-field">
+            <label for="registerName">Player name</label>
+            <div class="register-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-5 3.4-7 8-7s7.2 2 8 7"/></svg>
+              <input id="registerName" name="playerName" type="text" autocomplete="nickname" maxlength="14" required placeholder="Enter your player name">
+            </div>
+          </div>
+          <div class="register-field">
+            <label for="registerEmail">Email</label>
+            <div class="register-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+              <input id="registerEmail" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com">
+            </div>
+          </div>
+          <div class="register-field">
+            <label for="registerPassword">Password</label>
+            <div class="register-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Create a password">
+            </div>
+          </div>
+          <div class="register-field">
+            <label for="registerConfirm">Confirm password</label>
+            <div class="register-input-wrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+              <input id="registerConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Re-enter your password">
+            </div>
+          </div>
+          <label class="register-terms" for="registerTerms">
+            <input id="registerTerms" name="terms" type="checkbox" required>
+            <span>I agree to the Terms and Privacy Policy</span>
+          </label>
+          <p id="registerStatus" class="register-status" role="status" aria-live="polite"></p>
+          <button type="submit" id="btnRegisterSubmit" class="btn register-submit">Create account</button>
+        </form>
+        <p class="register-note">Preview only — no account data is sent.</p>
+        <button type="button" id="btnRegisterLogin" class="register-login-link">Back to login</button>
+      </div>
+    </div>
+  </section>
 
   <!-- ========== HOME ========== -->
   <section id="page-home" class="page active">
@@ -77,7 +168,7 @@
         <button class="home-nav-button" data-page="stats"><svg class="nav-symbol" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="6"/><path d="M5 27c0-6 4.5-9 11-9s11 3 11 9z"/></svg><span>PROFILE</span></button>
         <button class="home-nav-button" data-page="settings"><svg class="nav-symbol" viewBox="0 0 32 32" aria-hidden="true"><path d="M13 2h6l.7 3.2 2.4 1 2.8-1.8 4.2 4.2-1.8 2.8 1 2.4 3.2.7v6l-3.2.7-1 2.4 1.8 2.8-4.2 4.2-2.8-1.8-2.4 1L19 34h-6l-.7-3.2-2.4-1-2.8 1.8-4.2-4.2 1.8-2.8-1-2.4L.5 21v-6l3.2-.7 1-2.4-1.8-2.8 4.2-4.2 2.8 1.8 2.4-1z" transform="translate(1 -1) scale(.94)"/><circle cx="16" cy="16" r="5"/></svg><span>SETTINGS</span></button>
       </div>
-      <div class="launch-foot"><span class="live-dot"></span> CLASSIC ONLINE PROTOTYPE <span>&bull;</span> <button type="button" id="btnGuideHome" class="guide-link">ITEM GUIDE</button></div>
+      <div class="launch-foot"><span class="live-dot"></span> CLASSIC ONLINE PROTOTYPE <span>&bull;</span> <button type="button" id="btnGuideHome" class="guide-link">ITEM GUIDE</button> <span>&bull;</span> <button type="button" id="btnExploreHome" class="guide-link">EXPLORE MAP</button> <span>&bull;</span> <button type="button" id="btnStageAtlasHome" class="guide-link">40 STAGES</button></div>
     </div>
   </section>
 
@@ -91,12 +182,13 @@
       <svg class="world-route" viewBox="0 0 1376 768" preserveAspectRatio="none" aria-hidden="true"><path d="M 169 370 C 36 413, 60 550, 185 609 M 369 277 C 514 285, 406 422, 505 476 S 766 502, 816 397 S 861 208, 1018 216 M 1100 486 C 1196 491, 1261 442, 1232 354"/></svg>
       <div class="world-board">
         <div class="grid" id="regionGrid" aria-label="Available worlds"></div>
-        <p class="world-mobile-footer">BEST SCORE UNLOCKS NEW WORLDS</p>
+        <p class="world-mobile-footer">BEST SCORE UNLOCKS NEW WORLDS <button type="button" class="world-explore" aria-label="Explore the selected world">EXPLORE MAP</button></p>
       </div>
       <div class="world-current" aria-live="polite">
         <strong id="worldCurrentName">SUNNY MEADOW</strong>
         <span id="worldCurrentInfo">UNLOCKED FROM THE START</span>
         <button id="worldConfirm" type="button" aria-label="Use selected world and return home">SELECT</button>
+        <button type="button" class="world-explore" aria-label="Explore the selected world">EXPLORE</button>
       </div>
       <img class="world-mascot" src="assets/cute/world-map-mascot.webp" alt="" aria-hidden="true">
     </div>
@@ -167,7 +259,21 @@
   </section>
 
   <!-- ========== SETTINGS ========== -->
-  <section id="page-settings" class="page">
+  <section id="page-settings" class="page settings-page" aria-label="Game settings">
+    <div class="settings-visual" aria-hidden="true">
+      <img class="settings-logo settings-enter" src="assets/cute/home-logo.webp" alt="">
+      <div class="settings-mascot-motion settings-animated">
+        <img class="settings-mascot" src="assets/cute/home-mascot.webp" alt="">
+        <svg class="settings-expression" viewBox="0 0 853 792" preserveAspectRatio="xMidYMid meet" focusable="false">
+          <image class="settings-eyelid settings-animated" href="assets/cute/home-eye-left.webp" x="461" y="240" width="169" height="177" />
+          <image class="settings-eyelid settings-animated" href="assets/cute/home-eye-right.webp" x="694" y="196" width="143" height="165" />
+        </svg>
+      </div>
+      <img class="settings-flower settings-flower-left settings-animated" src="assets/cute/home-daisy.webp" alt="">
+      <img class="settings-flower settings-flower-right settings-animated" src="assets/cute/home-daisy.webp" alt="">
+      <span class="settings-mote settings-mote-one settings-animated"></span>
+      <span class="settings-mote settings-mote-two settings-animated"></span>
+    </div>
     <div class="heading"><button class="btn round" data-page="home" aria-label="Back to home">&#8249;</button><span>SETTINGS<small>MAKE THE ZONE YOURS</small></span></div>
     <div class="panel settings-panel">
       <div class="settings-intro"><span class="eyebrow" data-i18n="A LITTLE MORE YOU">A LITTLE MORE YOU</span><h2 data-i18n="GAME SETTINGS">GAME SETTINGS</h2><p data-i18n="Make your adventure feel just right.">Make your adventure feel just right.</p></div>
@@ -182,8 +288,9 @@
       <div class="setting-row volume-row"><label for="sfxVol" data-i18n="SFX Volume">SFX Volume</label><div class="volume-control"><input type="range" id="sfxVol" min="0" max="100" value="80" aria-label="Sound effects volume"><output id="sfxVolValue" for="sfxVol">80%</output></div></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Voice">Voice</span><button class="toggle" id="voiceToggle" aria-label="Voice narration" aria-pressed="true">ON</button></div>
       <div class="setting-row volume-row"><label for="voiceVol" data-i18n="Voice Volume">Voice Volume</label><div class="volume-control"><input type="range" id="voiceVol" min="0" max="100" value="90" aria-label="Voice volume"><output id="voiceVolValue" for="voiceVol">90%</output></div></div>
-      <div class="setting-row"><span class="setting-label" data-i18n="Performance Mode">Performance Mode<small id="perfHint">Stops home motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
-      <div class="setting-row"><span class="setting-label" data-i18n="3D Renderer">3D Renderer<small id="render3dHint">Experimental Three.js view of the arena.</small></span><button class="toggle" id="render3dToggle" aria-label="3D renderer" aria-describedby="render3dHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Analytics">Analytics<small id="analyticsHint">Local event debugging is on. External delivery requires your consent.</small></span><button class="toggle" id="analyticsToggle" type="button" aria-label="Analytics delivery" aria-describedby="analyticsHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Performance Mode">Performance Mode<small id="perfHint">Stops decorative motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="3D Renderer">3D Renderer<small id="render3dHint">In a stage: immersive 3D maps; elsewhere: experimental legacy arena view.</small></span><button class="toggle" id="render3dToggle" aria-label="3D renderer" aria-describedby="render3dHint" aria-pressed="false">OFF</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Rookie Guide">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Landscape Lock">Landscape Lock<small id="landscapeHint">Ask phones to rotate landscape when a match starts.</small></span><button class="toggle" id="landscapeToggle" type="button" aria-label="Landscape lock" aria-describedby="landscapeHint" aria-pressed="false">OFF</button></div>
       <h3 class="settings-section-title" data-i18n="ONLINE SAFETY">ONLINE SAFETY</h3>
@@ -210,7 +317,7 @@
         <div class="boss-msg" id="bossMessage" role="status" aria-live="polite">Make it crash into your body!</div>
       </div>
       <div class="field-event-hud" id="fieldEventHud" role="status" aria-live="polite" hidden>
-        <small>FIELD EVENT</small>
+        <small id="fieldEventKicker">FIELD EVENT</small>
         <strong id="fieldEventTitle"></strong>
         <span id="fieldEventDetail"></span>
       </div>
@@ -219,6 +326,13 @@
         <strong id="runObjectiveTitle"></strong>
         <span id="runObjectiveProgress"></span>
         <div class="run-objective-track"><i id="runObjectiveBar"></i></div>
+      </div>
+      <div class="onboarding-hud" id="onboardingHud" aria-live="polite" hidden>
+        <span id="onboardingStep">ROOKIE RUN 1 / 3</span>
+        <strong id="onboardingTitle"></strong>
+        <small id="onboardingProgress"></small>
+        <div class="onboarding-track" id="onboardingTrack" role="progressbar" aria-label="Rookie objective progress" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0"><i id="onboardingBar"></i></div>
+        <button type="button" id="btnSkipOnboarding">SKIP GUIDE</button>
       </div>
       <div class="combo-hud" id="comboHud" aria-live="polite" hidden>
         <strong id="comboTitle"></strong>
@@ -262,6 +376,7 @@
       <div class="guide-dialog">
         <div id="guideGrid" class="guide-grid" role="group" aria-label="Adventure items; select an item for its effect"></div>
         <aside class="guide-detail" aria-label="Selected item details">
+          <img id="guideDetailArt" class="guide-detail-art" src="assets/concepts/effects/12-shield-bubble.webp" alt="" aria-hidden="true" data-art-fallback="">
           <img id="guideDetailIcon" src="assets/powerups/shield.svg" alt="">
           <h3 id="guideDetailName"></h3><p id="guideDetailType" class="guide-detail-type"></p>
           <p id="guideDetailDescription" class="guide-detail-description"></p>
@@ -298,16 +413,37 @@
       <div class="pause-content"><span class="pause-kicker">A LITTLE BREATHER</span><h2 id="pauseTitle">GAME PAUSED</h2><p id="pauseMessage">Take a break. Resume anytime.</p><div class="choices"><button class="btn gold" id="btnResume">RESUME</button><button class="btn" id="btnQuit">QUIT MATCH</button></div></div>
     </div>
   </div>
-  <div class="modal" id="modalUpgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" tabindex="-1"><div class="dialog wide"><h2 id="upgradeTitle">GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div>
+  <div class="modal" id="modalUpgrade" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle" tabindex="-1"><div class="dialog wide"><img id="upgradeArt" class="upgrade-art" src="assets/concepts/effects/11-level-up-starburst.webp" alt="" aria-hidden="true" data-art-fallback=""><div class="upgrade-copy"><h2 id="upgradeTitle">GENE EVOLUTION</h2><p>Pick one upgrade to empower your snake</p><div class="upgrade-cards" id="upgradeCards"></div></div></div></div>
   <div class="modal" id="modalEnd" role="dialog" aria-modal="true" aria-labelledby="endTitle" tabindex="-1">
     <div class="result-stage">
       <img class="result-mascot" src="assets/cute/happy.webp" alt="" aria-hidden="true">
       <div class="dialog result-dialog">
         <div class="result-celebration"><div><h2 id="endTitle">RUN COMPLETE</h2><div class="result-kicker"><span id="endMode">SOLO ARENA</span></div><div class="result-score"><span>SCORE </span><span id="endScore">0</span></div></div></div>
-        <div id="endStats" class="result-stats"></div><p class="unlock-note" id="endReason" hidden></p><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult" role="status"></p>
+        <div id="endStats" class="result-stats"></div><p class="unlock-note" id="endReason" hidden></p><p class="unlock-note" id="endWorld"></p><p class="unlock-note" id="endUnlock"></p><p class="share-result" id="shareResult" role="status"></p>
+        <section id="nextGoal" class="result-next-goal" aria-labelledby="nextGoalTitle" hidden>
+          <span class="result-next-kicker">NEXT GOAL</span>
+          <strong id="nextGoalTitle"></strong>
+          <p id="nextGoalText"></p>
+          <small id="nextGoalProgress"></small>
+          <button type="button" class="btn" id="btnNextGoal"></button>
+        </section>
       </div>
       <p class="result-scroll-hint" id="endScrollHint" hidden>SCROLL FOR RUN DETAILS</p>
-      <div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnHome">HOME</button></div>
+      <div class="choices"><button class="btn gold" id="btnRestart">PLAY AGAIN</button><button class="btn" id="btnShare">SHARE</button><button class="btn" id="btnFriendShare" hidden>FRIEND MAP</button><button class="btn" id="btnHome">HOME</button></div>
+    </div>
+  </div>
+  <div class="modal" id="modalReturner" role="dialog" aria-modal="true" aria-labelledby="returnerTitle" tabindex="-1">
+    <div class="dialog returner-dialog">
+      <span class="eyebrow">WELCOME BACK</span>
+      <h2 id="returnerTitle">YOUR RETURNER GIFT</h2>
+      <p id="returnerMessage"></p>
+      <div id="returnerItems" class="returner-items" aria-label="Returner gift contents"></div>
+      <div class="returner-actions" aria-label="Continue your adventure">
+        <button type="button" class="btn" id="btnReturnerSupplies">TRY STARTER ITEMS</button>
+        <button type="button" class="btn" id="btnReturnerMissions">VIEW MISSIONS</button>
+        <button type="button" class="btn" id="btnReturnerPass">OPEN PRACTICE PASS</button>
+      </div>
+      <div class="choices"><button type="button" class="btn" id="btnReturnerClose">CONTINUE</button></div>
     </div>
   </div>
   <div class="modal" id="modalSeason" role="dialog" aria-modal="true" aria-labelledby="seasonTitle" tabindex="-1"><div class="dialog wide season-dialog"><h2 id="seasonTitle">LOCAL PRACTICE PASS</h2><p>Earn XP from finished runs. Device-local, not a live service; unclaimed rewards expire each cycle.</p><div class="season-summary"><div><span class="eyebrow">28-DAY UTC CYCLE</span><strong id="seasonDates"></strong></div><div class="season-xp"><span>YOUR XP</span><b id="seasonXp">0</b></div></div><div class="season-event" id="seasonEvent"></div><div id="seasonList"></div><div class="choices"><button class="btn" id="btnSeasonClose">CLOSE</button></div></div></div>
@@ -353,6 +489,24 @@
       </div>
     </div>
   </div>
+  <div class="modal" id="modalExploration" role="dialog" aria-modal="true" aria-labelledby="explorationTitle" aria-describedby="explorationSummary" tabindex="-1">
+    <div class="dialog exploration-dialog">
+      <span class="eyebrow">HALF-OPEN ADVENTURE</span>
+      <h2 id="explorationTitle">MAP EXPLORATION</h2>
+      <p id="explorationSummary" class="exploration-summary"></p>
+      <div id="explorationZones" class="exploration-zones"></div>
+      <div class="choices"><button type="button" class="btn" id="btnExplorationClose">CLOSE</button></div>
+    </div>
+  </div>
+  <div class="modal" id="modalStages" role="dialog" aria-modal="true" aria-labelledby="stageAtlasTitle" aria-describedby="stageAtlasSummary" tabindex="-1">
+    <div class="dialog stage-dialog">
+      <span class="eyebrow">40 HAND-PAINTED 3D SOLO STAGES</span>
+      <h2 id="stageAtlasTitle">STAGE ATLAS</h2>
+      <p id="stageAtlasSummary" class="stage-atlas-summary"></p>
+      <div id="stageGrid" class="stage-grid" aria-label="Forty stage maps"></div>
+      <div class="choices"><button type="button" class="btn" id="btnStagesClose">CLOSE</button></div>
+    </div>
+  </div>
   <div class="modal" id="modalTutorial" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle" tabindex="-1">
     <div class="tutorial-stage">
       <div class="tutorial-panel" aria-hidden="true"></div>
@@ -381,6 +535,40 @@
       <button class="tutorial-button tutorial-start" id="btnTutorialOk" type="button">START<br>ADVENTURE</button>
     </div>
   </div>
+
+  <!-- Illustrated first-run path. The detailed tutorial above remains available
+       from Settings; this dialog owns the five approved visual screens. -->
+  <div class="modal" id="modalRookie" role="dialog" aria-modal="true" aria-labelledby="rookieTitle" tabindex="-1">
+    <div class="rookie-stage">
+      <div class="rookie-visual" aria-hidden="true">
+        <img id="rookieArt" src="assets/onboarding/01-welcome.png" alt="">
+        <span class="rookie-visual-label">ROOKIE PATH</span>
+      </div>
+      <section class="rookie-panel" aria-labelledby="rookieTitle">
+        <span class="rookie-kicker" id="rookieKicker">A SMALL SNAKE. A BIG ADVENTURE.</span>
+        <h2 id="rookieTitle">ROOKIE PATH</h2>
+        <p id="rookieMessage">Complete these first steps and begin your journey!</p>
+        <div class="rookie-progress" id="rookieProgress" role="progressbar" aria-label="Guided run objective" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" hidden>
+          <div><span id="rookieProgressText">0 / 3 FOOD</span><strong id="rookieProgressTitle">EAT &amp; GROW</strong></div>
+          <div class="rookie-progress-track"><i id="rookieProgressBar"></i></div>
+        </div>
+        <div class="rookie-actions">
+          <button type="button" class="btn gold" id="btnRookieStart">START ADVENTURE</button>
+          <button type="button" class="btn gold" id="btnRookieRetry" hidden>RETRY THIS STEP</button>
+          <button type="button" class="btn" id="btnRookieSkip">SKIP GUIDE</button>
+          <button type="button" class="btn" id="btnRookieResults" hidden>RUN DETAILS</button>
+        </div>
+        <div class="rookie-next-goals" id="rookieNextGoals" aria-label="Next goals" hidden>
+          <span>NEXT GOALS</span>
+          <div>
+            <button type="button" id="btnRookieMissions">MISSIONS <b aria-hidden="true">›</b></button>
+            <button type="button" id="btnRookiePass">PRACTICE PASS <b aria-hidden="true">›</b></button>
+            <button type="button" id="btnRookieCheckin">CHECK-IN <b aria-hidden="true">›</b></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -394,14 +582,21 @@
 <script src="js/cloud-sync.js?v=3.2"></script>
 <script src="js/shop.js?v=3.2"></script>
 <script src="js/audio.js"></script>
+<script src="js/register-ambience.js"></script>
+<script src="js/register-background.js"></script>
+<script src="js/artwork.js?v=1.0"></script>
+<script src="js/stages.js"></script>
 <script src="js/sprites.js?v=3.2-gameplay"></script>
 <script src="js/effects.js?v=2.0"></script>
 <script src="js/analytics.js"></script>
 <script src="js/entities.js?v=3.0"></script>
 <script src="js/arena.js?v=3.2"></script>
+<script src="js/world-modes.js?v=1.0"></script>
+<script src="js/world-exploration.js?v=1.0"></script>
 <script src="js/powerups.js?v=3.1"></script>
 <script src="js/field-events.js?v=1.0"></script>
 <script src="js/run-objectives.js?v=1.0"></script>
+<script src="js/retention-flow.js?v=1.0"></script>
 <script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
 <script src="js/online-adventure.js?v=1.0"></script>

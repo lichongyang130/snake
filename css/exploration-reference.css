@@ -1,0 +1,63 @@
+/* Half-open exploration is a separate menu layer; the legacy world map keeps
+ * its original geometry and score-based world locks. */
+#page-home .launch-foot .guide-link { min-height: 24px; }
+#page-regions .world-current .world-explore {
+  position: absolute; z-index: 4; left: 2%; bottom: 8%; width: 17%; height: 18%;
+  min-height: 0; padding: 0; border: 2px solid #85c6a5; border-radius: 999px;
+  background: #e4f9e6; color: #366e5e; font: inherit; font-size: 1cqw; font-weight: 900;
+  pointer-events: auto; cursor: pointer;
+}
+#page-regions .world-current .world-explore:focus-visible { outline: 3px solid #8a4838; outline-offset: 2px; }
+#page-regions .world-mobile-footer .world-explore {
+  display: inline-block; min-height: 44px; margin-left: 8px; padding: 7px 10px;
+  border: 2px solid #a981c3; border-radius: 10px; background: #f3e3ff; color: #683d66;
+  font: inherit; font-size: 12px; font-weight: 900; cursor: pointer;
+}
+.exploration-dialog {
+  width: min(920px, 94vw); max-height: min(86vh, 820px); overflow: auto;
+  padding: clamp(14px, 2.2vw, 26px); color: #285f56;
+  background: linear-gradient(155deg, #fffef4, #e9ffef);
+  border: 2px solid #fff; border-radius: 22px; box-shadow: 0 18px 60px #438f6a44;
+}
+.exploration-dialog h2 { margin: 3px 0 8px; font-size: clamp(20px, 3vw, 32px); }
+.exploration-summary { margin: 0 0 14px; color: #678f7d; font-size: 13px; line-height: 1.5; }
+.exploration-worlds { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+.exploration-world {
+  min-height: 38px; padding: 7px 11px; border: 1px solid #c0e7cf; border-radius: 10px;
+  background: #e9f8e9; color: #366e5e; font: inherit; font-size: 11px; font-weight: 900; cursor: pointer;
+}
+.exploration-world.active { border-color: #f5ba58; background: #fff4d3; color: #986c32; }
+.exploration-world:disabled { cursor: not-allowed; opacity: .45; }
+.exploration-zone-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.exploration-zone { padding: 12px; border: 1px solid #c0e7cf; border-radius: 14px; background: #f8fff1; }
+.exploration-zone.locked { opacity: .62; background: #eef3ec; }
+.exploration-zone.visited { border-color: #f5ba58; }
+.exploration-zone-heading { display: flex; align-items: start; justify-content: space-between; gap: 6px; }
+.exploration-zone-heading b { font-size: 14px; }
+.exploration-zone-heading span { color: #678f7d; font-size: 9px; font-weight: 900; text-align: right; }
+.exploration-zone p { min-height: 30px; margin: 8px 0; color: #678f7d; font-size: 11px; line-height: 1.35; }
+.exploration-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.exploration-level {
+  min-height: 48px; padding: 6px; border: 1px solid #c0e7cf; border-radius: 9px;
+  background: #e9f8e9; color: #366e5e; font: inherit; text-align: left; cursor: pointer;
+}
+.exploration-level b, .exploration-level small { display: block; }
+.exploration-level b { font-size: 12px; }
+.exploration-level small { margin-top: 3px; color: #678f7d; font-size: 8px; font-weight: 900; }
+.exploration-level:not(:disabled):hover { border-color: #f5ba58; background: #fff4d3; }
+.exploration-level:disabled { cursor: not-allowed; opacity: .58; }
+.exploration-dialog .choices { justify-content: flex-end; margin-top: 16px; }
+.exploration-dialog .choices .btn { min-height: 44px; }
+@media (max-width: 700px) {
+  .exploration-zone-list { grid-template-columns: 1fr; }
+  .exploration-dialog { max-height: 90vh; }
+  .exploration-zone p { min-height: 0; }
+}
+@media (max-width: 390px) {
+  .exploration-dialog { width: 96vw; padding: 12px; border-radius: 16px; }
+  .exploration-world { flex: 1 1 40%; min-height: 44px; }
+  .exploration-levels { gap: 5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exploration-zone.visited .exploration-zone-heading b::after { content: ' ✓'; color: #b98432; }
+}

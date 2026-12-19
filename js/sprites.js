@@ -59,6 +59,9 @@ window.Sprites = {
     }
     for (const item of window.AdventureCatalog || []) m[`power-${item.id}`] = `assets/powerups/${item.id}.svg`;
     m['power-chest'] = 'assets/powerups/chest.svg';
+    // Concept paintings are loaded through the same fallback-aware loader as
+    // the original arena and item assets. Artwork is optional at runtime.
+    if (window.Artwork) Object.assign(m, Artwork.manifest());
     return m;
   },
 

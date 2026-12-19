@@ -13,6 +13,7 @@
 
 global.window = global;
 require('../js/config.js');
+const WorldModes = require('../js/world-modes.js');
 const CFG = global.GameConfig;
 
 const WORLD = CFG.world.size;
@@ -58,11 +59,11 @@ const EVOLVE_FIRST_AT = CFG.evolution.firstAt;
 const EVOLVE_STEP = CFG.evolution.step;
 const BOSS_AT_DEFAULT = 1400;    // meadow region bossAt
 
-function rollItem(skillOnly = false) {
+function rollItem(skillOnly = false, random = Math.random) {
   const pool = ITEMS.filter((item) => !skillOnly || item.type === 'skill');
   let total = 0;
   for (const item of pool) total += item.weight;
-  let pick = Math.random() * total;
+  let pick = random() * total;
   for (const item of pool) {
     pick -= item.weight;
     if (pick <= 0) return item.id;
@@ -71,15 +72,15 @@ function rollItem(skillOnly = false) {
 }
 
 class Rival {
-  constructor(id) {
-    const a = Math.random() * Math.PI * 2;
-    const r = 500 + Math.random() * 900;
+  constructor(id, random = Math.random) {
+    const a = random() * Math.PI * 2;
+    const r = 500 + random() * 900;
     this.id = id;
     this.name = `Rival${id}`;
     this.x = Math.max(120, Math.min(WORLD - 120, HALF + Math.cos(a) * r));
     this.y = Math.max(120, Math.min(WORLD - 120, HALF + Math.sin(a) * r));
-    this.angle = Math.random() * Math.PI * 2;
-    this.lengthSegs = 24 + Math.random() * 16;
+    this.angle = random() * Math.PI * 2;
+    this.lengthSegs = 24 + random() * 16;
     this.radius = CFG.snake.radius;
     this.alive = true;
     this.respawn = 0;
@@ -165,12 +166,12 @@ class Boss {
  * swoop (committed high-speed dive that kills on contact), stun (knocked
  * down after a hit or a finished dive). Same HP/invuln rules as the serpent. */
 class HawkBoss {
-  constructor(x, y) {
+  constructor(x, y, random = Math.random) {
     const B = CFG.boss;
     this.type = 'storm-hawk';
     this.x = x;
     this.y = y;
-    this.angle = Math.random() * Math.PI * 2;
+    this.angle = random() * Math.PI * 2;
     this.dashAngle = 0;
     this.hp = B.hp;
     this.maxHp = B.hp;
@@ -180,7 +181,7 @@ class HawkBoss {
     this.radius = B.radius * 0.85;
     this.alive = true;
     this.slowTime = 0;
-    this.orbitDir = Math.random() < 0.5 ? -1 : 1;
+    this.orbitDir = random() < 0.5 ? -1 : 1;
     this.trail = [];
   }
 
@@ -255,6 +256,10 @@ class HawkBoss {
 class AdventureSim {
   constructor(opts = {}) {
     this.seed = opts.seed || 'run';
+    this.random = opts.seed !== undefined && opts.seed !== null && String(opts.seed).length
+      ? WorldModes.seededRandom(this.seed) : Math.random;
+    this.region = Object.prototype.hasOwnProperty.call(WorldModes.MECHANICS, opts.region)
+      ? opts.region : 'meadow';
     this.bossAt = Number.isFinite(opts.bossAt) ? opts.bossAt : BOSS_AT_DEFAULT;
     this.bossType = opts.bossType === 'storm-hawk' ? 'storm-hawk' : 'shadow-serpent';
     this.player = {
@@ -268,7 +273,7 @@ class AdventureSim {
       invulnHit: 0,
     };
     this.rivals = [];
-    for (let i = 0; i < RIVAL_COUNT; i++) this.rivals.push(new Rival(i + 1));
+    for (let i = 0; i < RIVAL_COUNT; i++) this.rivals.push(new Rival(i + 1, this.random));
     this.foods = [];
     for (let i = 0; i < 260; i++) this._spawnFood();
     this.items = [];            // {uid, id, x, y}
@@ -296,7 +301,7 @@ class AdventureSim {
 
     // Initial pickups, mirroring the client's opening layout.
     this._put('mushroom', HALF + 180, HALF + 5);
-    this._put(rollItem(true), HALF + 320, HALF - 95);
+    this._put(rollItem(true, this.random), HALF + 320, HALF - 95);
     this._spawnChest();
   }
 
@@ -345,6 +350,14 @@ class AdventureSim {
     this.tickCount++;
     this.elapsed += dt;
     const p = this.player;
+    if (this.region === 'abyss') {
+      const gust = WorldModes.wind(this.region, this.seed, this.elapsed);
+      for (const snake of [p, ...this.rivals]) {
+        if (!snake.alive) continue;
+        snake.x += gust.x * dt;
+        snake.y += gust.y * dt;
+      }
+    }
 
     // effect expiry
     for (const [id, remaining] of Object.entries(this.effects)) {
@@ -446,13 +459,13 @@ class AdventureSim {
       if (!rival.alive) {
         rival.respawn -= dt;
         if (rival.respawn <= 0) {
-          const a = Math.random() * Math.PI * 2;
-          const r = 600 + Math.random() * 1000;
+          const a = this.random() * Math.PI * 2;
+          const r = 600 + this.random() * 1000;
           rival.x = Math.max(150, Math.min(WORLD - 150, HALF + Math.cos(a) * r));
           rival.y = Math.max(150, Math.min(WORLD - 150, HALF + Math.sin(a) * r));
-          rival.angle = Math.random() * Math.PI * 2;
+          rival.angle = this.random() * Math.PI * 2;
           rival.trail = [];
-          rival.lengthSegs = 22 + Math.random() * 14;
+          rival.lengthSegs = 22 + this.random() * 14;
           rival.alive = true;
           rival.slowTime = 0;
         }
@@ -461,7 +474,7 @@ class AdventureSim {
       rival.slowTime = Math.max(0, rival.slowTime - dt);
       rival.think -= dt;
       if (rival.think <= 0) {
-        rival.think = 0.4 + Math.random() * 0.6;
+        rival.think = 0.4 + this.random() * 0.6;
         let best = null;
         let bestD = 700 * 700;
         for (const f of this.foods) {
@@ -469,7 +482,7 @@ class AdventureSim {
           if (d < bestD) { bestD = d; best = f; }
         }
         let target = best ? Math.atan2(best.y - rival.y, best.x - rival.x)
-          : rival.angle + (Math.random() - 0.5);
+          : rival.angle + (this.random() - 0.5);
         const margin = 300;
         if (rival.x < margin) target = 0;
         else if (rival.x > WORLD - margin) target = Math.PI;
@@ -491,13 +504,13 @@ class AdventureSim {
 
   _spawnFood() {
     const F = CFG.food;
-    const big = Math.random() < F.bigChance;
+    const big = this.random() < F.bigChance;
     const spec = big ? F.big : F.small;
     this.foods.push({
-      x: 60 + Math.random() * (WORLD - 120),
-      y: 60 + Math.random() * (WORLD - 120),
+      x: 60 + this.random() * (WORLD - 120),
+      y: 60 + this.random() * (WORLD - 120),
       r: spec.r, value: spec.value, score: spec.score,
-      glow: Math.floor(Math.random() * 12),
+      glow: Math.floor(this.random() * 12),
     });
   }
 
@@ -538,12 +551,12 @@ class AdventureSim {
   }
 
   _put(id, x, y) {
-    this.items.push({ uid: `i${this.items.length}-${Math.random().toString(36).slice(2, 7)}`, id, x, y });
+    this.items.push({ uid: `i${this.items.length}-${this.random().toString(36).slice(2, 7)}`, id, x, y });
   }
 
   _spawnChest() {
-    const zone = this.hazards[Math.floor(Math.random() * this.hazards.length)];
-    const angle = Math.random() * Math.PI * 2;
+    const zone = this.hazards[Math.floor(this.random() * this.hazards.length)];
+    const angle = this.random() * Math.PI * 2;
     const radius = zone.r * 0.55;
     this.treasure = {
       uid: `chest-${Date.now().toString(36)}`,
@@ -557,7 +570,7 @@ class AdventureSim {
     if (this.itemTimer <= 0) {
       this.itemTimer = ITEM_SPAWN_EVERY;
       if (this.items.length < 10) {
-        this._put(rollItem(false), 120 + Math.random() * (WORLD - 240), 120 + Math.random() * (WORLD - 240));
+        this._put(rollItem(false, this.random), 120 + this.random() * (WORLD - 240), 120 + this.random() * (WORLD - 240));
       }
     }
     this.treasureTimer -= dt;
@@ -582,7 +595,7 @@ class AdventureSim {
       this.treasureTimer = TREASURE_EVERY;
       // Treasure: coins + a free skill directly into a slot.
       this.counters.lootCoins += 15;
-      this._give(rollItem(true));
+      this._give(rollItem(true, this.random));
       this.events.push({ type: 'treasure', at: this.elapsed });
     }
   }
@@ -663,10 +676,10 @@ class AdventureSim {
     const p = this.player;
     if (!this.bossSpawned && p.score >= this.bossAt) {
       this.bossSpawned = true;
-      const angle = Math.random() * Math.PI * 2;
+      const angle = this.random() * Math.PI * 2;
       const bx = Math.max(300, Math.min(WORLD - 300, p.x + Math.cos(angle) * 900));
       const by = Math.max(300, Math.min(WORLD - 300, p.y + Math.sin(angle) * 900));
-      this.boss = this.bossType === 'storm-hawk' ? new HawkBoss(bx, by) : new Boss(bx, by);
+      this.boss = this.bossType === 'storm-hawk' ? new HawkBoss(bx, by, this.random) : new Boss(bx, by);
       this.events.push({ type: 'boss_spawn', at: this.elapsed, boss: this.bossType });
     }
     if (!this.boss || !this.boss.alive) return;
@@ -748,8 +761,8 @@ class AdventureSim {
     this.player.score += CFG.boss.scoreReward;
     const D = CFG.food.bossDrop;
     for (let i = 0; i < CFG.food.bossDropCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 40 + Math.random() * 160;
+      const a = this.random() * Math.PI * 2;
+      const r = 40 + this.random() * 160;
       this.foods.push({
         x: Math.max(60, Math.min(WORLD - 60, this.boss.x + Math.cos(a) * r)),
         y: Math.max(60, Math.min(WORLD - 60, this.boss.y + Math.sin(a) * r)),
@@ -764,8 +777,10 @@ class AdventureSim {
     const p = this.player;
     if (!p.alive) return;
 
-    // walls
-    if (p.x < 30 || p.y < 30 || p.x > WORLD - 30 || p.y > WORLD - 30) {
+    // Walls use the same regional geometry as the solo client replay.
+    const wall = WorldModes.bounds(this.region, this.elapsed, WORLD) ||
+      { minX: 30, minY: 30, maxX: WORLD - 30, maxY: WORLD - 30 };
+    if (p.x < wall.minX || p.y < wall.minY || p.x > wall.maxX || p.y > wall.maxY) {
       this._die('wall');
       return;
     }
@@ -854,6 +869,8 @@ class AdventureSim {
       itemsCollected: this.counters.itemsCollected,
       itemsUsed: this.counters.itemsUsed,
       mode: 'solo',
+      region: this.region,
+      worldSeed: this.seed,
       trusted: true,   // produced by the authoritative simulation
     };
   }
@@ -918,7 +935,7 @@ class AdventureSim {
       forceBoss: () => {
         this.bossSpawned = true;
         this.boss = this.bossType === 'storm-hawk'
-          ? new HawkBoss(this.player.x + 400, this.player.y)
+          ? new HawkBoss(this.player.x + 400, this.player.y, this.random)
           : new Boss(this.player.x + 400, this.player.y);
       },
       giveSkill: (id) => this._give(id),

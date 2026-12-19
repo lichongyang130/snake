@@ -4,6 +4,8 @@ window.Effects = {
   maxParts: 160,
   lite: false,
   _shake: 0,
+  flash: 0,
+  flashColor: '#ffffff',
 
   /* Low-end mode: fewer, cheaper particles */
   setLite(on) {
@@ -35,17 +37,44 @@ window.Effects = {
     this._push({ type: 'dot', x, y, color, size, life, maxLife: life });
   },
 
-  eatPop(x, y, color) {
-    if (this.parts.length > this.maxParts - 10) return;
-    this.dot(x, y, color, 4.5, 0.22);
-    if (!this.lite && Math.random() < 0.3) this.spark(x, y, color, 2, 55);
+  /* One particle draws many rays, keeping a big starburst inexpensive. */
+  starburst(x, y, color, size = 70, life = 0.45) {
+    this._push({
+      type: 'starburst', x, y, color, size, life, maxLife: life,
+      rays: this.lite ? 8 : 14, rotation: Math.random() * Math.PI * 2,
+    });
+  },
+
+  /* A shared, deliberately conspicuous pickup effect. Game rules are not
+   * touched here: this only creates transient visual feedback. */
+  pickupBurst(x, y, color, options = {}) {
+    const big = !!options.big;
+    const label = options.label || '';
+    this.ring(x, y, color, big ? 88 : 46, big ? 0.72 : 0.52);
+    this.ring(x, y, '#ffffff', big ? 48 : 25, big ? 0.48 : 0.34);
+    if (big) this.ring(x, y, '#fff3a6', 126, 0.85);
+    this.starburst(x, y, big ? '#fff7b0' : color, big ? 105 : 58, big ? 0.58 : 0.4);
+    this.spark(x, y, color, big ? 26 : 10, big ? 330 : 230);
+    this.spark(x, y, '#ffffff', big ? 8 : 4, big ? 210 : 150);
+    this.dot(x, y, '#ffffff', big ? 12 : 7, big ? 0.28 : 0.2);
+    if (label) {
+      this.text(x, y - (big ? 62 : 36), label,
+        big ? '#fff7b0' : color, big ? 26 : 18, big ? 1.15 : 0.75);
+    }
+    this.flashColor = color;
+    this.flash = Math.max(this.flash, big ? (this.lite ? 0.1 : 0.22) : (this.lite ? 0.035 : 0.08));
+    // Callers own screen shake so ordinary food keeps its established tuning.
+  },
+
+  eatPop(x, y, color, label = '') {
+    this.pickupBurst(x, y, color, { label });
   },
 
   /* Floating score text (world space) */
-  text(x, y, str, color = '#ffffff', size = 15) {
+  text(x, y, str, color = '#ffffff', size = 15, life = 0.95) {
     this._push({
       type: 'text', x, y, str, color, size,
-      vy: -52, life: 0.95, maxLife: 0.95,
+      vy: -52, life, maxLife: life,
     });
   },
 
@@ -88,6 +117,7 @@ window.Effects = {
   /* ---- Frame update & draw ---- */
   update(dt) {
     this._shake = Math.max(0, this._shake - dt * 26);
+    this.flash = Math.max(0, this.flash - dt * 2.4);
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
       p.life -= dt;
@@ -115,6 +145,25 @@ window.Effects = {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (p.type === 'starburst') {
+        const progress = 1 - k;
+        const radius = p.size * (0.35 + progress * 0.65);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation + progress * 0.35);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2.5 * k + 1;
+        for (let i = 0; i < p.rays; i++) {
+          const a = i * Math.PI * 2 / p.rays;
+          const inner = radius * 0.28;
+          const outer = radius * (i % 2 ? 0.76 : 1);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+          ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (p.type === 'spark') {
         ctx.fillStyle = p.color;
         ctx.beginPath();
@@ -139,8 +188,20 @@ window.Effects = {
     ctx.globalAlpha = 1;
   },
 
+  /* Screen-space color flash, drawn after the world and vignette. */
+  drawScreen(ctx, w, h) {
+    if (this.flash <= 0) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = Math.min(0.3, this.flash) * (this.lite ? 0.55 : 1);
+    ctx.fillStyle = this.flashColor;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  },
+
   clear() {
     this.parts = [];
     this._shake = 0;
+    this.flash = 0;
   },
 };

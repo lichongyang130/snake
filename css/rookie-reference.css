@@ -1,0 +1,86 @@
+/* Approved illustrated rookie screens. The artwork is decorative; all state,
+   progress and actions below it are real, accessible DOM controls. */
+#modalRookie {
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  overflow: auto; overscroll-behavior: contain; backdrop-filter: none;
+  background: linear-gradient(#263d3299, #263d32b8), url('../assets/cute/home-meadow.webp') center / cover no-repeat;
+}
+#modalRookie button { -webkit-tap-highlight-color: transparent; }
+.rookie-stage {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .85fr);
+  gap: 18px; align-items: stretch; width: min(1180px, 96vw); max-height: calc(100dvh - 24px);
+  margin: auto; color: #70452f;
+}
+.rookie-visual {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border: 3px solid #d3a56e; border-radius: 25px; background: #f8e8c9;
+  box-shadow: inset 0 0 0 3px #fff7df, 0 7px 0 #8c6549, 0 12px 24px #1d2d2966;
+}
+.rookie-visual img { display: block; width: 100%; height: 100%; max-height: calc(100dvh - 50px); object-fit: contain; }
+.rookie-visual-label {
+  position: absolute; left: 14px; bottom: 12px; padding: 5px 9px; border-radius: 999px;
+  background: #fff8e9e8; color: #80613e; font: 900 9px/1 system-ui, sans-serif; letter-spacing: .12em;
+  pointer-events: none;
+}
+.rookie-panel {
+  min-width: 0; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 24px 22px; border: 3px solid #d3a56e; border-radius: 25px;
+  background: linear-gradient(#fffaf0, #ffedcf); box-shadow: inset 0 0 0 3px #fffdf1, 0 7px 0 #8c6549, 0 12px 24px #1d2d2955;
+}
+.rookie-kicker { display: block; color: #9a7040; font: 900 10px/1.25 system-ui, sans-serif; letter-spacing: .1em; }
+.rookie-panel h2 { margin: 7px 0 10px; color: #704332; font: 900 clamp(24px, 3vw, 38px)/1.05 system-ui, sans-serif; }
+.rookie-panel > p { margin: 0 0 16px; color: #805b43; font: 700 14px/1.45 system-ui, sans-serif; }
+.rookie-progress { margin: 14px 0 17px; padding: 12px; border: 2px solid #dfbd8d; border-radius: 14px; background: #fff8e8; }
+.rookie-progress[hidden] { display: none; }
+.rookie-progress > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rookie-progress span { color: #87623e; font: 900 11px/1.2 system-ui, sans-serif; }
+.rookie-progress strong { color: #527b45; font: 900 11px/1.2 system-ui, sans-serif; text-align: right; }
+.rookie-progress-track, .onboarding-track { overflow: hidden; height: 12px; margin-top: 10px; border: 2px solid #c7a477; border-radius: 999px; background: #ead8b8; }
+.rookie-progress-track i, .onboarding-track i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8bc85c, #4e9e58); transition: width .18s ease-out; }
+.rookie-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.rookie-actions [hidden] { display: none !important; }
+.rookie-actions .btn { min-width: 0; min-height: 48px; padding: 9px 10px; border: 2px solid #80a95c; border-radius: 14px; background: linear-gradient(#d8f5a9, #a4d77c); color: #4e743d; box-shadow: inset 0 2px #fff9, 0 3px 0 #759b53; font: 900 12px/1.15 system-ui, sans-serif; }
+.rookie-actions .btn.gold { border-color: #c39a45; background: linear-gradient(#ffe99a, #f5c653); color: #795126; box-shadow: inset 0 2px #fff9, 0 3px 0 #b28436; }
+.rookie-actions .btn:focus-visible, .rookie-next-goals button:focus-visible { outline: 3px solid #9c5e57; outline-offset: 2px; }
+.rookie-next-goals { margin-top: 17px; padding-top: 13px; border-top: 2px dashed #d9ba8e; }
+.rookie-next-goals[hidden] { display: none; }
+.rookie-next-goals > span { display: block; margin-bottom: 8px; color: #9a7040; font: 900 10px/1 system-ui, sans-serif; letter-spacing: .12em; text-align: center; }
+.rookie-next-goals > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rookie-next-goals button { min-width: 0; min-height: 48px; padding: 6px 4px; border: 2px solid #d0ad7e; border-radius: 11px; background: #fffaf0; color: #79543a; font: 900 9px/1.15 system-ui, sans-serif; }
+.rookie-next-goals button b { display: block; margin-top: 3px; font-size: 16px; }
+.onboarding-track { width: 100%; height: 8px; margin: 3px 0; border-width: 1px; }
+.onboarding-track i { transition: none; }
+
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  #modalRookie { align-items: flex-start; padding: max(10px, env(safe-area-inset-top, 0px)) 10px max(18px, env(safe-area-inset-bottom, 0px)); }
+  .rookie-stage { display: flex; flex-direction: column; width: min(100%, 570px); max-height: none; gap: 12px; }
+  .rookie-visual { flex: none; max-height: 44vh; border-radius: 18px; }
+  .rookie-visual img { width: 100%; height: auto; max-height: 44vh; object-fit: contain; }
+  .rookie-panel { max-height: none; overflow: visible; padding: 17px 15px; border-radius: 18px; }
+  .rookie-panel h2 { font-size: clamp(23px, 7vw, 32px); }
+  .rookie-panel > p { font-size: 13px; }
+  .rookie-actions .btn { min-height: 48px; font-size: 12px; }
+}
+@media (max-width: 390px) {
+  .rookie-actions { grid-template-columns: 1fr; }
+  .rookie-next-goals > div { grid-template-columns: 1fr; }
+  .rookie-next-goals button { min-height: 44px; }
+}
+@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
+  #modalRookie { align-items: flex-start; padding: 8px; }
+  .rookie-stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(250px, 1fr); gap: 10px; width: min(1100px, 98vw); max-height: none; }
+  .rookie-visual { max-height: none; }
+  .rookie-visual img { width: 100%; height: 100%; max-height: calc(100dvh - 16px); object-fit: contain; }
+  .rookie-panel { max-height: calc(100dvh - 16px); padding: 12px 14px; }
+  .rookie-panel h2 { margin: 4px 0 6px; font-size: 23px; }
+  .rookie-panel > p { margin-bottom: 8px; font-size: 12px; }
+  .rookie-progress { margin: 8px 0; padding: 8px; }
+  .rookie-actions .btn { min-height: 48px; font-size: 11px; }
+  .rookie-next-goals { margin-top: 9px; padding-top: 8px; }
+  .rookie-next-goals button { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rookie-progress-track i, .onboarding-track i { transition: none; }
+}
