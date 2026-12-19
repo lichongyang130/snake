@@ -1,7 +1,8 @@
 # SNAKE: Evolution Adventure
 
 A bright snake adventure with AI rivals, collectible abilities, gene evolution,
-a multi-phase boss and five unlockable worlds. Solo runs work from a static
+a multi-phase boss, five classic arenas and an eight-world explorable atlas.
+Solo runs work from a static
 file server; online play uses the included authoritative Node.js server and
 remains a classic-mode prototype.
 
@@ -60,6 +61,23 @@ that independent setting and can restore the 2D fallback, while ordinary runs
 keep using the legacy `render3d` switch. Paintings load on demand. The legacy
 exploration map, five
 region IDs and online rules remain available and unchanged.
+
+**World Atlas + Base** opens a separate local Solo layer with eight destinations:
+绿野森林, 黄金沙漠, 冰雪王国, 海洋群岛, 熔岩火山, 魔法森林, 天空之城 and 水晶秘境.
+Travel between connected regions, explore generated terrain, collect wood, stone
+and crystal, open chests, complete objectives and defeat rivals or bosses. Region
+and world unlocks are persistent; a new map seed changes procedural terrain and
+events without erasing progress. The Base Construction tab spends those resources
+on facilities with real atlas-only movement, growth, protection, boost and chest
+bonuses. World Projects restore persistent landmarks and increase local yields.
+Return to base from the atlas results screen after a run. Atlas best scores,
+exploration, resources and buildings are stored independently in `worldAtlas`;
+legacy exploration IDs migrate as aliases. Online rooms, classic arenas, daily
+challenges and leaderboard submissions never receive atlas bonuses or scores.
+The data/rules module is `js/world-atlas.js`, dynamic weather/events are in
+`js/atlas-systems.js`, and menu/terrain presentation is separate in
+`js/atlas-ui.js` and the game renderer.
+
 The skin shop uses illustrated collection cards and a dressing-room scene on
 wide screens, with a scrollable collection on compact screens. These portraits
 are illustrations and can differ from the game sprites. **In-game look +**
@@ -290,7 +308,8 @@ treating debug events as live metrics.
 ```bash
 npm install
 npm run serve        # start in another terminal; listens on 0.0.0.0:8000
-npm test             # smoke, steering, adventure, UI, gameplay, worlds and skins regressions
+npm test             # full smoke, steering, adventure, UI, gameplay and atlas regressions
+npm run test:atlas   # eight-world migration, generation, construction and browser flow
 python3 tools/check_english.py  # project text, except the localized design catalog
 ```
 
@@ -355,6 +374,7 @@ css/profile-reference.css  Local profile and responsive collection layout
 css/boss-reference.css  Live boss health and phase HUD
 css/results-reference.css  Responsive end-of-run screen
 css/retention-reference.css  Rookie HUD, next goals and returner gift layouts
+css/retention-session-reference.css  Solo milestones, builds, risks and ghost HUD
 js/config.js           Shared gameplay and economy settings
 js/game.js             Solo simulation, controls and rendering
 js/entities.js         Snakes, bots and boss
@@ -365,6 +385,7 @@ js/ui.js               Save migration, pages, shop, results and local progress
 js/quests.js           Local daily/weekly missions and legacy migration
 js/retention.js        Local check-in cycle and content-rich returner gifts
 js/retention-flow.js   Three-run onboarding state and next-goal selection
+js/retention-session.js Device-local milestones, builds, risks, checkpoints and ghosts
 js/challenges.js       Shared-by-UTC-date local solo challenge rules
 js/progress.js         Local player XP, titles and collection data
 js/season.js           Device-local practice pass and weekend schedule
@@ -392,6 +413,8 @@ profile-test.js        Profile navigation, real progress and responsive layouts
 boss-test.js           Boss phases, collisions, rewards and responsive HUD
 results-test.js        Real solo settlement, trial and responsive results
 retention-flow-test.js Three-run guidance, next goals, returner gifts and consent
+retention-session-test.js Milestones, builds, risks, checkpoint and ghost integration
+world-atlas-test.js     Eight-world atlas, migration, generation and base/projects
 assets/                Sprites, item icons, illustrated worlds, UI art and music
 tools/                 English scan and asset-generation tools
 docs/                  Draft privacy policy and terms

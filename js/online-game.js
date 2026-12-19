@@ -26,6 +26,41 @@ class OnlineGame extends Game {
     // Adventure power-ups and local daily rules are solo-only until implemented by the server.
     this.adventure = null;
     this.challenge = null;
+    // Online rooms never inherit Solo retention, risk, checkpoint or ghost state.
+    this.retentionAllowed = false;
+    this.retention = null;
+    this.friendGhost = null;
+    this._ghostRender = null;
+    this._ghostPath = [];
+    this._lastGhostPathAt = -Infinity;
+    this.riskPortals = [];
+    this._activeRiskOffer = null;
+    this._activeBuildDraft = null;
+    this._bossJustSpawned = false;
+    this.checkpointRestoreFailed = false;
+    this.runOptions = {};
+    this.friendSeed = null;
+    this.runObjective = null;
+    this.onboarding = null;
+    this.comboCount = 0;
+    this.comboBest = 0;
+    this._lastComboAt = -Infinity;
+    this._comboPaid = new Set();
+    this._goldenPaid = new Set();
+    this.worldDirector = null;
+    this.fieldEvents = null;
+    this.worldMechanic = null;
+    this.worldEvent = null;
+    this.worldWarning = null;
+    this.worldEventLog = [];
+    this.explorationRun = null;
+    this.explorationChests = [];
+    this.activeZone = null;
+    this.activeLevel = null;
+    if (window.AudioSys) {
+      if (AudioSys.setComboLayer) AudioSys.setComboLayer(0);
+      if (AudioSys.setBossAtmosphere) AudioSys.setBossAtmosphere(false);
+    }
     this.world.adventure = null;
     this.foods = [];
     this.snakes = [];
@@ -47,6 +82,7 @@ class OnlineGame extends Game {
     this._inputAcc = 0;
     this._koStreak = 0;
     this._lastKoMs = -Infinity;
+    this.comboWindowBonus = 0;
 
     this.player = new Snake(this.world.size / 2, this.world.size / 2, 0, {
       name: 'You', skin: skinId, isPlayer: true,
@@ -189,7 +225,7 @@ class OnlineGame extends Game {
   }
 
   /* ---------------- per-frame update (prediction + interpolation) ---- */
-  _update(dt) {
+  _update(dt, realDt = dt, notify = true) {
     Effects.update(dt);
     // Do not predict or send input against an unknown or stale server state.
     if (this.player.alive && !this._waitingForSelf && NetClient.joined) {
@@ -248,7 +284,7 @@ class OnlineGame extends Game {
       if (this.hooks.onLeaderboard) this.hooks.onLeaderboard(rows);
     }
 
-    if (this.hooks.updateHud) this.hooks.updateHud(this);
+    if (notify && this.hooks.updateHud) this.hooks.updateHud(this);
   }
 
   /* ---------------- snapshot interpolation ---------------- */

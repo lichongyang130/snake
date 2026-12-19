@@ -15,6 +15,9 @@ window.AudioSys = {
   _musicGain: null,
   _sfxGain: null,
   _music: { buffers: {}, current: null, wanted: null, src: null, gain: null, loaded: false },
+  _comboLevel: 0,
+  _bossAtmosphere: false,
+  _performance: false,
 
   init() {
     if (!this.ctx) {
@@ -37,6 +40,25 @@ window.AudioSys = {
       this._musicGain.connect(this._duck).connect(this._limiter);
       this._sfxGain.connect(this._limiter);
       this._limiter.connect(this.ctx.destination);
+      // Two quiet synthesized layers sit on top of the recorded loops. They
+      // share the music bus, so Music OFF and Performance Mode stay silent.
+      this._layerBus = this.ctx.createGain();
+      this._layerBus.gain.value = 1;
+      this._layerBus.connect(this._musicGain);
+      this._comboOsc = this.ctx.createOscillator();
+      this._comboOsc.type = 'triangle';
+      this._comboOsc.frequency.value = 220;
+      this._comboGain = this.ctx.createGain();
+      this._comboGain.gain.value = 0;
+      this._comboOsc.connect(this._comboGain).connect(this._layerBus);
+      this._comboOsc.start();
+      this._bossOsc = this.ctx.createOscillator();
+      this._bossOsc.type = 'sine';
+      this._bossOsc.frequency.value = 55;
+      this._bossGain = this.ctx.createGain();
+      this._bossGain.gain.value = 0;
+      this._bossOsc.connect(this._bossGain).connect(this._layerBus);
+      this._bossOsc.start();
     }
     if (this.ctx.state === 'suspended') {
       const resumed = this.ctx.resume();
@@ -66,6 +88,10 @@ window.AudioSys = {
   },
 
   playMusic(name, fade = 1.1) {
+    if (name === 'menu') {
+      this.setComboLayer(0);
+      this.setBossAtmosphere(false);
+    }
     this._music.wanted = name;
     if (!this.ctx || !this.musicOn || !this._music.loaded) return;
     if (this._music.current === name && this._music.src) return;
@@ -107,6 +133,8 @@ window.AudioSys = {
     } else {
       this._musicGain.gain.setTargetAtTime(0.0001, t, 0.3);
     }
+    this.setComboLayer(this._comboLevel);
+    this.setBossAtmosphere(this._bossAtmosphere);
   },
 
   setMusicVol(v) {
@@ -114,6 +142,31 @@ window.AudioSys = {
     if (this.ctx && this.musicOn) {
       this._musicGain.gain.setTargetAtTime(Math.max(0.0001, this.musicVol), this.ctx.currentTime, 0.08);
     }
+  },
+
+  setComboLayer(level) {
+    this._comboLevel = Math.max(0, Math.floor(Number(level) || 0));
+    if (!this.ctx || !this._comboGain) return;
+    const t = this.ctx.currentTime;
+    const audible = this.musicOn && !this._performance && this._comboLevel >= 3;
+    const amount = audible ? Math.min(0.045, 0.008 + Math.floor(this._comboLevel / 5) * 0.006) : 0;
+    this._comboGain.gain.setTargetAtTime(amount, t, 0.12);
+    this._comboOsc.frequency.setTargetAtTime(220 + Math.min(20, this._comboLevel) * 8, t, 0.15);
+  },
+
+  setBossAtmosphere(active) {
+    this._bossAtmosphere = !!active;
+    if (!this.ctx || !this._bossGain) return;
+    const t = this.ctx.currentTime;
+    const amount = this.musicOn && !this._performance && this._bossAtmosphere ? 0.022 : 0;
+    this._bossGain.gain.setTargetAtTime(amount, t, 0.35);
+    this._bossOsc.frequency.setTargetAtTime(this._bossAtmosphere ? 55 : 82, t, 0.4);
+  },
+
+  setPerformanceMode(on) {
+    this._performance = !!on;
+    this.setComboLayer(this._comboLevel);
+    this.setBossAtmosphere(this._bossAtmosphere);
   },
 
   setSfx(on) { this.sfxOn = on; },

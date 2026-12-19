@@ -93,6 +93,7 @@ const unfreeze = (page) => page.evaluate(() => {
   await unfreeze(page);
   await page.evaluate(() => {
     window.__game.upgradeAt = 10 * window.__game.region.bossAt;
+    if (window.__game.retention) window.__game.retention.bossBuildOffered = true;
     window.__game.player.score = window.__game.region.bossAt + 5;
   });
   await page.waitForTimeout(1200);

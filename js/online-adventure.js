@@ -80,6 +80,40 @@ class OnlineAdventureGame extends OnlineGame {
     // Do not leak a previously selected Solo painting into server play.
     this.activeStage = null;
     this.challenge = null;
+    this.retentionAllowed = false;
+    this.retention = null;
+    this.friendGhost = null;
+    this._ghostRender = null;
+    this._ghostPath = [];
+    this._lastGhostPathAt = -Infinity;
+    this.riskPortals = [];
+    this._activeRiskOffer = null;
+    this._activeBuildDraft = null;
+    this._bossJustSpawned = false;
+    this.checkpointRestoreFailed = false;
+    this.runOptions = {};
+    this.friendSeed = null;
+    this.runObjective = null;
+    this.onboarding = null;
+    this.comboCount = 0;
+    this.comboBest = 0;
+    this._lastComboAt = -Infinity;
+    this._comboPaid = new Set();
+    this._goldenPaid = new Set();
+    this.worldDirector = null;
+    this.fieldEvents = null;
+    this.worldMechanic = null;
+    this.worldEvent = null;
+    this.worldWarning = null;
+    this.worldEventLog = [];
+    this.explorationRun = null;
+    this.explorationChests = [];
+    this.activeZone = null;
+    this.activeLevel = null;
+    if (window.AudioSys) {
+      if (AudioSys.setComboLayer) AudioSys.setComboLayer(0);
+      if (AudioSys.setBossAtmosphere) AudioSys.setBossAtmosphere(false);
+    }
     this.bossType = bossType === 'storm-hawk' ? 'storm-hawk' : 'shadow-serpent';
 
     this.foods = [];
@@ -94,6 +128,7 @@ class OnlineAdventureGame extends OnlineGame {
     this.bossScore = 0;
     this._koStreak = 0;
     this._lastKoAt = -Infinity;
+    this.comboWindowBonus = 0;
     this.running = true;
     this.paused = false;
     Effects.clear();
@@ -396,7 +431,7 @@ class OnlineAdventureGame extends OnlineGame {
   }
 
   /* ---------------- per-frame update (prediction + rendering state) ------ */
-  _update(dt) {
+  _update(dt, realDt = dt, notify = true) {
     Effects.update(dt);
     if (this.player.alive && this._netReady && NetClient.advJoined) {
       this._steerPlayer(dt);
@@ -442,7 +477,7 @@ class OnlineAdventureGame extends OnlineGame {
     this.cam.y += (this.player.y - this.cam.y) * lambda;
     this.view = view;
 
-    if (this.hooks.updateHud) this.hooks.updateHud(this);
+    if (notify && this.hooks.updateHud) this.hooks.updateHud(this);
   }
 
   _buildGhosts() {

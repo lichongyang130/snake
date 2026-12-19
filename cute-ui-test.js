@@ -177,7 +177,8 @@ async function testSoloFlow(browser, { label, viewport, touch, changeSkin = fals
     // Every genuine home entry remains reachable, including below the fold on portrait phones.
     for (const selector of ['#btnStart', '#btnOnline', '#btnPrivate', '#btnQuests',
       '.home-nav [data-page="regions"]', '.home-nav [data-page="shop"]', '#btnSeason',
-      '.home-nav [data-page="stats"]', '.home-nav [data-page="settings"]', '#btnGuideHome']) {
+      '.home-nav [data-page="stats"]', '.home-nav [data-page="settings"]', '#btnGuideHome',
+      '#btnReturnGoal', '#btnUnlockPreview']) {
       await visibleControl(page, selector, viewport);
     }
     if (changeSkin) {

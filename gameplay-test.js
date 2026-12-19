@@ -14,9 +14,9 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
 const settleLayout = (page) => page.evaluate(() => new Promise((resolve) =>
   requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
-async function openGame(browser, { viewport, touch = false, skin = 'blue-snake' }) {
+async function openGame(browser, { viewport, touch = false, skin = 'blue-snake', reducedMotion = 'reduce' }) {
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch,
-    deviceScaleFactor: 1, reducedMotion: 'reduce' });
+    deviceScaleFactor: 1, reducedMotion });
   await context.addInitScript((skin) => {
     localStorage.setItem('snake-evo-save-v1', JSON.stringify({
       tutorialSeen: true, skin, bought: ['blue-snake', 'tiger'],
@@ -290,7 +290,9 @@ async function testLiveControls(browser) {
 }
 
 async function testPickupFeedback(browser) {
-  const { context, page, errors } = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+  const { context, page, errors } = await openGame(browser, {
+    viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference',
+  });
   try {
     const result = await page.evaluate(() => {
       const g = __game;
@@ -337,6 +339,31 @@ async function testPickupFeedback(browser) {
     assert(result.item.shake > result.food.shake, 'adventure items have a stronger deliberate shake');
     assert.deepEqual(errors, []);
     console.log('Gameplay pickups: food rules, item rewards and layered visual feedback passed');
+  } finally { await context.close(); }
+}
+
+async function testReducedMotionFeedback(browser) {
+  const { context, page, errors } = await openGame(browser, { viewport: { width: 1280, height: 720 } });
+  try {
+    const result = await page.evaluate(() => {
+      const g = __game;
+      g.pause(); cancelAnimationFrame(g.raf);
+      Effects.clear(); Effects.setLite(true);
+      Effects.pickupBurst(g.player.x, g.player.y, '#ffffff', { big: true });
+      const flash = Effects.flash;
+      Effects.addShake(12);
+      const shake = Effects._shake;
+      let vibration = null;
+      navigator.vibrate = (pattern) => { vibration = pattern; };
+      Effects.haptic([20, 30, 40]);
+      return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, flash, shake, vibration };
+    });
+    assert.equal(result.reduced, true);
+    assert.equal(result.flash, 0, 'reduced motion suppresses screen flashes');
+    assert.equal(result.shake, 0, 'reduced motion suppresses screen shake');
+    assert.equal(result.vibration, 20, 'lite mode keeps only a short haptic tap');
+    assert.deepEqual(errors, []);
+    console.log('Gameplay accessibility: reduced motion and lite haptics passed');
   } finally { await context.close(); }
 }
 
@@ -428,6 +455,7 @@ async function testLiveRenderer(browser) {
     await testLayouts(browser);
     await testLiveControls(browser);
     await testPickupFeedback(browser);
+    await testReducedMotionFeedback(browser);
     await testLiveRenderer(browser);
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -42,8 +42,10 @@ const UI = {
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
       exploration: window.WorldExploration ? WorldExploration.emptyState() : { visited: [], completed: [], chests: [] },
+      worldAtlas: window.WorldAtlas ? WorldAtlas.emptyState() : null,
       stageProgress: window.StageCatalog ? StageCatalog.emptyState() : { completed: [] },
       daily: { lastClaim: '', streak: 0 }, season: null,
+      lastGoal: null, retentionProgress: 0,
     };
     // Keep the original key and every existing field when adding 2.0 data.
     this.save = Object.assign({}, defaults,
@@ -70,6 +72,15 @@ const UI = {
     if (!REGIONS.some((region) => region.id === s.region)) s.region = 'meadow';
     s.exploration = window.WorldExploration
       ? WorldExploration.normalizeState(s.exploration) : { visited: [], completed: [], chests: [] };
+    if (window.WorldAtlas) {
+      // The defaults above contain an empty atlas. Do not mistake that default
+      // for an existing versioned atlas when importing an older save.
+      if (!previous || !Object.prototype.hasOwnProperty.call(previous, 'worldAtlas')) s.worldAtlas = null;
+      // Migrate legacy zone IDs once into the independent eight-world atlas.
+      // The original `exploration` field remains untouched for old Solo runs.
+      WorldAtlas.migrateSave(s);
+      s.worldAtlas = WorldAtlas.normalizeState(s.worldAtlas);
+    } else if (!s.worldAtlas) s.worldAtlas = null;
     s.stageProgress = window.StageCatalog
       ? StageCatalog.normalizeState(s.stageProgress) : { completed: [] };
     if (!Array.isArray(s.history)) s.history = [];
@@ -99,6 +110,8 @@ const UI = {
     }
     if (window.Onboarding) Onboarding.ensure(s, previous);
     LocalProgress.ensure(s);
+    if (!Number.isFinite(s.retentionProgress) || s.retentionProgress < 0) s.retentionProgress = 0;
+    if (!s.lastGoal || typeof s.lastGoal !== 'object' || Array.isArray(s.lastGoal)) s.lastGoal = null;
     // Import the old quest key once, keeping its current-day progress and flags.
     Quests.bind(s, SAVE_KEY);
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
@@ -165,6 +178,11 @@ const UI = {
     this._rookieTutorialPending = false;
     this._returnerGift = null;
     this._nextGoal = null;
+    this._lastSummary = null;
+    this._checkpointRecord = null;
+    this._lastGhostShareUrl = '';
+    this._returnGoal = null;
+    this._unlockPreview = null;
     this._pendingOnlineOptions = {};
     this._lastOnlineOptions = {};
     this._pendingSoloOptions = null;
@@ -172,10 +190,13 @@ const UI = {
     const query = new URLSearchParams(location.search);
     const friendSeed = (query.get('seed') || '').trim().slice(0, 64);
     const friendRegion = query.get('world') || '';
+    const friendGhost = window.RetentionSession ? RetentionSession.decodeGhost(query.get('ghost') || '') : null;
     this._friendSeed = friendSeed;
     this._friendRegion = friendRegion;
-    if (friendSeed) {
-      this._pendingSoloOptions = { seed: friendSeed };
+    if (friendSeed || friendGhost) {
+      this._pendingSoloOptions = {};
+      if (friendSeed) this._pendingSoloOptions.seed = friendSeed;
+      if (friendGhost) this._pendingSoloOptions.friendGhost = friendGhost;
       if (friendRegion && REGIONS.some((region) => region.id === friendRegion)) {
         this._pendingSoloOptions.regionId = friendRegion;
       }
@@ -462,6 +483,12 @@ const UI = {
     });
     $('#btnShare').addEventListener('click', () => this.shareResult());
     $('#btnFriendShare').addEventListener('click', () => this.shareFriendSeed());
+    $('#btnGhostShare').addEventListener('click', () => this.shareGhost());
+    $('#btnContinue').addEventListener('click', () => this.continueCheckpoint());
+    $('#btnReturnGoal').addEventListener('click', () => this.openReturnGoal());
+    $('#btnUnlockPreview').addEventListener('click', () => this.openUnlockPreview());
+    $('#btnRiskAccept').addEventListener('click', () => this.resolveRiskChoice(true));
+    $('#btnRiskDecline').addEventListener('click', () => this.resolveRiskChoice(false));
     window.addEventListener('resize', () => { if ($('#modalEnd').classList.contains('show')) this.updateResultScrollHint(); });
     $('#btnHome').addEventListener('click', () => {
       closeModal('modalEnd');
@@ -715,8 +742,8 @@ const UI = {
         modalGuide: 'btnGuideClose', modalSupplies: 'btnSuppliesClose',
         modalInvite: 'btnInviteClose', modalReturner: 'btnReturnerClose',
         modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
-        modalTutorial: 'btnTutorialSkip', modalRookie: 'btnRookieSkip', modalConfirm: 'btnConfirmCancel',
-        modalExploration: 'btnExplorationClose', modalStages: 'btnStagesClose',
+        modalTutorial: 'btnTutorialSkip', modalRookie: 'btnRookieSkip', modalConfirm: 'btnConfirmCancel', modalRisk: 'btnRiskDecline',
+        modalExploration: 'btnExplorationClose', modalAtlas: 'btnAtlasClose', modalStages: 'btnStagesClose',
       };
       const openId = Object.keys(closeButtons).find((id) => $(`#${id}`).classList.contains('show'));
       if (openId) { e.preventDefault(); $(`#${closeButtons[openId]}`).click(); return; }
@@ -736,8 +763,8 @@ const UI = {
       if (e.key !== 'Tab') return;
       const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
         $('#modalRookie.show') || $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
-        $('#modalReturner.show') || $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show') ||
-        $('#modalExploration.show') || $('#modalStages.show');
+        $('#modalReturner.show') || $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show') || $('#modalRisk.show') ||
+        $('#modalExploration.show') || $('#modalAtlas.show') || $('#modalStages.show');
       if (!modal) return;
       const controls = [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
@@ -745,7 +772,7 @@ const UI = {
         // Keep the original first/last result controls stable while inserting
         // optional actions between Play Again and Home. Hidden actions are
         // filtered out, so online and legacy result layouts keep their cycle.
-        const ordered = ['btnRestart', 'btnNextGoal', 'btnShare', 'btnFriendShare', 'btnHome']
+        const ordered = ['btnRestart', 'btnContinue', 'btnNextGoal', 'btnShare', 'btnFriendShare', 'btnGhostShare', 'btnAtlasBaseEnd', 'btnHome']
           .map((id) => document.getElementById(id))
           .filter((el) => el && !el.disabled && el.getClientRects().length);
         if (ordered.length) {
@@ -831,8 +858,14 @@ const UI = {
       this.persist();
     };
     game.hooks.showUpgrade = (fromBoss) => this.showUpgrade(fromBoss);
+    game.hooks.showBuildUpgrade = (draft) => this.showBuildUpgrade(draft);
+    game.hooks.showRiskChoice = (offer) => this.showRiskChoice(offer);
+    game.hooks.onRetentionProgress = (reward) => this._onRetentionProgress(reward);
+    game.hooks.onCheckpoint = (activeGame, reason) => this._saveCheckpoint(activeGame, reason);
     game.hooks.showEnd = (summary) => this.showEnd(summary);
     game.hooks.onExploration = (event, detail) => this._onExploration(event, detail);
+    game.hooks.onAtlasResource = (node, amount) => window.AtlasUI
+      ? AtlasUI.onResource(node, amount) : false;
     game.hooks.ko = (info) => this._koPopup(info);
     game.hooks.hurt = (reason, source) => this._hitDirection(reason, source);
     game.hooks.autoPause = () => this._pauseActiveGame();
@@ -855,6 +888,7 @@ const UI = {
     AudioSys.setVoiceVol(this.save.voiceVol);
 
     this.refreshAll();
+    if (window.AtlasUI) AtlasUI.init(this);
     this._animatePreviews();
     this._initHome3D();
     if (this._returnerGift) this.showReturnerGift(this._returnerGift);
@@ -1152,13 +1186,21 @@ const UI = {
     // Discovery and chest pickups are safe to keep even if a run is abandoned.
     // Level completion is merged only by showEnd, alongside the other Solo
     // results, so online rooms and replay submissions keep their old rules.
-    if (this._lastMode !== 'solo' || !window.WorldExploration || !['visited', 'chests'].includes(key)) return;
-    const before = JSON.stringify(this.save.exploration);
-    const changed = WorldExploration.add(this.save.exploration, key, id);
+    if (this._lastMode !== 'solo' || !['visited', 'chests'].includes(key)) return;
+    const active = this._activeGame();
+    const atlas = !!(active && active.atlasRun && window.WorldAtlas);
+    const catalog = atlas ? WorldAtlas : window.WorldExploration;
+    if (!catalog) return;
+    const container = atlas ? this.save.worldAtlas && this.save.worldAtlas.exploration : this.save.exploration;
+    if (!container) return;
+    const before = JSON.stringify(container);
+    const changed = catalog.add(container, key, id);
     if (!changed) return;
     try { this.persist(); }
     catch (error) {
-      this.save.exploration = WorldExploration.normalizeState(JSON.parse(before));
+      const restored = JSON.parse(before);
+      if (atlas) this.save.worldAtlas.exploration = WorldAtlas.normalizeExploration(restored);
+      else this.save.exploration = WorldExploration.normalizeState(restored);
       this.toast('Unable to save exploration progress on this device. Please try again.');
     }
   },
@@ -1291,6 +1333,8 @@ const UI = {
       // Keep the match from running invisibly in the background
       if (this.game.running && !$('#modalEnd').classList.contains('show')) {
         this.game.stop();
+        if (window.RetentionSession) RetentionSession.clearCheckpoint();
+        this._checkpointRecord = null;
       }
       if (this.onlineGame && this.onlineGame.running &&
           !$('#modalEnd').classList.contains('show')) {
@@ -1303,6 +1347,8 @@ const UI = {
 
   _leaveMatch() {
     this.game.stop();
+    if (window.RetentionSession) RetentionSession.clearCheckpoint();
+    this._checkpointRecord = null;
     if (this.onlineGame) this.onlineGame.stop();
     if (this.trustedGame) this.trustedGame.stop();
     NetClient.disconnect();
@@ -1314,6 +1360,7 @@ const UI = {
     if (this.game) this.game.forceLow = on;
     if (this.onlineGame) this.onlineGame.forceLow = on;
     if (window.Effects) Effects.setLite(on);
+    if (window.AudioSys && AudioSys.setPerformanceMode) AudioSys.setPerformanceMode(on);
     $('#page-home').classList.toggle('home-motion-off', on);
     $('#page-settings').classList.toggle('settings-motion-off', on);
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
@@ -1654,6 +1701,7 @@ const UI = {
       element.title = element.textContent;
     }
     if (this.refreshSafety) this.refreshSafety();
+    this.renderRetentionHome();
   },
 
   _resetBossHud() {
@@ -1668,6 +1716,9 @@ const UI = {
 
   async startOnline(options = {}) {
     this._lastMode = 'online';
+    if (window.RetentionSession) RetentionSession.clearCheckpoint();
+    this._checkpointRecord = null;
+    this._lastSummary = null;
     this._lastOnlineOptions = { ...options };
     $('#adventureHud').hidden = true;
     $('#challengeHud').hidden = true;
@@ -1696,6 +1747,9 @@ const UI = {
   /* Server-authoritative solo run, gated by the onlineAdventure feature. */
   async startTrustedAdventure() {
     this._lastMode = 'trusted';
+    if (window.RetentionSession) RetentionSession.clearCheckpoint();
+    this._checkpointRecord = null;
+    this._lastSummary = null;
     this._currentTrialSkin = null;
     closeModal('modalPause');
     closeModal('modalEnd');
@@ -1824,15 +1878,40 @@ const UI = {
   },
 
   startGame(trialSkin = null, challenge = null, options = {}) {
-    const explorationLevel = !challenge && options && options.levelId && window.WorldExploration
+    const atlasRequested = !challenge && !!(options && options.atlasWorldId);
+    if (atlasRequested && !window.WorldAtlas) {
+      this.toast('The world atlas is unavailable. Please reload and try again.');
+      return false;
+    }
+    if (atlasRequested && (options.online || options.stageId)) {
+      this.toast('World Atlas runs are local Solo only.');
+      return false;
+    }
+    const atlasWorld = atlasRequested && window.WorldAtlas ? WorldAtlas.getWorld(options.atlasWorldId) : null;
+    const atlasRegion = atlasWorld ? REGIONS.find((region) => region.id === atlasWorld.simulationRegion) : null;
+    const atlasLevel = atlasRequested && window.WorldAtlas ? WorldAtlas.getLevel(options.atlasLevelId) : null;
+    const atlasZone = atlasRequested && window.WorldAtlas ? WorldAtlas.getZone(atlasWorld && atlasWorld.id, options.atlasZoneId) : null;
+    const atlasState = atlasRequested && window.WorldAtlas
+      ? WorldAtlas.normalizeState(this.save.worldAtlas).exploration : null;
+    const atlasStatus = atlasLevel && atlasWorld ? WorldAtlas.levelStatus(atlasState, atlasWorld.id, atlasLevel) : null;
+    const explorationLevel = !challenge && !atlasRequested && options && options.levelId && window.WorldExploration
       ? WorldExploration.getLevel(options.levelId) : null;
     const explorationRegion = explorationLevel && REGIONS.find((region) => region.id === explorationLevel.regionId);
     const stage = !challenge && options && options.stageId && window.StageCatalog
       ? StageCatalog.getStage(options.stageId) : null;
     const stageRegion = stage && REGIONS.find((region) => region.id === stage.regionId);
-    const requestedRegion = options && options.regionId
+    const requestedRegion = atlasRequested ? atlasRegion : options && options.regionId
       ? REGIONS.find((region) => region.id === options.regionId) : stageRegion || explorationRegion;
-    if (!challenge && options && options.levelId && (!explorationLevel || !requestedRegion ||
+    if (atlasRequested && (!atlasWorld || !atlasRegion ||
+      (options.regionId && options.regionId !== atlasRegion.id) ||
+      !WorldAtlas.isWorldUnlocked(this.save, atlasWorld) ||
+      (options.atlasLevelId && (!atlasLevel || !atlasStatus || atlasStatus.locked)) ||
+      (options.atlasZoneId && (!atlasZone || !WorldAtlas.canEnterZone(atlasState, atlasWorld.id, atlasZone))) ||
+      (atlasLevel && atlasZone && atlasLevel.zoneId !== atlasZone.id))) {
+      this.toast('This atlas world, region or objective is locked or invalid.');
+      return false;
+    }
+    if (!challenge && !atlasRequested && options && options.levelId && (!explorationLevel || !requestedRegion ||
       explorationLevel.regionId !== requestedRegion.id || this.save.best < requestedRegion.unlockAt)) {
       this.toast('This exploration level is locked. Reach the required world best score first.');
       return false;
@@ -1842,12 +1921,17 @@ const UI = {
       this.toast('Complete the previous stage to unlock this map.');
       return false;
     }
+    const resuming = !!(options && options.checkpoint);
     this._lastMode = challenge ? 'challenge' : 'solo';
-    this._lastSoloOptions = challenge ? {} : { ...options };
-    this._currentTrialSkin = !challenge && Sprites.skinDefs.some((s) => s.id === trialSkin) &&
+    this._lastSoloOptions = challenge ? {} : resuming && options.resumeOptions
+      ? { ...options.resumeOptions } : { ...options };
+    this._currentTrialSkin = !challenge && !resuming && Sprites.skinDefs.some((s) => s.id === trialSkin) &&
       !this.save.bought.includes(trialSkin) ? trialSkin : null;
     closeModal('modalPause');
     closeModal('modalEnd');
+    closeModal('modalRisk');
+    closeModal('modalUpgrade');
+    closeModal('modalAtlas');
     $('#rankTitle').textContent = challenge ? 'DAILY CHALLENGE - AI' : 'ARENA RANKING - AI';
     $('#challengeHud').hidden = !challenge;
     $('#btnInvite').hidden = true;
@@ -1856,10 +1940,17 @@ const UI = {
     this._resetBossHud();
     const region = challenge ? REGIONS[0] : requestedRegion ||
       REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
-    const explorationOptions = !challenge && window.WorldExploration ? {
+    const explorationOptions = !challenge && (window.WorldExploration || atlasRequested) ? {
       ...options,
       explorationState: this.save.exploration,
-      regionUnlocked: this.save.best >= region.unlockAt,
+      ...(atlasRequested ? {
+        atlasState: WorldAtlas.normalizeState(this.save.worldAtlas).exploration,
+        atlasWorldBuilds: WorldAtlas.normalizeState(this.save.worldAtlas).worldBuilds,
+        atlasBonuses: WorldAtlas.baseBonuses(this.save.worldAtlas),
+        atlasProjectBonuses: WorldAtlas.projectBonuses(this.save.worldAtlas, atlasWorld.id),
+        atlasSeed: options.atlasSeed || WorldAtlas.normalizeState(this.save.worldAtlas).seed,
+      } : {}),
+      regionUnlocked: atlasRequested ? WorldAtlas.isWorldUnlocked(this.save, atlasWorld) : this.save.best >= region.unlockAt,
       noExploration: !!options.stageId,
       online: false,
       render3d: !!this.save.render3d,
@@ -1871,12 +1962,23 @@ const UI = {
     const sharedSeed = !challenge && typeof options.seed === 'string' && options.seed.trim().length > 0;
     // Shared-seed runs use the same empty loadout on every device. Inventory
     // remains a normal solo/challenge choice and is never consumed by a friend run.
-    const purchased = challenge || sharedSeed ? [] : this.save.supplies.slice();
+    const purchased = challenge || sharedSeed || resuming ? [] : this.save.supplies.slice();
     // Gifts wait safely in the inbox if both purchased slots are occupied.
-    const gifts = challenge || sharedSeed ? [] : this.save.giftInbox.slice(0, Math.max(0, 2 - purchased.length));
-    this.game.onboarding = !options.seed && !options.stageId ? this._prepareOnboarding(challenge) : null;
+    const gifts = challenge || sharedSeed || resuming ? [] : this.save.giftInbox.slice(0, Math.max(0, 2 - purchased.length));
+    this.game.onboarding = !options.seed && !options.stageId && !resuming && !atlasRequested ? this._prepareOnboarding(challenge) : null;
+    if (!resuming) {
+      if (window.RetentionSession) RetentionSession.clearCheckpoint();
+      this._checkpointRecord = null;
+      this._lastSummary = null;
+    }
     this.game.start(region, this._currentTrialSkin || this.save.skin, purchased.concat(gifts), challenge, explorationOptions);
+    if (resuming && this.game.checkpointRestoreFailed) {
+      if (window.RetentionSession) RetentionSession.clearCheckpoint();
+      this._checkpointRecord = null;
+      this.toast('That checkpoint was invalid, so a fresh Solo run started.');
+    }
     this._applyRender3d();
+    if (window.AtlasUI) AtlasUI.renderHud(this.game);
     if (purchased.length || gifts.length) {
       this.save.supplies = [];
       this.save.giftInbox.splice(0, gifts.length);
@@ -1913,6 +2015,10 @@ const UI = {
       this.renderRunObjectiveHud(g);
       this.renderOnboardingHud(g);
       this.renderComboHud(g);
+      this.renderRetentionHud(g);
+      this.renderGhostHud(g);
+      this.renderRiskHud(g);
+      if (window.AtlasUI) AtlasUI.renderHud(g);
       if (g.adventure) this.renderAdventureHud(g);
       if (g.adventure && g.challenge) {
         const value = DailyChallenge.progress(g.challenge, g._summary());
@@ -2033,7 +2139,7 @@ const UI = {
 
   renderComboHud(g) {
     const panel = $('#comboHud');
-    const windowSec = (GameConfig.combo && GameConfig.combo.windowSec) || 4;
+    const windowSec = g && typeof g._comboWindow === 'function' ? g._comboWindow() : (GameConfig.combo && GameConfig.combo.windowSec) || 4;
     const remaining = g && g.comboCount ? windowSec - (g.elapsed - g._lastComboAt) : 0;
     if (!g || !g.comboCount || g.comboCount < 3 || remaining <= 0 || !g.player.alive) {
       panel.hidden = true;
@@ -2046,6 +2152,243 @@ const UI = {
     $('#comboDetail').textContent = next
       ? `NEXT BONUS AT ${next} · ${remaining.toFixed(1)}s`
       : `KEEP IT GOING · ${remaining.toFixed(1)}s`;
+  },
+
+  _onRetentionProgress(reward) {
+    if (!reward) return;
+    this.commitLocalReward(() => {
+      this.save.retentionProgress = (Number(this.save.retentionProgress) || 0) + Math.max(0, Number(reward.unlock) || 0);
+      LocalProgress.ensure(this.save).xp += Math.max(0, Number(reward.xp) || 0);
+      return true;
+    }, 'Unable to save milestone progress on this device.');
+  },
+
+  _saveCheckpoint(game, reason = 'pause') {
+    if (!window.RetentionSession || game !== this.game || this._lastMode !== 'solo' ||
+        !game.retentionAllowed || !game.player || !game.player.alive) return false;
+    let record = null;
+    try {
+      const state = game.captureCheckpoint();
+      if (!state) return false;
+      const options = { ...(game.runOptions || {}) };
+      for (const key of ['checkpoint', 'resumeOptions', 'explorationState', 'friendGhost']) delete options[key];
+      options.regionId = game.region.id;
+      if (game.activeStage) options.stageId = game.activeStage.id;
+      record = RetentionSession.makeCheckpoint(state, {
+        runId: game.runSeed, reason, options, save: this.save, createdAt: Date.now(),
+      });
+      if (record && RetentionSession.writeCheckpoint(record)) {
+        this._checkpointRecord = record;
+        return true;
+      }
+    } catch (error) {
+      console.warn('Unable to serialize the retention checkpoint.', error);
+    }
+    if (!this._checkpointWarningAt || Date.now() - this._checkpointWarningAt > 10000) {
+      this._checkpointWarningAt = Date.now();
+      this.toast('Checkpoint could not be saved on this device.');
+    }
+    return false;
+  },
+
+  continueCheckpoint() {
+    if (!window.RetentionSession) return false;
+    const record = RetentionSession.readCheckpoint();
+    if (!record || !this._lastSummary || record.runId !== this._lastSummary.runSeed) {
+      this.toast('This checkpoint is no longer available.');
+      return false;
+    }
+    record.state.retention = RetentionSession.normalizeState(record.state.retention, record.runId);
+    record.state.retention.continuation += 1;
+    if (!RetentionSession.writeCheckpoint(record)) {
+      this.toast('This checkpoint could not be updated on this device.');
+      return false;
+    }
+    // Restore the save from the same instant as the simulation. This prevents
+    // a death settlement or post-checkpoint pickup from being paid twice.
+    const previousSave = this.save;
+    this.save = RetentionSession.clone(record.save);
+    if (window.Quests) Quests.rebind(this.save);
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); }
+    catch (error) {
+      this.save = previousSave;
+      if (window.Quests) Quests.rebind(this.save);
+      this.toast('Unable to restore the checkpoint save on this device.');
+      return false;
+    }
+    closeModal('modalEnd');
+    closeModal('modalPause');
+    closeModal('modalUpgrade');
+    closeModal('modalRisk');
+    this._lastMode = 'solo';
+    this._currentTrialSkin = null;
+    const started = this.startGame(null, null, {
+      ...record.options, checkpoint: record.state, resumeOptions: record.options,
+    });
+    if (started === false || this.game.checkpointRestoreFailed) return false;
+    this._lastSoloOptions = { ...record.options };
+    this._checkpointRecord = record;
+    // The end-screen summary belongs to the dead attempt. Clear it so a
+    // stale Continue click cannot restore the same checkpoint twice.
+    this._lastSummary = null;
+    this.toast('Continue this run');
+    return true;
+  },
+
+  showBuildUpgrade(draft) {
+    const g = this._activeGame() || this.game;
+    if (!g || g !== this.game || !g.retentionAllowed || !draft ||
+        !Array.isArray(draft.options) || !draft.options.length) return;
+    const picks = draft.options;
+    $('#upgradeArt').hidden = true;
+    $('#modalUpgrade').classList.remove('boss-evolution');
+    $('#modalUpgrade').classList.add('build-evolution');
+    $('#upgradeTitle').textContent = 'BUILD CHOICE';
+    const description = $('#modalUpgrade .upgrade-copy > p');
+    if (description) description.textContent = draft.description || 'Pick one build and resume immediately.';
+    $('#upgradeCards').innerHTML = picks.map((option, index) => `<div class="upgrade-card" data-idx="${index}">
+      <img src="assets/ui/${escapeHtml(option.icon)}.png" alt="${escapeHtml(option.name)}">
+      <h3>${escapeHtml(option.name)}</h3><p>${escapeHtml(option.desc)}</p>
+      <span class="lvl">${escapeHtml(option.build.toUpperCase())} BUILD</span></div>`).join('');
+    $('#upgradeCards').querySelectorAll('.upgrade-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const option = picks[Number(card.dataset.idx)];
+        if (g._activeBuildDraft !== draft || !g.paused || !g.player || !g.player.alive) return;
+        if (!option || !RetentionSession.applyBuild(g, option.id)) return;
+        if (g.retention) g.retention.upgrades.push(option.id);
+        g.evolutions = (g.evolutions || 0) + 1;
+        g._activeBuildDraft = null;
+        if (window.Quests) Quests.event('evolve', 1);
+        if (window.Analytics) Analytics.track('build_pick', { id: option.id, build: option.build });
+        closeModal('modalUpgrade');
+        AudioSys.select();
+        if (window.Effects) Effects.haptic(18);
+        this.toast(`${option.name} acquired — resume!`);
+        g.resume();
+      }, { once: true });
+    });
+    AudioSys.levelup();
+    openModal('modalUpgrade');
+  },
+
+  resolveRiskChoice(accept) {
+    const game = this.game;
+    const offer = game && game._activeRiskOffer;
+    const resumeIfUnobstructed = () => {
+      if (game && game.running && !document.querySelector('.modal.show')) game.resume();
+    };
+    if (!game || !offer) {
+      closeModal('modalRisk');
+      resumeIfUnobstructed();
+      return false;
+    }
+    const resolved = accept ? game.acceptRiskEvent(offer) : game.declineRiskEvent();
+    closeModal('modalRisk');
+    if (!resolved && game.running) {
+      // A stale offer must not leave the simulation paused with no visible
+      // dialog. Discard it and continue the ordinary Solo run.
+      game._activeRiskOffer = null;
+      resumeIfUnobstructed();
+    }
+    return resolved;
+  },
+
+  showRiskChoice(offer) {
+    const g = this._activeGame() || this.game;
+    if (!g || g !== this.game || !g.retentionAllowed || !offer) return;
+    $('#riskChoiceTitle').textContent = offer.title;
+    $('#riskChoiceDescription').textContent = 'Choose whether to take this optional Solo challenge.';
+    $('#riskChoiceRisk').textContent = offer.risk;
+    $('#riskChoiceReward').textContent = offer.reward;
+    openModal('modalRisk');
+    $('#btnRiskAccept').focus({ preventScroll: true });
+  },
+
+  renderRetentionHome() {
+    if (!window.RetentionSession || !this.save) return;
+    try {
+      this._returnGoal = RetentionSession.returnGoal(this.save);
+      this._unlockPreview = RetentionSession.unlockPreview(this.save);
+      const goalButton = $('#btnReturnGoal');
+      goalButton.textContent = `${this._returnGoal.title} · ${this._returnGoal.description}`;
+      goalButton.title = this._returnGoal.description;
+      const preview = this._unlockPreview;
+      const unlockButton = $('#btnUnlockPreview');
+      unlockButton.textContent = preview.stage ? `NEXT UNLOCK · STAGE ${preview.stage.number}`
+        : preview.skin ? `NEXT UNLOCK · ${preview.skin.name}` : 'EXPLORATION PROGRESS';
+      unlockButton.title = [preview.stage && preview.stage.description, preview.skin && preview.skin.description,
+        preview.exploration && preview.exploration.description].filter(Boolean).join(' ');
+    } catch (error) {
+      $('#btnReturnGoal').textContent = 'NEXT SOLO GOAL';
+      $('#btnUnlockPreview').textContent = '40 STAGES';
+    }
+  },
+
+  openUnlockPreview() {
+    const preview = this._unlockPreview || (window.RetentionSession
+      ? RetentionSession.unlockPreview(this.save) : null);
+    if (preview && !preview.stage && preview.skin) {
+      this.showPage('shop');
+      return;
+    }
+    if (preview && !preview.stage && !preview.skin && preview.exploration) {
+      this.openExploration(this.save.region || 'meadow');
+      return;
+    }
+    this.openStageAtlas();
+  },
+
+  openReturnGoal() {
+    const goal = this._returnGoal || (window.RetentionSession ? RetentionSession.returnGoal(this.save) : null);
+    if (!goal) return;
+    if (goal.action === 'stage') { this.openStageAtlas(); return; }
+    this._leaveMatch();
+    this._lastMode = 'solo';
+    this._pendingTrialSkin = null;
+    this._launchSolo(null, false, false, goal.options || {});
+  },
+
+  renderRetentionHud(g) {
+    const panel = $('#milestoneHud');
+    if (!panel) return;
+    if (!g || !g.retentionAllowed || !g.retention || !g.player || !g.player.alive || g.challenge || g.online) {
+      panel.hidden = true;
+      return;
+    }
+    const status = RetentionSession.milestoneProgress(g.retention, g.elapsed, g.comboBest);
+    const candidates = [status.nextTime, status.nextCombo].filter(Boolean);
+    candidates.sort((a, b) => (b.progress / b.target) - (a.progress / a.target));
+    const target = candidates[0];
+    if (!target) { panel.hidden = true; return; }
+    panel.hidden = false;
+    $('#milestoneTitle').textContent = target.track === 'time' ? `NEXT: ${target.target}s · +${target.coins} COINS` : `NEXT: ${target.title} · +${target.coins}`;
+    const combo = status.nextCombo;
+    $('#milestoneDetail').textContent = target.track === 'time'
+      ? `${target.progress} / ${target.target}s${combo ? ` · COMBO TARGET x${combo.target}` : ''}`
+      : `${target.progress} / ${target.target} BEST COMBO`;
+    $('#milestoneBar').style.width = `${Math.min(100, target.progress / target.target * 100)}%`;
+  },
+
+  renderGhostHud(g) {
+    const panel = $('#ghostHud');
+    if (!panel) return;
+    const ghost = g && g.friendGhost;
+    panel.hidden = !ghost;
+    if (!ghost) return;
+    $('#ghostName').textContent = ghost.name;
+    const ahead = g.player.score > ghost.score;
+    $('#ghostTarget').textContent = `TARGET ${ghost.score} · ${ahead ? 'AHEAD — KEEP GOING' : 'CHASE THE GHOST'}`;
+  },
+
+  renderRiskHud(g) {
+    const panel = $('#riskHud');
+    if (!panel) return;
+    const risk = g && g.retention && g.retention.activeRisk;
+    panel.hidden = !risk;
+    if (!risk) return;
+    $('#riskTitle').textContent = risk.title;
+    const remaining = Number.isFinite(risk.expiresAt) ? ` · ${Math.max(0, Math.ceil(risk.expiresAt - g.elapsed))}s` : '';
+    $('#riskDetail').textContent = `${risk.reward}${remaining}`;
   },
 
   _itemIcon(id, online = false) {
@@ -2359,12 +2702,16 @@ const UI = {
   /* ---------------- Gene evolution ---------------- */
   showUpgrade(fromBoss) {
     // Operate on the active run: solo, classic room or the trusted run.
+    $('#upgradeTitle').textContent = 'GENE EVOLUTION';
+    const geneDescription = $('#modalUpgrade .upgrade-copy > p');
+    if (geneDescription) geneDescription.textContent = 'Pick one upgrade to empower your snake';
     const g = this._activeGame() || this.game;
     const s = g.player;
     const concept = !g.online && window.Artwork ? Artwork.effectByNumber(fromBoss ? 20 : 11) : null;
     const upgradeArt = $('#upgradeArt');
     upgradeArt.hidden = !concept;
     if (concept) upgradeArt.src = concept.src;
+    $('#modalUpgrade').classList.remove('build-evolution');
     $('#modalUpgrade').classList.toggle('boss-evolution', !!(fromBoss && concept));
     const levelOf = (u) => (g.geneLevel ? g.geneLevel(u.id)
       : u.id === 'shield' ? s.up.shield : u.id === 'growth' ? 0 : (s.up[u.id] || 0));
@@ -2628,6 +2975,11 @@ const UI = {
     // is open (the server keeps ticking); the result screen wins.
     closeModal('modalPause');
     closeModal('modalUpgrade');
+    closeModal('modalRisk');
+    // The pre-death checkpoint is intentionally retained for Continue. The
+    // death settlement updates this.save, while the checkpoint keeps its own
+    // pre-settlement save so continuing cannot pay that settlement twice.
+    this._lastSummary = summary;
     const s = this.save;
     const E = GameConfig.economy;
     const num = (n) => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
@@ -2638,6 +2990,8 @@ const UI = {
     const placement = Number.isFinite(summary.placement) && summary.placement > 0 ? num(summary.placement) : null;
     const population = Number.isFinite(summary.population) && summary.population >= placement ? num(summary.population) : null;
     const mode = summary.mode === 'online' ? 'online' : 'solo';
+    const atlasMode = mode === 'solo' && !summary.challenge && !!summary.atlasWorldId && !!window.WorldAtlas;
+    const atlasResultWorld = atlasMode ? WorldAtlas.getWorld(summary.atlasWorldId) : null;
     const evolutions = Number.isFinite(summary.evolutions) ? num(summary.evolutions) : null;
     const bossKills = Number.isFinite(summary.bossKills) ? num(summary.bossKills) : null;
     const bossScore = Number.isFinite(summary.bossScore) ? num(summary.bossScore) : null;
@@ -2650,15 +3004,19 @@ const UI = {
     const stageResult = mode === 'solo' && summary.stageId && window.StageCatalog
       ? StageCatalog.recordRun(s, summary) : null;
     const summaryRegion = REGIONS.find((item) => item.id === summary.region) || REGIONS[0];
-    const world = mode === 'solo' && !summary.challenge && window.WorldModes
+    let world = mode === 'solo' && !summary.challenge && window.WorldModes
       ? summary.world && typeof summary.world === 'object' ? summary.world : (() => {
         const mechanic = WorldModes.mechanic(summaryRegion.id);
         return { id: mechanic.id, name: mechanic.name, description: mechanic.description };
       })() : null;
+    if (atlasResultWorld) {
+      world = { id: atlasResultWorld.id, name: atlasResultWorld.name,
+        description: 'Local World Atlas exploration, resources and restoration.' };
+    }
     const friendSeed = mode === 'solo' && typeof summary.friendSeed === 'string' && summary.friendSeed
       ? summary.friendSeed : '';
-    const shareSeed = mode === 'solo' && !summary.challenge && typeof summary.runSeed === 'string'
-      ? summary.runSeed : friendSeed;
+    const shareSeed = atlasMode ? '' : (mode === 'solo' && !summary.challenge && typeof summary.runSeed === 'string'
+      ? summary.runSeed : friendSeed);
     const baseCoins = Math.max(E.coinMin, Math.floor(score / E.coinDivisor));
     const geneCoins = (evolutions || 0) * E.evolutionCoins;
     const bossCoins = (bossKills || 0) * E.bossCoins;
@@ -2683,7 +3041,22 @@ const UI = {
     });
     let explorationResult = null;
     let explorationCoins = 0;
-    if (mode === 'solo' && !summary.challenge && summary.exploration && window.WorldExploration) {
+    let atlasOldBest = 0;
+    const atlasExploration = atlasMode && summary.exploration && summary.exploration.atlas;
+    if (atlasMode) {
+      if (!s.worldAtlas) s.worldAtlas = WorldAtlas.emptyState();
+      s.worldAtlas = WorldAtlas.normalizeState(s.worldAtlas);
+      atlasOldBest = s.worldAtlas.best;
+      s.worldAtlas.best = Math.max(s.worldAtlas.best, score);
+    }
+    if (atlasExploration) {
+      explorationResult = WorldAtlas.recordRun(s.worldAtlas.exploration, summary.exploration);
+      s.worldAtlas.exploration = explorationResult.state;
+      explorationCoins = explorationResult.completed.reduce((sum, id) => {
+        const level = WorldAtlas.getLevel(id);
+        return sum + (level ? num(level.reward) : 0);
+      }, 0);
+    } else if (mode === 'solo' && !summary.challenge && summary.exploration && window.WorldExploration) {
       explorationResult = WorldExploration.recordRun(s.exploration, summary.exploration);
       s.exploration = explorationResult.state;
       explorationCoins = explorationResult.completed.reduce((sum, id) => {
@@ -2695,7 +3068,7 @@ const UI = {
     const finishCoins = baseCoins + geneCoins + bossCoins + weekendCoins + objectiveCoins + explorationCoins;
     const reward = finishCoins + lootCoins;
     const oldBest = s.best;
-    s.best = Math.max(oldBest, score);
+    if (!atlasMode) s.best = Math.max(oldBest, score);
     // Loot coins were already persisted at pickup; never pay them twice.
     s.coins += finishCoins;
     s.kills += kills;
@@ -2714,11 +3087,24 @@ const UI = {
       date: new Date(now).toISOString(), mode: challengeResult ? 'challenge' : mode, region: region.id, score, kills, time,
       length, peakLength, placement, population, evolutions, bossKills, reward,
       stageId: summary.stageId || null,
+      ...(summary.atlasWorldId ? { atlasWorldId: summary.atlasWorldId } : {}),
       lootCoins, bonusXp, weekendCoins, explorationCoins, objective: runObjective, comboBest: num(summary.comboBest),
       passXp: pass.gain, playerXp,
       challenge: challengeResult ? summary.challenge : null,
     });
     s.history = s.history.slice(0, 20);
+    if (mode === 'solo' && !summary.challenge) {
+      const goalTitle = runObjective && runObjective.title || (summary.stageId && StageCatalog.getStage(summary.stageId)?.name) || region.name;
+      s.lastGoal = {
+        title: goalTitle,
+        description: runObjective ? `Continue ${goalTitle}: ${num(runObjective.progress)} / ${num(runObjective.target)}.`
+          : `Continue your Solo goal in ${region.name}.`,
+        progress: runObjective ? `${num(runObjective.progress)} / ${num(runObjective.target)}` : 'NEXT SOLO RUN',
+        regionId: region.id,
+        stageId: summary.stageId || null,
+        levelId: summary.exploration && summary.exploration.levelId || null,
+      };
+    }
     this.persist();
     if (stageResult && stageResult.newlyCompleted) {
       const next = StageCatalog.STAGES.find((stage) => stage.number === stageResult.stage.number + 1);
@@ -2728,7 +3114,7 @@ const UI = {
     // Best-effort leaderboard submission (feature-gated). The server replays
     // the run's recorded input trace and rejects summaries the trace cannot
     // earn, so a fabricated score never reaches the daily board.
-    if (mode === 'solo' && summary.trace && window.CloudSync) {
+    if (mode === 'solo' && summary.trace && !summary.atlasWorldId && window.CloudSync) {
       CloudSync.submitScore({
         score,
         durationMs: Math.max(0, Math.round(((time || 0) + 1) * 1000)),
@@ -2745,9 +3131,10 @@ const UI = {
     const placeLabel = placement && population ? `#${placement} / ${population}` : 'N/A';
     const geneLabel = evolutions === null ? 'N/A' : String(evolutions);
     const bossLabel = bossKills === null ? 'N/A' : String(bossKills);
-    const isRecord = score > oldBest && score > 0;
+    const isRecord = atlasMode ? score > atlasOldBest && score > 0 : score > oldBest && score > 0;
     $('#endTitle').textContent = isRecord ? 'NEW PERSONAL BEST!' : 'RUN COMPLETE';
-    $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : challengeResult ? 'DAILY CHALLENGE' : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
+    $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : atlasMode ? 'WORLD ATLAS · SOLO'
+      : challengeResult ? 'DAILY CHALLENGE' : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
     // Count-up: the results score rolls from zero to its final value.
     const scoreEl = $('#endScore');
     if (this._scoreAnim) cancelAnimationFrame(this._scoreAnim);
@@ -2793,20 +3180,28 @@ const UI = {
           worldText += ` Last event: ${summary.worldEvents[summary.worldEvents.length - 1].title}.`;
         }
         if (shareSeed) worldText += ` ${friendSeed ? 'Friend seed' : 'Map seed'}: ${shareSeed}.`;
-        const regionIndex = REGIONS.findIndex((item) => item.id === region.id);
-        const nextRegion = regionIndex >= 0 ? REGIONS[regionIndex + 1] : null;
-        if (nextRegion && window.WorldModes) {
-          const nextMechanic = WorldModes.mechanic(nextRegion.id);
-          worldText += ` Next world: ${nextRegion.name} — ${nextMechanic.name}: ${nextMechanic.description}`;
+        if (!atlasMode) {
+          const regionIndex = REGIONS.findIndex((item) => item.id === region.id);
+          const nextRegion = regionIndex >= 0 ? REGIONS[regionIndex + 1] : null;
+          if (nextRegion && window.WorldModes) {
+            const nextMechanic = WorldModes.mechanic(nextRegion.id);
+            worldText += ` Next world: ${nextRegion.name} — ${nextMechanic.name}: ${nextMechanic.description}`;
+          }
         }
       }
       const runExploration = summary.exploration && typeof summary.exploration === 'object' ? summary.exploration : null;
       if (runExploration && (runExploration.visited.length || runExploration.completed.length || runExploration.chests.length)) {
-        const level = runExploration.levelId && window.WorldExploration ? WorldExploration.getLevel(runExploration.levelId) : null;
+        const atlasResult = runExploration.atlas && window.WorldAtlas;
+        const level = runExploration.levelId && (atlasResult ? WorldAtlas.getLevel(runExploration.levelId)
+          : window.WorldExploration ? WorldExploration.getLevel(runExploration.levelId) : null);
         worldText += ` Exploration: ${runExploration.visited.length} region${runExploration.visited.length === 1 ? '' : 's'}, ` +
           `${runExploration.chests.length} chest${runExploration.chests.length === 1 ? '' : 's'}, ` +
           `${runExploration.completed.length} level${runExploration.completed.length === 1 ? '' : 's'} complete` +
           (level && runExploration.completed.includes(level.id) ? ` — ${level.name} complete.` : '.');
+      }
+      if (summary.friendGhost) {
+        worldText += ` Friend ghost ${summary.friendGhost.name}: target ${summary.friendGhost.score}; ` +
+          `${summary.ghostBeaten ? 'challenge beaten!' : 'challenge not beaten yet.'}`;
       }
       worldEl.textContent = worldText;
       worldEl.hidden = !worldText;
@@ -2814,6 +3209,16 @@ const UI = {
     const restartButton = $('#btnRestart');
     if (restartButton) restartButton.textContent = world && runObjective && !runObjective.complete
       ? 'RETRY THIS WORLD' : 'PLAY AGAIN';
+    const canContinue = mode === 'solo' && !summary.challenge && !!this._checkpointRecord;
+    $('#btnContinue').hidden = !canContinue;
+    const atlasBaseButton = $('#btnAtlasBaseEnd');
+    if (atlasBaseButton) atlasBaseButton.hidden = !summary.atlasWorldId;
+    $('#btnGhostShare').hidden = mode !== 'solo' || !!summary.challenge ||
+      !Array.isArray(summary.ghostPath) || !summary.ghostPath.length;
+    if (canContinue) {
+      $('#btnContinue').textContent = `CONTINUE · ${Math.floor(summary.elapsed)}s`;
+      $('#btnContinue').title = 'Restore the device checkpoint and continue this run';
+    }
     const stat = (label, value) => `<div class="result-stat"><b>${value}</b><small>${label}</small></div>`;
     $('#endStats').innerHTML =
       stat(mode === 'online' ? 'ROOM PLACE' : 'ARENA PLACE', placeLabel) +
@@ -2821,7 +3226,7 @@ const UI = {
       stat('SURVIVED', time === null ? 'N/A' : time < 1 ? '<1s' : `${time}s`) + stat('FINAL LENGTH', length) +
       stat(evolutions === 1 ? 'GENE CHOSEN' : 'GENES CHOSEN', geneLabel) + stat('BOSSES DEFEATED', bossLabel) +
       (mode === 'solo' ? stat('BOSS PROGRESS', `${Math.min(score, region.bossAt)} / ${region.bossAt}`) : '') +
-      stat('PERSONAL BEST', s.best.toLocaleString('en-US')) +
+      stat('PERSONAL BEST', (summary.atlasWorldId && s.worldAtlas ? s.worldAtlas.best : s.best).toLocaleString('en-US')) +
       `<div class="result-reward"><b>+${reward} COINS</b> &nbsp; ` +
       (mode === 'online' ? `Run ${baseCoins} (genes and bosses unavailable)` : `Run ${baseCoins} + genes ${geneCoins} + boss ${bossCoins}`) +
       (objectiveCoins ? ` + goal ${objectiveCoins}` : '') +
@@ -2860,6 +3265,28 @@ const UI = {
     this._lastFriendShareUrl = shareSeed ? friendUrl.toString() : '';
     this._lastFriendShareText = this._lastFriendShareUrl
       ? `${this._lastShareText} Friend map: ${this._lastFriendShareUrl}` : '';
+    this._lastGhostShareUrl = '';
+    this._lastGhostShareText = '';
+    if (mode === 'solo' && !summary.challenge && !atlasMode && Array.isArray(summary.ghostPath) && summary.ghostPath.length &&
+        window.RetentionSession) {
+      // Share the current player's replay, not the incoming friend's target.
+      // Deliberately omit `seed`: a ghost is a read-only overlay, never a
+      // shared-seed gameplay modifier.
+      const ghost = RetentionSession.makeGhost({
+        ...summary, runSeed: summary.runSeed, time: time || 0,
+        ghostPath: summary.ghostPath, skin: summary.skin,
+      }, 'You');
+      RetentionSession.saveGhost(ghost);
+      const encoded = RetentionSession.encodeGhost(ghost);
+      if (encoded) {
+        const ghostUrl = new URL(shareUrl.toString());
+        ghostUrl.searchParams.set('friend', '1');
+        ghostUrl.searchParams.set('ghost', encoded);
+        this._lastGhostShareUrl = ghostUrl.toString();
+        this._lastGhostShareText = `I scored ${score} in SNAKE: Evolution Adventure. Ghost challenge: ${this._lastGhostShareUrl}`;
+      }
+    }
+    $('#btnGhostShare').hidden = !this._lastGhostShareUrl;
     const friendShareButton = $('#btnFriendShare');
     if (friendShareButton) friendShareButton.hidden = !this._lastFriendShareUrl;
     if (unlocked.length) { AudioSys.coin(); this._confetti(); }
@@ -3034,6 +3461,23 @@ const UI = {
       try {
         await navigator.clipboard.writeText(message);
         $('#shareResult').textContent = 'Friend map and score copied to clipboard.';
+        this.updateResultScrollHint();
+        return;
+      } catch (error) { /* Show a selectable link instead. */ }
+    }
+    $('#shareResult').textContent = message;
+    $('#shareResult').style.userSelect = 'text';
+    this.updateResultScrollHint();
+  },
+
+  async shareGhost() {
+    const url = this._lastGhostShareUrl;
+    if (!url) return;
+    const message = this._lastGhostShareText || url;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(message);
+        $('#shareResult').textContent = 'Ghost challenge copied to clipboard.';
         this.updateResultScrollHint();
         return;
       } catch (error) { /* Show a selectable link instead. */ }
@@ -3439,7 +3883,7 @@ const UI = {
 /* ---------------- Small helpers ---------------- */
 function $(sel) { return document.querySelector(sel); }
 function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
-const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration', 'modalStages']);
+const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration', 'modalAtlas', 'modalStages', 'modalRisk']);
 function syncModalScrollLock() {
   document.body.classList.toggle('modal-open', !!document.querySelector('.modal.show'));
 }
