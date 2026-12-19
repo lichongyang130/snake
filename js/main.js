@@ -19,6 +19,8 @@
   // Preload sprites, then wire up the UI
   Sprites.load().then(() => {
     UI.init(game, onlineGame, trustedGame);
+    if (window.RegisterBackground) RegisterBackground.init();
+    if (window.RegisterAmbience) RegisterAmbience.init();
     console.log('SNAKE: Evolution Adventure ready.');
     setupCloud();
   });
@@ -68,6 +70,7 @@
     AudioSys.loadMusic();
     AudioSys.loadVoice();
     if (UI.save && UI.save.music) AudioSys.setMusic(true);
+    if (window.RegisterAmbience) RegisterAmbience.unlock();
     window.removeEventListener('pointerdown', unlock);
     window.removeEventListener('keydown', unlock);
   };

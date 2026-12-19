@@ -21,6 +21,8 @@ class OnlineGame extends Game {
     if (NetClient.socket) NetClient.disconnect();
     this._resetInput();
     this.region = REGIONS[0];
+    // A previous Solo stage belongs to the other client, never to a room.
+    this.activeStage = null;
     // Adventure power-ups and local daily rules are solo-only until implemented by the server.
     this.adventure = null;
     this.challenge = null;

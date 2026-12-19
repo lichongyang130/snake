@@ -40,6 +40,7 @@ function testAuthoritativeSummary() {
 async function ready(page, url = BASE) {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+  if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
 }
 
 async function testProgressAndShop(browser) {

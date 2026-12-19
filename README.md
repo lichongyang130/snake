@@ -49,6 +49,17 @@ locks, prices, rewards and match data come from the running game and the
 device-local save. World selection uses a floating map on desktop and scrollable
 cards on compact screens. Island locks, score thresholds and the selected world
 reflect the actual local save; choosing a world changes the next solo run.
+The home **40 STAGES** button opens a separate atlas of forty sharp, full-scene
+maps. Each stage is a playable Solo score-goal run with its own painting on
+subdivided 3D terrain, plus biome-specific hills, trees, crystals, clouds,
+water and landmarks. A perspective follow camera moves through the scene;
+this is not a static image overlay. Completing a goal unlocks the next stage
+and is stored in `stageProgress` on the device. Stage immersion is on by
+default (`stage3d`); during a stage the Settings 3D Renderer switch controls
+that independent setting and can restore the 2D fallback, while ordinary runs
+keep using the legacy `render3d` switch. Paintings load on demand. The legacy
+exploration map, five
+region IDs and online rules remain available and unchanged.
 The skin shop uses illustrated collection cards and a dressing-room scene on
 wide screens, with a scrollable collection on compact screens. These portraits
 are illustrations and can differ from the game sprites. **In-game look +**
@@ -299,7 +310,11 @@ modes and invite links. The gameplay suite checks the live reference-style HUD,
 steering and boost, skills, rendering, skins and world-space scenery across
 nine desktop and emulated touch layouts. The world-map suite checks reference
 anchors, all unlock thresholds, keyboard and touch selection, failed-save
-rollback and entering the selected world. The skin-shop suite covers nine
+rollback and entering the selected world. The stage-atlas suite checks all
+forty unique assets, goal/unlock persistence, online rendering isolation and
+atlas/launch flows at desktop, portrait-phone and landscape sizes. The
+stage3d suite checks real WebGL terrain, map textures, follow-camera movement,
+first/last-stage switching and disposal back to 2D. The skin-shop suite covers nine
 layouts, the real in-game preview, all nine purchasable skins and their prices,
 insufficient coins, equipment, trials, focus and failed-save rollback. The item
 guide and supplies suite checks the complete catalog, real transactions and
@@ -329,6 +344,9 @@ css/home-reference.css Approved home screen layout and responsive styling
 css/tutorial-reference.css  Rookie guide layout and responsive styling
 css/gameplay-reference.css  Live match HUD and responsive controls
 css/worlds-reference.css  Desktop world map and responsive selection cards
+css/stages-reference.css  Forty-stage atlas and responsive map cards
+js/stages.js            Stage catalog, progression, score goals and lazy art loading
+js/stage-environment.js Immersive Three.js terrain and biome dioramas
 css/skins-reference.css  Skin shop and responsive collection cards
 css/items-reference.css  Item guide and starter supplies layouts
 css/missions-reference.css  Live check-in and mission board layouts
@@ -363,6 +381,9 @@ storybook-menus-test.js  Responsive menus, real transactions and private invites
 tutorial-test.js       Guide layout, accessibility and entry/replay flows
 gameplay-test.js       Live HUD, responsive controls and rendering
 worlds-test.js         World-map layout, unlocking and persisted selection
+stages-test.js         Forty maps, score objectives, unlocks and atlas layouts
+stage3d-test.js        Real WebGL stage terrain, textures, camera and fallback
+artwork-test.js        Art catalog, region variants and Solo/online separation
 skins-test.js          Skin-shop layouts, previews, purchases, trials and save rollback
 items-test.js          Item guide, supply transactions and responsive controls
 missions-test.js       Check-in, mission rewards, UTC and responsive controls

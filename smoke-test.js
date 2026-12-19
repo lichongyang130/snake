@@ -43,6 +43,8 @@ const unfreeze = (page) => page.evaluate(() => {
   });
 
   await page.goto('http://localhost:8000/', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__UI && __UI.save && Sprites.ready);
+  if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-home.png' });
 
@@ -154,34 +156,36 @@ const unfreeze = (page) => page.evaluate(() => {
     return {
       loaded: AudioSys.voice.loaded,
       count: Object.keys(AudioSys.voice.buffers).length,
-      hasGreet: !!AudioSys.voice.buffers.home_greet,
+      hasGuide: !!AudioSys.voice.buffers.guide_intro,
       hasFirstItem: !!AudioSys.voice.buffers.item_mushroom,
-      playable: AudioSys.playVoice('home_greet'),
+      playable: AudioSys.playVoice('guide_intro'),
       last: AudioSys.voice.last,
     };
   });
   console.log('Voice lines decoded:', voice.count, '| loaded:', voice.loaded, '| playVoice:', voice.playable);
-  assert(voice.loaded && voice.count >= 25 && voice.hasGreet && voice.hasFirstItem,
+  assert(voice.loaded && voice.count >= 25 && voice.hasGuide && voice.hasFirstItem,
     `voice lines decoded (${voice.count}/25+)`);
-  assert(voice.playable && voice.last === 'home_greet', 'playVoice arms the first line');
+  assert(voice.playable && voice.last === 'guide_intro', 'guide narration remains playable');
 
-  // Daily greeting: once the bank is ready the first home show stamps today.
-  const greeted = await page.waitForFunction(() => !!__UI.save.greetedOn, null, { timeout: 8000 })
-    .then(() => true).catch(() => false);
-  assert(greeted, 'first home show stamps the greeting day');
-  assert.equal(await page.evaluate(() => __UI.save.greetedOn), new Date().toISOString().slice(0, 10),
-    'greeting stamp is today in UTC');
-
-  // Returning-player variant: an old stamp plus played games speaks home_return.
-  const returnGreet = await page.evaluate(async () => {
-    __UI.save.greetedOn = '2000-01-01';
-    __UI.save.games = 3;
-    __UI.showPage('stats');
-    __UI.showPage('home');
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    return AudioSys.voice.last;
+  // Entering Home must not automatically speak the old English greetings.
+  const homeVoiceCalls = await page.evaluate(async () => {
+    const calls = [];
+    const original = AudioSys.playVoice;
+    AudioSys.playVoice = (id) => { calls.push(id); return false; };
+    try {
+      for (const games of [0, 3]) {
+        __UI.save.games = games;
+        __UI.save.greetedOn = games === 0 ? '' : '2000-01-01';
+        __UI.showPage('stats');
+        __UI.showPage('home');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    } finally {
+      AudioSys.playVoice = original;
+    }
+    return calls.filter((id) => id === 'home_greet' || id === 'home_return');
   });
-  assert.equal(returnGreet, 'home_return', 'returning players hear the welcome-back line');
+  assert.deepEqual(homeVoiceCalls, [], 'new and returning players enter Home without spoken greetings');
 
   // Analytics instrumentation check
   const events = await page.evaluate(() => window.Analytics.dump().map((e) => e.name));

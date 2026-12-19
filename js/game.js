@@ -78,7 +78,7 @@ class Game {
    * legacy world-selection thresholds; the caller supplies an immutable copy
    * of save progress and commits the result through the existing result flow. */
   _initExploration(options) {
-    const enabled = !this.challenge && !!window.WorldExploration && !options.online &&
+    const enabled = !this.challenge && !options.stageId && !!window.WorldExploration && !options.online &&
       !options.noExploration && options.regionUnlocked !== false && !!options.explorationState;
     if (!enabled) {
       this.activeZone = null;
@@ -175,7 +175,7 @@ class Game {
   }
 
   _drawExplorationChests(ctx) {
-    if (!this.explorationChests) return;
+    if (!this.explorationRun || !this.explorationChests) return;
     for (const chest of this.explorationChests) {
       if (chest.opened || (!chest.revealed && !this.explorationRun.visited.includes(chest.zoneKey) &&
         !(this.activeLevel && this.activeLevel.type === 'hidden' && this.activeLevel.zoneKey === chest.zoneKey))) continue;
@@ -196,6 +196,15 @@ class Game {
     // The challenge is pinned to its start date and never affects online play.
     this.challenge = challenge ? { ...challenge } : null;
     this.runOptions = options && typeof options === 'object' ? { ...options } : {};
+    this.activeStage = !this.challenge && !this.runOptions.online && this.runOptions.stageId && window.StageCatalog
+      ? StageCatalog.getStage(this.runOptions.stageId) : null;
+    if (this.activeStage) {
+      // A stage has its own immersion setting. The legacy renderer flag must
+      // not accidentally re-enable WebGL after stage3d has been switched off.
+      this.renderer3dEnabled = this.runOptions.stage3d !== false;
+    } else if (typeof this.runOptions.render3d === 'boolean') {
+      this.renderer3dEnabled = !!this.runOptions.render3d;
+    }
     const requestedSeed = typeof this.runOptions.seed === 'string'
       ? this.runOptions.seed.trim().slice(0, 64) : '';
     const dailySeed = this.challenge && this.challenge.date ? `daily-${this.challenge.date}` : '';
@@ -234,6 +243,15 @@ class Game {
     // otherwise a player could never complete the first-run path.
     this.runObjective = !this.challenge && (objectiveConfig.enabled !== false || guidedStep) && window.RunObjectives
       ? new RunObjectives.Objective(this.trace.seed, guidedStep ? { ...guidedStep, reward: 0 } : null, this.region.id) : null;
+    if (this.activeStage && window.RunObjectives) {
+      this.runObjective = new RunObjectives.Objective(this.trace.seed, {
+        id: this.activeStage.id, type: 'score', target: this.activeStage.target,
+        title: `STAGE ${String(this.activeStage.number).padStart(2, '0')} · ${this.activeStage.name}`,
+        description: `Reach ${this.activeStage.target} points`, reward: this.activeStage.reward,
+      }, this.region.id);
+      this.runObjective.guided = false;
+      this._stageScore = 0;
+    } else this._stageScore = 0;
     if (this.onboarding && !this.challenge) {
       this.onboarding = { ...this.onboarding, runId: this.trace.seed };
     } else this.onboarding = null;
@@ -264,6 +282,7 @@ class Game {
       color: '#4fc9ff', lengthSegs: GameConfig.snake.startSegs,
     });
     this.snakes.push(this.player);
+    this._stageScore = Math.floor(this.player.score || 0);
 
     const skins = Sprites.skinDefs.map(s => s.id);
     const colors = Sprites.skinDefs.map(s => s.hue);
@@ -309,18 +328,19 @@ class Game {
     this.last = performance.now();
     const loop = (t) => {
       if (!this.running) return;
-      const dt = Math.min(0.034, (t - this.last) / 1000 || 0.016);
+      const realDt = Math.max(0.001, (t - this.last) / 1000 || 0.016);
+      const dt = Math.min(0.034, realDt);
       this.last = t;
       if (!this.paused) {
         if (this._dying > 0) {
           // Slow-motion death cam: world crawls while the timer ticks normally
           this.elapsed += dt * 0.22;
           this._dying -= dt;
-          this._update(dt * 0.22);
+          this._update(dt * 0.22, realDt);
           if (this._dying <= 0) this._finalizeDeath();
         } else {
           this.elapsed += dt;
-          this._update(dt);
+          this._update(dt, realDt);
         }
       }
       this._draw();
@@ -561,10 +581,11 @@ class Game {
   }
 
   /* ---------------- Update ---------------- */
-  _update(dt) {
+  _update(dt, realDt = dt) {
     if (this.adventure) this.adventure.update(dt);
     // A projectile can defeat the boss and open an evolution modal mid-tick.
     if (this.paused) return;
+    this._syncStageScore();
     if (this.player.alive) {
       if (this.runObjective) this.runObjective.update(this.elapsed);
       const comboWindow = (GameConfig.combo && GameConfig.combo.windowSec) || 4;
@@ -689,9 +710,9 @@ class Game {
       if (this.hooks.onLeaderboard) this.hooks.onLeaderboard(ranked);
     }
     // Performance watchdog: auto-reduce effects quality if fps drops
-    this._fpsAcc += dt;
+    this._fpsAcc += realDt;
     this._fpsN += 1;
-    this._fpsTime += dt;
+    this._fpsTime += realDt;
     if (this._fpsTime >= GameConfig.perf.qualitySampleSec) {
       const fps = this._fpsN / this._fpsAcc;
       this.lowQuality = this.forceLow || fps < GameConfig.perf.targetFps;
@@ -816,6 +837,15 @@ class Game {
     return completed;
   }
 
+  _syncStageScore() {
+    if (!this.activeStage || !this.player) return;
+    const score = Math.floor(this.player.score || 0);
+    const previous = Number.isFinite(this._stageScore) ? this._stageScore : 0;
+    if (score <= previous) return;
+    this.recordRunObjective('score', score - previous);
+    this._stageScore = score;
+  }
+
   _advanceCombo() {
     const cfg = GameConfig.combo || {};
     const windowSec = Number.isFinite(cfg.windowSec) ? cfg.windowSec : 4;
@@ -918,8 +948,16 @@ class Game {
                 }
               }
             }
-            Effects.eatPop(f.x, f.y, (Sprites.foodGlows[f.glow] || {}).color || '#ffffff');
-            if (window.AudioSys && Math.random() < 0.3) AudioSys.eat();
+            const foodColor = (Sprites.foodGlows[f.glow] || {}).color || '#ffffff';
+            const foodLabel = `+${Math.max(1, Math.round(f.score * score))}`;
+            Effects.eatPop(f.x, f.y, foodColor, foodLabel);
+            s.growthPulse = Math.max(s.growthPulse, 0.5);
+            s.eatFlash = 0.34;
+            s.eatBurst = 0.5;
+            s.eatBurstColor = foodColor;
+            Effects.addShake(this.lowQuality ? 2 : 4);
+            Effects.haptic(this.lowQuality ? 5 : 9);
+            if (window.AudioSys && Math.random() < 0.45) AudioSys.eat();
             if (window.Quests) Quests.event('eat', 1);
             this._advanceCombo();
           }
@@ -1154,6 +1192,9 @@ class Game {
   }
 
   _summary() {
+    // Snapshot immediately as well as during updates: a player can reach the
+    // target and die in the same tick, before another alive-only update runs.
+    this._syncStageScore();
     return {
       score: Math.floor(this.player.score),
       kills: this.player.kills,
@@ -1185,6 +1226,7 @@ class Game {
       worldEvents: this.worldEventLog ? this.worldEventLog.slice() : [],
       runSeed: this.runSeed || (this.trace && this.trace.seed) || '',
       friendSeed: this.friendSeed || null,
+      stageId: this.activeStage ? this.activeStage.id : null,
       mode: 'solo',
     };
   }
@@ -1349,6 +1391,40 @@ class Game {
     ctx.restore();
   }
 
+  _conceptMap() {
+    // OnlineGame and OnlineAdventureGame inherit this renderer. Concept maps
+    // are Solo-only so network snapshots and the classic room stay unchanged.
+    if (this.online || !this.region) return null;
+    if (this.activeStage && window.StageCatalog) return this.activeStage;
+    if (!window.Artwork) return null;
+    // Ordinary runs keep one backdrop per legacy region. Exploration levels
+    // use their current zone's painting; exploration cards use the same map.
+    const exploringLevel = !!(this.activeLevel || (this.explorationRun && this.explorationRun.levelId));
+    const manuallySelectedZone = this.activeZone && !this.explorationRun;
+    return exploringLevel || manuallySelectedZone
+      ? Artwork.mapFor(this.region.id, this.activeZone && this.activeZone.id)
+      : Artwork.regionMap(this.region.id);
+  }
+
+  _drawConceptBackdrop(ctx, w, h, map) {
+    const image = map && (map.stage && window.StageCatalog
+      ? StageCatalog.image(map) : Sprites.img(`concept-map-${map.number}`));
+    if (!image) return false;
+    // Draw the sharp painting at full opacity. There is deliberately no old
+    // floor, translucent sheet or blurred derivative over this backdrop.
+    const cover = Math.max(w / image.width, h / image.height);
+    const dw = image.width * cover, dh = image.height * cover;
+    const rangeX = Math.max(0, (dw - w) / 2), rangeY = Math.max(0, (dh - h) / 2);
+    const size = this.world.size || 1;
+    const offsetX = Math.max(-rangeX, Math.min(rangeX, (this.cam.x / size - 0.5) * rangeX));
+    const offsetY = Math.max(-rangeY, Math.min(rangeY, (this.cam.y / size - 0.5) * rangeY));
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.drawImage(image, (w - dw) / 2 + offsetX, (h - dh) / 2 + offsetY, dw, dh);
+    ctx.restore();
+    return true;
+  }
+
   _draw() {
     // Stage 2 render seam: with the flag on, the overlay layer paints the
     // frame from this same state and the 2D draw is skipped entirely.
@@ -1379,6 +1455,9 @@ class Game {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = this.region.base;
     ctx.fillRect(0, 0, w, h);
+    const conceptMap = this._conceptMap();
+    this.currentConceptMap = conceptMap ? conceptMap.id : null;
+    const hasConceptBackdrop = this._drawConceptBackdrop(ctx, w, h, conceptMap);
 
     ctx.setTransform(scale, 0, 0, scale,
       w / 2 - this.cam.x * scale + shake.x,
@@ -1390,28 +1469,31 @@ class Game {
       h: h / scale * 0.62 + 140,
     };
 
-    // The approved meadow uses a seamless world-space texture: it moves with
-    // the camera, rather than freezing the reference screenshot under play.
-    const meadow = this.region.id === 'meadow' && Sprites.img('meadow-floor');
-    const floor = Sprites.img(this.region.floor);
-    if (meadow) {
-      if (!this._meadowPattern) this._meadowPattern = ctx.createPattern(meadow, 'repeat');
-      ctx.fillStyle = this._meadowPattern;
-      ctx.fillRect(0, 0, this.world.size, this.world.size);
-    } else if (floor) ctx.drawImage(floor, 0, 0, this.world.size, this.world.size);
-    else if (this.hexPattern) {
-      ctx.fillStyle = this.hexPattern;
-      ctx.fillRect(0, 0, this.world.size, this.world.size);
-    }
-    this._drawFloorDetails(ctx);
-    // Illustrated foliage is just screen-edge trim; draw it behind hazards,
-    // pickups and snakes so it never conceals the real game or acts as a wall.
-    const frame = meadow && Sprites.img('meadow-frame');
-    if (frame && w / h > 1.2) {
+    // A sharp stage painting replaces the floor instead of sitting underneath
+    // a translucent legacy texture. The original floor is only the fallback.
+    if (!hasConceptBackdrop) {
+      const meadow = this.region.id === 'meadow' && Sprites.img('meadow-floor');
+      const floor = Sprites.img(this.region.floor);
       ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(frame, 0, 0, w, h);
+      if (meadow) {
+        if (!this._meadowPattern) this._meadowPattern = ctx.createPattern(meadow, 'repeat');
+        ctx.fillStyle = this._meadowPattern;
+        ctx.fillRect(0, 0, this.world.size, this.world.size);
+      } else if (floor) ctx.drawImage(floor, 0, 0, this.world.size, this.world.size);
+      else if (this.hexPattern) {
+        ctx.fillStyle = this.hexPattern;
+        ctx.fillRect(0, 0, this.world.size, this.world.size);
+      }
       ctx.restore();
+      this._drawFloorDetails(ctx);
+      // Illustrated foliage is only used with the original arena renderer.
+      const frame = meadow && Sprites.img('meadow-frame');
+      if (frame && w / h > 1.2) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(frame, 0, 0, w, h);
+        ctx.restore();
+      }
     }
     if (this.adventure) this.adventure.drawFloor(ctx);
     this._drawExplorationChests(ctx);
@@ -1459,9 +1541,36 @@ class Game {
     // Boss
     if (this.boss && this.boss.alive) this._drawBoss(ctx);
 
-    // Snakes (tail to head)
+    // Snakes (tail to head). A short, bright flash and double shockwave make
+    // each pickup legible without changing growth or collision values.
     for (const s of this.snakes) {
       if (!s.alive) continue;
+      if (s.eatFlash > 0 || s.eatBurst > 0) {
+        const flash = Math.max(0, s.eatFlash || 0);
+        const burst = Math.max(0, s.eatBurst || 0);
+        const color = s.eatBurstColor || '#fff3a6';
+        const progress = Math.min(1, burst / 0.5);
+        const radius = s.radius * (2.4 + (1 - progress) * 4.2);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        if (flash > 0) {
+          const glow = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.radius * 6);
+          glow.addColorStop(0, '#ffffff');
+          glow.addColorStop(0.2, color);
+          glow.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.globalAlpha = Math.min(0.8, flash * 2.4);
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.radius * 6, 0, Math.PI * 2); ctx.fill();
+        }
+        if (burst > 0) {
+          ctx.globalAlpha = Math.min(1, progress * 1.8);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8 * progress + 2;
+          ctx.beginPath(); ctx.arc(s.x, s.y, radius, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = color; ctx.lineWidth = 4 * progress + 1;
+          ctx.beginPath(); ctx.arc(s.x, s.y, radius * 0.72, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
       this._drawSnake(ctx, s);
     }
 
@@ -1475,6 +1584,7 @@ class Game {
       ctx.fillRect(0, 0, w, h);
     }
     this._drawWorldAtmosphere(ctx, w, h);
+    Effects.drawScreen(ctx, w, h);
   }
 
   /* Catmull-Rom smoothing: resample the trail into a dense curved path */

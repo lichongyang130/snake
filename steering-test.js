@@ -12,6 +12,7 @@ const angleError = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b
 async function openGame(page, mode, touch = false, url = 'http://localhost:8000/') {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+  if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
   if (mode === 'solo') {
     // Keep the local movement checks independent of random AI collisions.
     await page.evaluate(() => {
@@ -202,10 +203,11 @@ async function testEmbeddedPreview(browser) {
         style="width:550px;height:400px;transform:scale(.85);transform-origin:top left"></iframe>
     `);
     const preview = page.frameLocator('#preview');
-    await preview.locator('#btnStart').waitFor();
     const frame = page.frames().find((f) => f.url().startsWith('http://127.0.0.1:8000/'));
     assert(frame, 'preview iframe should load');
     await frame.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+    if (await preview.locator('#page-login.active').count()) await preview.locator('#btnGuestContinue').click();
+    await preview.locator('#btnStart').waitFor();
     await frame.evaluate(() => { GameConfig.bots.count = 0; GameConfig.world.foodCount = 0; });
     await preview.locator('#btnStart').click();
     if (await preview.locator('#modalRookie').isVisible()) {

@@ -106,11 +106,15 @@ class AdventurePowerups {
 
   _feedback(item, message) {
     const p = this.game.player;
-    Effects.ring(p.x, p.y, item.color, 62);
-    Effects.spark(p.x, p.y, item.color, 9, 155);
-    Effects.text(p.x, p.y - 45, message || item.name.toUpperCase(), item.color, 15);
+    const label = item.short || item.name.toUpperCase();
+    Effects.pickupBurst(p.x, p.y, item.color, { big: true, label });
+    Effects.addShake(this.game.lowQuality ? 3 : 7);
+    p.growthPulse = Math.max(p.growthPulse || 0, 0.7);
+    p.eatFlash = Math.max(p.eatFlash || 0, 0.5);
+    p.eatBurst = Math.max(p.eatBurst || 0, 0.72);
+    p.eatBurstColor = item.color;
     if (window.AudioSys) AudioSys.coin();
-    Effects.haptic(18);
+    Effects.haptic([18, 25, 35]);
     if (this.game.hooks.toast) this.game.hooks.toast(message || item.name);
   }
 

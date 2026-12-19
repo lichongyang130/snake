@@ -25,6 +25,8 @@ class Snake {
     this.slowTime = 0;
     this.freezeTime = 0;
     this.growthPulse = 0;
+    this.eatFlash = 0;
+    this.eatBurst = 0;
 
     this.speedBase = opts.speedBase || C.speedBase;
     this.turnRate = opts.turnRate || C.turnRate;
@@ -69,6 +71,8 @@ class Snake {
     this.freezeTime = Math.max(0, this.freezeTime - dt);
     this.slowTime = Math.max(0, this.slowTime - dt);
     this.growthPulse = Math.max(0, this.growthPulse - dt);
+    this.eatFlash = Math.max(0, this.eatFlash - dt);
+    this.eatBurst = Math.max(0, this.eatBurst - dt);
 
     // Steer toward target angle with limited turn rate.
     let diff = Math.atan2(Math.sin(this.targetAngle - this.angle),

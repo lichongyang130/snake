@@ -38,16 +38,23 @@ const UI = {
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8, voiceOn: true, voiceVol: 0.9,
       greetedOn: '', firstSeenAt: 0, onboarding: null,
-      perf: false, render3d: false, tutorialSeen: false, landscapeLock: false,
+      perf: false, render3d: false, stage3d: true, tutorialSeen: false, loginSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
       exploration: window.WorldExploration ? WorldExploration.emptyState() : { visited: [], completed: [], chests: [] },
+      stageProgress: window.StageCatalog ? StageCatalog.emptyState() : { completed: [] },
       daily: { lastClaim: '', streak: 0 }, season: null,
     };
     // Keep the original key and every existing field when adding 2.0 data.
     this.save = Object.assign({}, defaults,
       previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {});
     const s = this.save;
+    // Existing saves predate the login gate. Treat them as returning players
+    // rather than taking away their progress; only a genuinely new save starts
+    // with loginSeen=false and sees the first-visit screen.
+    const hasPreviousSave = previous && typeof previous === 'object' && !Array.isArray(previous);
+    if (hasPreviousSave && !Object.prototype.hasOwnProperty.call(previous, 'loginSeen')) s.loginSeen = true;
+    if (typeof s.loginSeen !== 'boolean') s.loginSeen = false;
     for (const key of ['best', 'coins', 'kills', 'games', 'bosses', 'evolutionsTotal']) {
       if (!Number.isFinite(s[key]) || s[key] < 0) s[key] = defaults[key];
     }
@@ -63,6 +70,8 @@ const UI = {
     if (!REGIONS.some((region) => region.id === s.region)) s.region = 'meadow';
     s.exploration = window.WorldExploration
       ? WorldExploration.normalizeState(s.exploration) : { visited: [], completed: [], chests: [] };
+    s.stageProgress = window.StageCatalog
+      ? StageCatalog.normalizeState(s.stageProgress) : { completed: [] };
     if (!Array.isArray(s.history)) s.history = [];
     s.history = s.history.slice(0, 20);
     if (!Array.isArray(s.supplies)) s.supplies = [];
@@ -79,6 +88,9 @@ const UI = {
     if (typeof s.greetedOn !== 'string') s.greetedOn = defaults.greetedOn;
     if (typeof s.perf !== 'boolean') s.perf = false;
     if (typeof s.render3d !== 'boolean') s.render3d = false;
+    // Forty-stage runs are immersive by default. This is separate from the
+    // legacy experimental renderer so old saves keep their original default.
+    if (typeof s.stage3d !== 'boolean') s.stage3d = true;
     if (typeof s.landscapeLock !== 'boolean') s.landscapeLock = false;
     if (!Number.isFinite(s.firstSeenAt) || s.firstSeenAt <= 0) {
       // Older saves have no true cohort start. Start measuring at this upgrade
@@ -133,6 +145,15 @@ const UI = {
     document.addEventListener('animationend', (e) => {
       if (e.animationName === 'coin-bump' && e.target.classList) e.target.classList.remove('bumped');
     });
+    // Concept paintings are optional decoration. Use the original item icon
+    // when one exists, or hide only the failed decorative image.
+    document.addEventListener('error', (event) => {
+      const img = event.target;
+      if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-art-fallback')) return;
+      const fallback = img.dataset.artFallback;
+      if (fallback && img.src !== new URL(fallback, document.baseURI).href) img.src = fallback;
+      else img.hidden = true;
+    }, true);
     this._lastMode = 'solo';
     this._missionTab = 'today';
     this._pendingTrialSkin = null;
@@ -216,6 +237,22 @@ const UI = {
       $('#btnStart').focus({ preventScroll: true });
     });
 
+    // First-visit login gate. Provider buttons intentionally explain their
+    // unavailable state instead of pretending that an OAuth login succeeded.
+    $('#btnGoogleLogin').addEventListener('click', () => this._loginUnavailable('Google sign-in'));
+    $('#btnGithubLogin').addEventListener('click', () => this._loginUnavailable('GitHub sign-in'));
+    $('#btnLoginRegister').addEventListener('click', () => this.openRegistration());
+    $('#btnRegisterBack').addEventListener('click', () => this.closeRegistration());
+    $('#btnRegisterLogin').addEventListener('click', () => this.closeRegistration());
+    $('#btnRegisterSound').addEventListener('click', () => {
+      if (window.RegisterAmbience) RegisterAmbience.toggle();
+    });
+    $('#registerForm').addEventListener('submit', (event) => this._submitRegistration(event));
+    $('#registerForm').addEventListener('input', (event) => {
+      if (event.target && event.target.matches('input')) event.target.removeAttribute('aria-invalid');
+    });
+    $('#btnGuestContinue').addEventListener('click', () => this.continueAsGuest());
+
     // Home
     $('#btnStart').addEventListener('click', () => {
       this._lastMode = 'solo';
@@ -264,6 +301,16 @@ const UI = {
     $('#btnCopyInvite').addEventListener('click', () => this.copyInvite());
     $('#btnGuideHome').addEventListener('click', () => this.openGuide(false));
     $('#btnExploreHome').addEventListener('click', () => this.openExploration(this.save.region));
+    $('#btnStageAtlasHome').addEventListener('click', () => this.openStageAtlas());
+    $('#btnStagesClose').addEventListener('click', () => {
+      this._stageLaunchToken = (this._stageLaunchToken || 0) + 1;
+      closeModal('modalStages');
+    });
+    $('#stageGrid').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-stage-id]');
+      if (!button || button.disabled || !window.StageCatalog) return;
+      this._launchStage(StageCatalog.getStage(button.dataset.stageId));
+    });
     document.querySelectorAll('.world-explore').forEach((button) =>
       button.addEventListener('click', () => this.openExploration(this.save.region)));
     $('#btnExplorationClose').addEventListener('click', () => closeModal('modalExploration'));
@@ -581,10 +628,17 @@ const UI = {
       Analytics.settingsChange('perf', this.save.perf);
     });
     $('#render3dToggle').addEventListener('click', () => {
-      this.save.render3d = !this.save.render3d;
+      const stageActive = !!(this.game && this.game.running && this.game.activeStage &&
+        !this.game.online && !this.game.challenge);
+      // During a stage, this switch belongs to stage immersion. Elsewhere it
+      // retains the original legacy-renderer behavior. Never overwrite the
+      // other flag just because one of them happens to be enabled.
+      const next = stageActive ? this.save.stage3d === false : !this.save.render3d;
+      if (stageActive) this.save.stage3d = next;
+      else this.save.render3d = next;
       this.persist();
       this._applyRender3d();
-      Analytics.settingsChange('render3d', this.save.render3d);
+      Analytics.settingsChange('render3d', next);
     });
     $('#btnBlockAdd').addEventListener('click', async () => {
       const name = Moderation.sanitizeNickname($('#blockInput').value).name;
@@ -662,7 +716,7 @@ const UI = {
         modalInvite: 'btnInviteClose', modalReturner: 'btnReturnerClose',
         modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
         modalTutorial: 'btnTutorialSkip', modalRookie: 'btnRookieSkip', modalConfirm: 'btnConfirmCancel',
-        modalExploration: 'btnExplorationClose',
+        modalExploration: 'btnExplorationClose', modalStages: 'btnStagesClose',
       };
       const openId = Object.keys(closeButtons).find((id) => $(`#${id}`).classList.contains('show'));
       if (openId) { e.preventDefault(); $(`#${closeButtons[openId]}`).click(); return; }
@@ -683,7 +737,7 @@ const UI = {
       const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
         $('#modalRookie.show') || $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
         $('#modalReturner.show') || $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show') ||
-        $('#modalExploration.show');
+        $('#modalExploration.show') || $('#modalStages.show');
       if (!modal) return;
       const controls = [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
@@ -804,6 +858,75 @@ const UI = {
     this._animatePreviews();
     this._initHome3D();
     if (this._returnerGift) this.showReturnerGift(this._returnerGift);
+    if (!this.save.loginSeen) {
+      this.showPage('login');
+      $('#loginTitle').focus({ preventScroll: true });
+    }
+  },
+
+  _loginUnavailable(action) {
+    const message = `${action} is not configured yet. Continue as a guest to play.`;
+    $('#loginStatus').textContent = message;
+    this.toast(message);
+  },
+
+  openRegistration() {
+    this.showPage('register');
+    $('#registerTitle').focus({ preventScroll: true });
+    if (window.SnakeUI) window.SnakeUI.updateSoundButtons();
+  },
+
+  closeRegistration() {
+    this.showPage('login');
+    $('#registerStatus').textContent = '';
+    $('#registerForm').elements.password.value = '';
+    $('#registerForm').elements.confirmPassword.value = '';
+    $('#btnLoginRegister').focus({ preventScroll: true });
+    if (window.SnakeUI) window.SnakeUI.updateSoundButtons();
+  },
+
+  _submitRegistration(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = form.elements.playerName;
+    const email = form.elements.email;
+    const password = form.elements.password;
+    const confirmation = form.elements.confirmPassword;
+    const terms = form.elements.terms;
+    const error = $('#registerStatus');
+    const invalid = (field, message) => {
+      field.setAttribute('aria-invalid', 'true');
+      error.textContent = message;
+      field.focus();
+      return false;
+    };
+    if (name.value.trim().length < 2) return invalid(name, 'Please enter a player name with at least 2 characters.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) return invalid(email, 'Please enter a valid email address.');
+    if (password.value.length < 8) return invalid(password, 'Password must be at least 8 characters.');
+    if (password.value !== confirmation.value) return invalid(confirmation, 'The two passwords do not match.');
+    if (!terms.checked) return invalid(terms, 'Please agree to the Terms and Privacy Policy to continue.');
+    error.textContent = 'Preview only — no account data was sent. Return to login or continue as a guest.';
+    // Intentionally no network request: this is a static registration preview.
+    form.elements.password.value = '';
+    form.elements.confirmPassword.value = '';
+    return true;
+  },
+
+  continueAsGuest() {
+    const before = JSON.stringify(this.save);
+    this.save.loginSeen = true;
+    try { this.persist(); }
+    catch (error) {
+      this.save = JSON.parse(before);
+      if (window.Quests) Quests.rebind(this.save);
+      const message = 'Unable to save guest progress on this device. Please try again.';
+      $('#loginStatus').textContent = message;
+      this.toast(message);
+      return false;
+    }
+    this.showPage('home');
+    $('#btnStart').focus({ preventScroll: true });
+    return true;
   },
 
   _rememberTutorial() {
@@ -1040,6 +1163,57 @@ const UI = {
     }
   },
 
+  openStageAtlas() {
+    if (!window.StageCatalog) return;
+    this._stageLaunchToken = (this._stageLaunchToken || 0) + 1;
+    this.renderStageAtlas();
+    openModal('modalStages');
+  },
+
+  renderStageAtlas() {
+    if (!window.StageCatalog) return;
+    const progress = StageCatalog.progress(this.save);
+    const next = StageCatalog.STAGES.find((stage) => StageCatalog.isUnlocked(this.save, stage) &&
+      !StageCatalog.isCompleted(this.save, stage));
+    $('#stageAtlasSummary').textContent = `${progress.completed} / ${progress.total} stages complete · ` +
+      'Reach each score goal to unlock the next immersive 3D map.';
+    $('#stageGrid').innerHTML = StageCatalog.STAGES.map((stage) => {
+      const unlocked = StageCatalog.isUnlocked(this.save, stage);
+      const complete = StageCatalog.isCompleted(this.save, stage);
+      const current = next && next.id === stage.id;
+      const status = complete ? 'REPLAY' : unlocked ? 'PLAY' : 'LOCKED';
+      const classes = `stage-card${complete ? ' is-complete' : ''}${current ? ' is-current' : ''}`;
+      return `<button type="button" class="${classes}" data-stage-id="${stage.id}" ${unlocked ? '' : 'disabled'} ` +
+        `aria-label="Stage ${stage.number}: ${escapeHtml(stage.name)}, ${status}, target ${stage.target} points">` +
+        `<span class="stage-art"><img src="${stage.src}" alt="" loading="lazy"></span>` +
+        `<span class="stage-copy"><b>${String(stage.number).padStart(2, '0')} · ${escapeHtml(stage.name)}</b>` +
+        `<small>${escapeHtml(stage.chapter)} · 3D · TARGET ${stage.target} POINTS</small>` +
+        `<span class="stage-state">${status}</span></span></button>`;
+    }).join('');
+  },
+
+  _launchStage(stage) {
+    if (!stage || !StageCatalog.isUnlocked(this.save, stage)) {
+      this.toast('Complete the previous stage to unlock this map.');
+      return false;
+    }
+    const token = (this._stageLaunchToken || 0) + 1;
+    this._stageLaunchToken = token;
+    const launch = () => {
+      if (token !== this._stageLaunchToken) return;
+      this._lastMode = 'solo';
+      this._pendingTrialSkin = null;
+      const started = this._launchSolo(null, false, false, { stageId: stage.id, regionId: stage.regionId });
+      if (started) {
+        closeModal('modalStages');
+        this.game.focusInput();
+      }
+    };
+    if (window.StageCatalog.load) StageCatalog.load(stage).then(launch);
+    else launch();
+    return true;
+  },
+
   openExploration(regionId) {
     if (!window.WorldExploration) return;
     this.renderExploration(regionId || this.save.region || 'meadow');
@@ -1063,6 +1237,7 @@ const UI = {
       return `<button type="button" class="exploration-world${item.id === world.id ? ' active' : ''}" data-explore-world="${item.id}" aria-pressed="${item.id === world.id}" ${unlocked ? '' : 'disabled'}>${escapeHtml(item.name)}</button>`;
     }).join('');
     const zones = world.zones.map((zone) => {
+      const map = window.Artwork ? Artwork.mapFor(world.id, zone.id) : null;
       const zoneOpen = worldUnlocked && WorldExploration.canEnterZone(state, world.id, zone);
       const visited = WorldExploration.has(state, 'visited', zone.key);
       const chestFound = WorldExploration.has(state, 'chests', zone.chest.id);
@@ -1076,8 +1251,9 @@ const UI = {
       const zoneStatus = !worldUnlocked ? 'WORLD LOCKED' : visited ? 'DISCOVERED' : zoneOpen ? 'READY TO EXPLORE' : 'LOCKED';
       const zoneText = !worldUnlocked ? `Reach best ${regionMeta.unlockAt.toLocaleString('en-US')} to unlock this world.`
         : zoneOpen ? `Hidden chest: ${chestFound ? 'FOUND' : 'NOT FOUND'}` : 'Complete the previous region objective to open this area.';
-      return `<section class="exploration-zone ${zoneOpen ? '' : 'locked'} ${visited ? 'visited' : ''}" data-zone="${zone.key}">` +
-        `<div class="exploration-zone-heading"><b>${escapeHtml(zone.name)}</b><span>${zoneStatus}</span></div>` +
+      const mapArt = map ? `<img class="exploration-zone-art" src="${map.src}" alt="" title="${map.name}" data-map="${map.id}" data-art-fallback="${map.fallbackSrc || ''}">` : '';
+      return `<section class="exploration-zone ${zoneOpen ? '' : 'locked'} ${visited ? 'visited' : ''}" data-zone="${zone.key}"${map ? ` data-map-id="${map.id}"` : ''}>` +
+        `${mapArt}<div class="exploration-zone-heading"><b>${escapeHtml(zone.name)}</b><span>${zoneStatus}</span></div>` +
         `<p>${zoneText}</p><div class="exploration-levels">${levels}</div></section>`;
     }).join('');
     $('#explorationZones').innerHTML = `<div class="exploration-worlds">${tabs}</div><div class="exploration-zone-list">${zones}</div>`;
@@ -1101,6 +1277,8 @@ const UI = {
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     const page = $(`#page-${name}`);
     if (page) page.classList.add('active');
+    if (window.RegisterBackground) RegisterBackground.sync();
+    if (window.RegisterAmbience) RegisterAmbience.sync();
     if (name === 'regions') this.renderRegions();
     if (name === 'shop') this.renderSkins();
     if (name === 'stats') {
@@ -1110,7 +1288,6 @@ const UI = {
     if (name !== 'game') AudioSys.playMusic('menu');
     if (name === 'home') {
       this.refreshHome();
-      this._greetOncePerDay();
       // Keep the match from running invisibly in the background
       if (this.game.running && !$('#modalEnd').classList.contains('show')) {
         this.game.stop();
@@ -1122,31 +1299,6 @@ const UI = {
       }
     }
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
-  },
-
-  /* First home show of each UTC day speaks a greeting: brand-new explorers
-     get home_greet, returning players home_return. The stamp is only written
-     once the line actually plays, so a still-loading or muted voice bank
-     retries on the next visit instead of losing the greeting. */
-  _greetOncePerDay() {
-    const today = new Date().toISOString().slice(0, 10);
-    if (this.save.greetedOn === today) return;
-    if (!AudioSys.voice.loaded) {
-      if (this._greetVoicePending) return;
-      this._greetVoicePending = true;
-      AudioSys.loadVoice().then(() => {
-        if (AudioSys.voice.loaded) {
-          this._greetVoicePending = false;
-          this._greetOncePerDay();
-        }
-      });
-      return;
-    }
-    const line = this.save.games > 0 ? 'home_return' : 'home_greet';
-    if (AudioSys.playVoice(line)) {
-      this.save.greetedOn = today;
-      this.persist();
-    }
   },
 
   _leaveMatch() {
@@ -1163,6 +1315,7 @@ const UI = {
     if (this.onlineGame) this.onlineGame.forceLow = on;
     if (window.Effects) Effects.setLite(on);
     $('#page-home').classList.toggle('home-motion-off', on);
+    $('#page-settings').classList.toggle('settings-motion-off', on);
     if (this._syncPreviewAnimation) this._syncPreviewAnimation();
     if (this._kickHome3D) this._kickHome3D();
     const t = $('#perfToggle');
@@ -1175,19 +1328,26 @@ const UI = {
 
   /* Show or hide the optional Three.js arena overlay (stage 2). */
   _applyRender3d() {
-    const on = !!this.save.render3d;
+    const legacyOn = !!this.save.render3d;
+    const stageActive = !!(this.game && this.game.running && this.game.activeStage &&
+      !this.game.online && !this.game.challenge);
+    const stageOn = stageActive && this.save.stage3d !== false;
+    // Stage immersion takes precedence only for the active Solo stage. The
+    // legacy flag still controls ordinary runs and the home lobby.
+    const on = stageActive ? stageOn : legacyOn;
     if (this.game) {
       this.game.renderer3dEnabled = on;
       if (!on && this.game.renderer3d) this.game.disposeRenderer3d();
     }
     const layer = document.getElementById('canvas3d');
     if (layer) layer.hidden = !on;
-    // Stage 5: the home lobby turntable rides the same flag.
+    // Stage 5: the home lobby turntable rides the legacy flag, not a stopped
+    // stage's stale activeStage reference.
     const heroArt = document.querySelector('#page-home .hero-art');
-    if (heroArt) heroArt.classList.toggle('lobby-3d', on);
+    if (heroArt) heroArt.classList.toggle('lobby-3d', legacyOn);
     const lobbyCanvas = document.getElementById('lobbyCanvas');
-    if (lobbyCanvas) lobbyCanvas.hidden = !on;
-    if (!on && this._lobby) {
+    if (lobbyCanvas) lobbyCanvas.hidden = !legacyOn;
+    if (!legacyOn && this._lobby) {
       try { this._lobby.dispose(); } catch (error) { /* context already gone */ }
       this._lobby = null;
     }
@@ -1235,7 +1395,7 @@ const UI = {
 
   _animatePreviews() {
     const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    const home = $('#page-home'), shop = $('#page-shop');
+    const home = $('#page-home'), shop = $('#page-shop'), settings = $('#page-settings');
     let frame = 0, last = 0;
     const isStatic = () => this.save.perf || (motion && motion.matches);
     const hasPreview = () => home.classList.contains('active') || shop.classList.contains('active');
@@ -1261,6 +1421,7 @@ const UI = {
     };
     const syncVisibility = () => {
       home.classList.toggle('home-motion-paused', document.hidden);
+      if (settings) settings.classList.toggle('settings-motion-paused', document.hidden);
       this._syncPreviewAnimation();
     };
     document.addEventListener('visibilitychange', syncVisibility);
@@ -1269,6 +1430,7 @@ const UI = {
       else if (motion.addListener) motion.addListener(this._syncPreviewAnimation);
     }
     home.classList.add('home-motion-ready');
+    if (settings) settings.classList.add('settings-motion-ready');
     syncVisibility();
   },
 
@@ -1665,11 +1827,19 @@ const UI = {
     const explorationLevel = !challenge && options && options.levelId && window.WorldExploration
       ? WorldExploration.getLevel(options.levelId) : null;
     const explorationRegion = explorationLevel && REGIONS.find((region) => region.id === explorationLevel.regionId);
+    const stage = !challenge && options && options.stageId && window.StageCatalog
+      ? StageCatalog.getStage(options.stageId) : null;
+    const stageRegion = stage && REGIONS.find((region) => region.id === stage.regionId);
     const requestedRegion = options && options.regionId
-      ? REGIONS.find((region) => region.id === options.regionId) : explorationRegion;
+      ? REGIONS.find((region) => region.id === options.regionId) : stageRegion || explorationRegion;
     if (!challenge && options && options.levelId && (!explorationLevel || !requestedRegion ||
       explorationLevel.regionId !== requestedRegion.id || this.save.best < requestedRegion.unlockAt)) {
       this.toast('This exploration level is locked. Reach the required world best score first.');
+      return false;
+    }
+    if (!challenge && options && options.stageId && (!stage || !stageRegion ||
+      (options.regionId && options.regionId !== stage.regionId) || !StageCatalog.isUnlocked(this.save, stage))) {
+      this.toast('Complete the previous stage to unlock this map.');
       return false;
     }
     this._lastMode = challenge ? 'challenge' : 'solo';
@@ -1690,8 +1860,11 @@ const UI = {
       ...options,
       explorationState: this.save.exploration,
       regionUnlocked: this.save.best >= region.unlockAt,
+      noExploration: !!options.stageId,
       online: false,
-    } : { ...options, noExploration: true };
+      render3d: !!this.save.render3d,
+      stage3d: this.save.stage3d !== false,
+    } : { ...options, noExploration: true, render3d: !!this.save.render3d, stage3d: this.save.stage3d !== false };
     this.showPage('game');
     this._applyLandscapeLock();
     AudioSys.playMusic('game');
@@ -1701,8 +1874,9 @@ const UI = {
     const purchased = challenge || sharedSeed ? [] : this.save.supplies.slice();
     // Gifts wait safely in the inbox if both purchased slots are occupied.
     const gifts = challenge || sharedSeed ? [] : this.save.giftInbox.slice(0, Math.max(0, 2 - purchased.length));
-    this.game.onboarding = !options.seed ? this._prepareOnboarding(challenge) : null;
+    this.game.onboarding = !options.seed && !options.stageId ? this._prepareOnboarding(challenge) : null;
     this.game.start(region, this._currentTrialSkin || this.save.skin, purchased.concat(gifts), challenge, explorationOptions);
+    this._applyRender3d();
     if (purchased.length || gifts.length) {
       this.save.supplies = [];
       this.save.giftInbox.splice(0, gifts.length);
@@ -1874,6 +2048,11 @@ const UI = {
       : `KEEP IT GOING · ${remaining.toFixed(1)}s`;
   },
 
+  _itemIcon(id, online = false) {
+    const concept = !online && window.Artwork && Artwork.effectForItem(id);
+    return concept ? concept.src : `assets/powerups/${id}.svg`;
+  },
+
   renderAdventureHud(g) {
     const powers = g.adventure;
     if (!powers) return;
@@ -1884,7 +2063,8 @@ const UI = {
       button.dataset.item = id;
       const img = button.querySelector('img');
       img.hidden = !item;
-      if (item) img.src = `assets/powerups/${item.id}.svg`;
+      img.dataset.artFallback = item ? `assets/powerups/${item.id}.svg` : '';
+      if (item) img.src = this._itemIcon(item.id, g.online);
       else img.removeAttribute('src');
       button.querySelector('span').textContent = item ? item.short : 'EMPTY';
       button.setAttribute('aria-label', item ? `Use slot ${index + 1}: ${item.name}` : `Skill slot ${index + 1}, empty`);
@@ -1897,7 +2077,8 @@ const UI = {
       this._effectSignature = signature;
       panel.innerHTML = entries.map(([id]) => {
         const item = AdventureItem(id);
-        return item ? `<div class="effect-chip" data-effect="${id}" title="${item.name}"><img src="assets/powerups/${id}.svg" alt=""><div><b>${item.short}</b><small></small><div class="effect-track"><i style="background:${item.color}"></i></div></div></div>` : '';
+        const icon = this._itemIcon(id, g.online);
+        return item ? `<div class="effect-chip" data-effect="${id}" title="${item.name}"><img src="${icon}" alt="" data-art-fallback="assets/powerups/${id}.svg"><div><b>${item.short}</b><small></small><div class="effect-track"><i style="background:${item.color}"></i></div></div></div>` : '';
       }).join('');
     }
     for (const [id, effect] of entries) {
@@ -1928,7 +2109,7 @@ const UI = {
     $('#guideAnnouncement').textContent = '';
     $('.guide-stage').classList.remove('guide-user-selected');
     grid.innerHTML = AdventureCatalog.map((item) =>
-      `<button type="button" class="guide-item" data-guide-item="${escapeHtml(item.id)}" aria-pressed="false"><img src="assets/powerups/${escapeHtml(item.id)}.svg" alt=""><span class="guide-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${item.type === 'skill' ? 'STORED SKILL' : 'INSTANT PICKUP'}</small><span class="guide-inline-description">${escapeHtml(item.desc)}</span></span></button>`
+      `<button type="button" class="guide-item" data-guide-item="${escapeHtml(item.id)}" aria-pressed="false"><img src="${this._itemIcon(item.id)}" alt="" data-art-fallback="assets/powerups/${escapeHtml(item.id)}.svg"><span class="guide-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${item.type === 'skill' ? 'STORED SKILL' : 'INSTANT PICKUP'}</small><span class="guide-inline-description">${escapeHtml(item.desc)}</span></span></button>`
     ).join('');
     grid.querySelectorAll('[data-guide-item]').forEach((button) => button.addEventListener('click', () => {
       $('.guide-stage').classList.add('guide-user-selected');
@@ -1955,6 +2136,10 @@ const UI = {
       button.setAttribute('aria-pressed', String(button.dataset.guideItem === item.id));
     });
     $('#guideDetailIcon').src = `assets/powerups/${item.id}.svg`;
+    const concept = window.Artwork && Artwork.effectForItem(item.id);
+    const detailArt = $('#guideDetailArt');
+    detailArt.hidden = !concept;
+    if (concept) detailArt.src = concept.src;
     $('#guideDetailName').textContent = item.name;
     $('#guideDetailType').textContent = item.type === 'skill' ? 'SOLO SKILL' : 'INSTANT PICKUP';
     $('#guideDetailDescription').textContent = item.desc;
@@ -2176,6 +2361,11 @@ const UI = {
     // Operate on the active run: solo, classic room or the trusted run.
     const g = this._activeGame() || this.game;
     const s = g.player;
+    const concept = !g.online && window.Artwork ? Artwork.effectByNumber(fromBoss ? 20 : 11) : null;
+    const upgradeArt = $('#upgradeArt');
+    upgradeArt.hidden = !concept;
+    if (concept) upgradeArt.src = concept.src;
+    $('#modalUpgrade').classList.toggle('boss-evolution', !!(fromBoss && concept));
     const levelOf = (u) => (g.geneLevel ? g.geneLevel(u.id)
       : u.id === 'shield' ? s.up.shield : u.id === 'growth' ? 0 : (s.up[u.id] || 0));
     // Pick 3 random upgrades, respecting level caps
@@ -2457,6 +2647,8 @@ const UI = {
       typeof summary.objective === 'object' ? summary.objective : null;
     const objectiveCoins = runObjective && runObjective.complete ? num(runObjective.reward) : 0;
     const guidedObjective = !!(runObjective && summary.onboarding);
+    const stageResult = mode === 'solo' && summary.stageId && window.StageCatalog
+      ? StageCatalog.recordRun(s, summary) : null;
     const summaryRegion = REGIONS.find((item) => item.id === summary.region) || REGIONS[0];
     const world = mode === 'solo' && !summary.challenge && window.WorldModes
       ? summary.world && typeof summary.world === 'object' ? summary.world : (() => {
@@ -2521,12 +2713,18 @@ const UI = {
     s.history.unshift({
       date: new Date(now).toISOString(), mode: challengeResult ? 'challenge' : mode, region: region.id, score, kills, time,
       length, peakLength, placement, population, evolutions, bossKills, reward,
+      stageId: summary.stageId || null,
       lootCoins, bonusXp, weekendCoins, explorationCoins, objective: runObjective, comboBest: num(summary.comboBest),
       passXp: pass.gain, playerXp,
       challenge: challengeResult ? summary.challenge : null,
     });
     s.history = s.history.slice(0, 20);
     this.persist();
+    if (stageResult && stageResult.newlyCompleted) {
+      const next = StageCatalog.STAGES.find((stage) => stage.number === stageResult.stage.number + 1);
+      this.toast(next ? `STAGE ${stageResult.stage.number} COMPLETE! ${next.name} unlocked.` :
+        `STAGE ${stageResult.stage.number} COMPLETE! Atlas mastered.`);
+    }
     // Best-effort leaderboard submission (feature-gated). The server replays
     // the run's recorded input trace and rejects summaries the trace cannot
     // earn, so a fabricated score never reaches the daily board.
@@ -2849,7 +3047,7 @@ const UI = {
   renderRegions() {
     const grid = $('#regionGrid');
     const focusedRegion = grid.contains(document.activeElement) ? document.activeElement.dataset.region : null;
-    const artwork = {
+    const legacyArtwork = {
       meadow: 'meadow', 'neon-city': 'candy', desert: 'coral', factory: 'forest', abyss: 'sky',
     };
     const best = this.save.best.toLocaleString('en-US');
@@ -2866,9 +3064,13 @@ const UI = {
       const threshold = r.unlockAt.toLocaleString('en-US');
       const status = selected ? 'SELECTED' : unlocked ? 'UNLOCKED' : `NEED BEST ${threshold}`;
       const accessibleStatus = unlocked ? 'World unlocked' : `Best ${best} / ${threshold}`;
-      const image = r.id === 'meadow' && selected ? 'meadow-selected' : artwork[r.id];
-      return `<article class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-world="${r.id}">
-        <div class="region-art"><img class="thumb" src="assets/cute/world-map-${image}.webp" alt="">${unlocked ? '' : lock}</div>
+      const legacyImage = r.id === 'meadow' && selected ? 'meadow-selected' : legacyArtwork[r.id];
+      const legacySrc = `assets/cute/world-map-${legacyImage}.webp`;
+      const map = window.Artwork ? Artwork.regionMap(r.id) : null;
+      const imageSrc = map ? map.src : legacySrc;
+      const fallbackSrc = map && map.fallbackSrc ? map.fallbackSrc : legacySrc;
+      return `<article class="tile${selected ? ' selected' : ''}${unlocked ? '' : ' locked'}" data-world="${r.id}"${map ? ` data-map-id="${map.id}"` : ''}>
+        <div class="region-art${map ? ' concept-region-art' : ''}"><img class="thumb" src="${imageSrc}" alt="" title="${map ? map.name : ''}" data-art-fallback="${fallbackSrc}">${unlocked ? '' : lock}</div>
         <div class="region-details"><div class="region-caption"><h3>${r.name}</h3>
           <p class="region-unlock"><span aria-hidden="true">${status}</span><span class="world-sr-only">${accessibleStatus}</span></p></div>
           <button type="button" class="btn world-select" data-region="${r.id}" aria-label="${selected ? 'Selected' : unlocked ? 'Select' : 'Locked'}: ${r.name}${unlocked ? '' : `, best score ${threshold} required`}" aria-pressed="${selected}" ${unlocked ? '' : 'disabled'}>${selected ? 'SELECTED' : unlocked ? 'SELECT' : 'LOCKED'}</button>
@@ -3237,7 +3439,7 @@ const UI = {
 /* ---------------- Small helpers ---------------- */
 function $(sel) { return document.querySelector(sel); }
 function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
-const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration']);
+const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration', 'modalStages']);
 function syncModalScrollLock() {
   document.body.classList.toggle('modal-open', !!document.querySelector('.modal.show'));
 }

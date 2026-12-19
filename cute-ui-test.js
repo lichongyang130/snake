@@ -15,6 +15,7 @@ const overlap = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width &&
 async function ready(page) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+  if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
 }
 
 async function visibleControl(page, selector, viewport, minSize = 0) {

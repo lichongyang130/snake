@@ -150,7 +150,9 @@ async function checkSelection(browser, touch) {
     assert.equal(await page.evaluate(() => __UI.save.region), 'neon-city');
     assert.equal(await page.getAttribute('[data-region="neon-city"]', 'aria-pressed'), 'true');
     assert.equal(await page.locator('#regionGrid .selected').count(), 1);
-    assert((await page.getAttribute('[data-world="meadow"] img', 'src')).endsWith('world-map-meadow.webp'));
+    assert.equal(await page.getAttribute('[data-world="meadow"]', 'data-map-id'), 'jungle-temple');
+    assert((await page.getAttribute('[data-world="meadow"] img', 'src')).endsWith('18-extra-jungle-temple.webp'));
+    assert.equal(await page.getAttribute('[data-world="neon-city"]', 'data-map-id'), 'sky-aurora-palace');
     assert.equal(await page.textContent('#worldCurrentName'), 'CANDY GARDEN');
     if (!touch) assert.equal(await page.evaluate(() => document.activeElement.dataset.region), 'neon-city');
 

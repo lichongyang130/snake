@@ -10,6 +10,7 @@ const BASE = 'http://localhost:8000/';
 async function ready(page) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && window.__UI.save && Sprites.ready);
+  if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
 }
 
 async function testInventoryAndRewards(browser) {
@@ -221,6 +222,11 @@ async function testMechanics(browser) {
 
       let p = reset(), start = p.lengthSegs;
       ensure(g.adventure.collect('mushroom') && p.lengthSegs === start + 15, 'growth mushroom');
+      const itemFeedbackTypes = Effects.parts.map((part) => part.type);
+      ensure(itemFeedbackTypes.includes('ring') && itemFeedbackTypes.includes('starburst') && itemFeedbackTypes.includes('text'),
+        'item pickup has a layered visual burst');
+      ensure(Effects.flash > 0 && p.eatFlash > 0 && p.eatBurst > 0,
+        'item pickup flashes the screen and snake without changing its rules');
       ensure(g.adventure.collect('lucky'), 'lucky collection');
       start = p.lengthSegs;
       g.foods = [{ x: p.x, y: p.y, value: 2, score: 3, glow: 0 }]; g._eatFood();
@@ -465,7 +471,10 @@ async function testRunObjectiveAndCombo(browser) {
     assert.equal(result.comboVisible, true);
     await page.waitForSelector('#modalEnd.show');
     assert((await page.textContent('.result-reward')).includes('+ goal 30'));
-    assert.equal(await page.evaluate(() => __UI.save.coins), result.walletBefore + 43,
+    const weekendBonus = await page.evaluate(() => LocalSeason.isWeekend() ? GameConfig.economy.weekendSoloCoins : 0);
+    assert.equal(await page.evaluate(() => __UI.save.history[0].weekendCoins), weekendBonus,
+      'the result must include the published UTC weekend bonus exactly once');
+    assert.equal(await page.evaluate(() => __UI.save.coins), result.walletBefore + 43 + weekendBonus,
       'completed run goal pays once on top of the base finish coins');
     assert.deepEqual(errors, []);
     console.log('Run goals and combos: progress HUD, threshold coins, score neutrality and one-time finish reward passed');

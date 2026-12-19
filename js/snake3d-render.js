@@ -10,6 +10,7 @@
    berry-shaped food, gradient sky and a region-tinted ground texture,
    plus softer shadow framing that follows the camera span. */
 import * as THREE from '../vendor/three/three.module.js';
+import { StageEnvironment } from './stage-environment.js';
 
 const MAX_POINTS = 420;   // trail rings per snake (beyond this we subsample)
 const RADIAL = 10;        // ring segments
@@ -312,6 +313,8 @@ class Renderer3D {
   constructor(canvas) {
     if (!canvas) throw new Error('Renderer3D: overlay canvas missing');
     this.canvas = canvas;
+    this._2dCanvas = null;
+    this._2dVisibility = '';
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -320,6 +323,13 @@ class Renderer3D {
     this.frames = 0;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 1, 8000);
+    this.stageEnvironment = new StageEnvironment(this.scene, this.renderer);
+    this._stageCameraInit = false;
+    this._stageQuality = 1;
+    this._stageSlowFrames = 0;
+    this._stageLook = new THREE.Vector3();
+    this._stageDesired = new THREE.Vector3();
+    this._stageLookTarget = new THREE.Vector3();
 
     this.stripeTexture = makeStripeTexture();
     this.groundTexture = makeGroundTexture();
@@ -409,7 +419,8 @@ class Renderer3D {
       const mesh = new THREE.Mesh(
         new THREE.CylinderGeometry(1, 1, 1, 18),
         new THREE.MeshStandardMaterial({
-          color: '#ff5a4f', roughness: 0.55, emissive: '#ff5a4f', emissiveIntensity: 0.25,
+          color: '#8be4ff', transparent: true, opacity: 0.24, depthWrite: false,
+          roughness: 0.4, emissive: '#4fb7d9', emissiveIntensity: 0.15, side: THREE.DoubleSide,
         }),
       );
       mesh.visible = false;
@@ -469,8 +480,31 @@ class Renderer3D {
     this.lastState = null;
   }
 
+  _restore2dCanvas() {
+    if (this._2dCanvas) this._2dCanvas.style.visibility = this._2dVisibility;
+    this._2dCanvas = null;
+    this._2dVisibility = '';
+  }
+
+  _syncCanvasLayers(game, immersive) {
+    const next = game.canvas;
+    if (this._2dCanvas !== next) {
+      this._restore2dCanvas();
+      if (next) {
+        this._2dCanvas = next;
+        this._2dVisibility = next.style.visibility;
+      }
+    }
+    // Two full-screen canvases force an expensive software composite even
+    // when the 2D frame is skipped. Keep its layout and input geometry intact.
+    if (this._2dCanvas) this._2dCanvas.style.visibility = immersive ? 'hidden' : this._2dVisibility;
+  }
+
   _syncSize(game) {
-    const dpr = Math.min(game.lowQuality ? 1 : 2, window.devicePixelRatio || 1);
+    const stage = game.activeStage && !game.online;
+    const dpr = stage
+      ? Math.min(1, window.devicePixelRatio || 1) * this._stageQuality * (game.lowQuality ? 0.8 : 1)
+      : Math.min(game.lowQuality ? 1 : 2, window.devicePixelRatio || 1);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     if (this._size.w === w && this._size.h === h && this._size.dpr === dpr) return;
@@ -481,7 +515,76 @@ class Renderer3D {
     this.camera.updateProjectionMatrix();
   }
 
+  _syncStageScene(game, stage) {
+    const size = (game.world && game.world.size) || 2100;
+    const span = game.view || 1200;
+    const t = this._target.set(game.cam.x, 0, game.cam.y);
+    this._skyRegion = null;
+    this.renderer.shadowMap.enabled = false;
+    this.sun.castShadow = false;
+    this.ground.visible = false;
+    for (const rail of this.rails) rail.visible = false;
+    const image = window.StageCatalog && window.StageCatalog.image(stage);
+    this.stageEnvironment.setStage(stage, image, size);
+
+    const shadowHalf = Math.max(500, span * 0.6);
+    const sc = this.sun.shadow.camera;
+    if (sc.left !== -shadowHalf) {
+      sc.left = -shadowHalf; sc.right = shadowHalf; sc.top = shadowHalf; sc.bottom = -shadowHalf;
+      sc.updateProjectionMatrix();
+    }
+    this.sun.position.set(t.x + span * 0.35, span * 0.9, t.z + span * 0.25);
+    this.sun.target.position.copy(t);
+    this.fill.position.set(t.x - span * 0.4, span * 0.35, t.z - span * 0.3);
+    this.fill.target.position.copy(t);
+    this.camera.far = size * 3;
+    this.camera.updateProjectionMatrix();
+
+    if (!this._stageCameraInit && game.player) {
+      const aspect = this.camera.aspect || 1;
+      const distance = span * 0.52 * (aspect < 1 ? 1.15 : 1);
+      this.camera.position.set(game.player.x, span * 0.27, game.player.y + distance);
+      this._stageLook.set(game.player.x, 0, game.player.y - span * 0.18);
+      this.camera.lookAt(this._stageLook);
+      this._stageCameraInit = true;
+    }
+  }
+
+  _syncStageCamera(game, dt) {
+    const player = game.player;
+    if (!player) return;
+    const span = game.view || 1200;
+    const aspect = this.camera.aspect || 1;
+    const distance = span * 0.52 * (aspect < 1 ? 1.15 : 1);
+    this._stageDesired.set(player.x, span * 0.27, player.y + distance);
+    this._stageLookTarget.set(player.x, 0, player.y - span * 0.18);
+    const ease = 1 - Math.exp(-Math.max(0.001, dt) * 5);
+    this.camera.position.lerp(this._stageDesired, ease);
+    this._stageLook.lerp(this._stageLookTarget, ease);
+    this.camera.lookAt(this._stageLook);
+    const targetFov = player.boosting && player.alive ? 56 : 50;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 7);
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
   _syncScene(game) {
+    const stage = game.activeStage && !game.online ? game.activeStage : null;
+    if (stage) {
+      this._syncStageScene(game, stage);
+      this._syncSnakes(game);
+      this._syncFoods(game);
+      this._syncPickups(game);
+      this._syncBoss(game);
+      return;
+    }
+    if (this.stageEnvironment.stageId) this.stageEnvironment.clear();
+    this._stageCameraInit = false;
+    this.renderer.shadowMap.enabled = true;
+    this.sun.castShadow = true;
+    this.ground.visible = true;
+    for (const rail of this.rails) rail.visible = true;
     const size = (game.world && game.world.size) || 2100;
     const region = game.region || { id: 'meadow', base: '#b8e9b8', line: '#d6f4c7' };
     const span = game.view || 1200;
@@ -565,10 +668,18 @@ class Renderer3D {
 
   _syncSnakes(game) {
     const live = new Set();
+    const immersive = !!(game.activeStage && !game.online);
+    const cullDistance = (game.view || 1200) * 1.35;
     for (const snake of game.snakes || []) {
       if (!snake.alive) continue;
       live.add(snake);
+      const near = !immersive || snake.isPlayer ||
+        Math.hypot(snake.x - game.cam.x, snake.y - game.cam.y) < cullDistance;
       let mesh = this.snakes.get(snake);
+      if (!near) {
+        if (mesh) { mesh.mesh.visible = false; mesh.head.visible = false; }
+        continue;
+      }
       if (!mesh) {
         mesh = new SnakeMesh(this.scene, this.stripeTexture);
         this.snakes.set(snake, mesh);
@@ -683,10 +794,15 @@ class Renderer3D {
   _syncFoods(game) {
     const foods = game.foods || [];
     const now = performance.now() / 1000;
+    const immersive = !!(game.activeStage && !game.online);
+    const cullDistance = (game.view || 1200) * 1.35;
     for (let i = 0; i < this.foodPool.length; i++) {
       const group = this.foodPool[i];
       const food = foods[i];
       if (!food) { group.visible = false; continue; }
+      if (immersive && Math.hypot(food.x - game.cam.x, food.y - game.cam.y) > cullDistance) {
+        group.visible = false; continue;
+      }
       group.visible = true;
       const r = food.r || 14;
       const bounce = Math.abs(Math.sin(now * 3 + (food.phase || 0))) * r * 0.35;
@@ -731,8 +847,8 @@ class Renderer3D {
       if (!hazard) { mesh.visible = false; continue; }
       mesh.visible = true;
       const r = hazard.r || 40;
-      mesh.position.set(hazard.x, 24, hazard.y);
-      mesh.scale.set(r, 48, r);
+      mesh.position.set(hazard.x, 3, hazard.y);
+      mesh.scale.set(r, 6, r);
     }
   }
 
@@ -750,11 +866,24 @@ class Renderer3D {
   render(game) {
     if (!this.renderer || !game || !game.cam) return false;
     try {
-      this._syncSize(game);
-      this._syncScene(game);
       const now = performance.now();
       const dt = Math.min(0.1, (now - (this._lastT || now)) / 1000) || 0.016;
       this._lastT = now;
+      const immersive = !!(game.activeStage && !game.online);
+      this._syncCanvasLayers(game, immersive);
+      if (immersive) {
+        this._stageSlowFrames = this.frames > 12 && dt > 0.045 ? this._stageSlowFrames + 1 : 0;
+        if (this._stageSlowFrames >= 2 && this._stageQuality > 0.6) this._stageQuality = 0.6;
+      } else {
+        this._stageQuality = 1;
+        this._stageSlowFrames = 0;
+      }
+      this._syncSize(game);
+      this._syncScene(game);
+      if (game.activeStage && !game.online) {
+        this._syncStageCamera(game, dt);
+        this.stageEnvironment.update(game, dt);
+      }
       this._syncFx(game, dt);
       this.sparks.update(dt);
       this._updateGhosts(dt);
@@ -766,6 +895,9 @@ class Renderer3D {
         snakes: this.snakes.size,
         headX: player ? player.x : null,
         headY: player ? player.y : null,
+        stageId: game.activeStage ? game.activeStage.id : null,
+        immersive: !!(game.activeStage && this.stageEnvironment.group),
+        environmentObjects: this.stageEnvironment.group ? this.stageEnvironment.group.children.length : 0,
       };
       return true;
     } catch (error) {
@@ -776,6 +908,7 @@ class Renderer3D {
   }
 
   dispose() {
+    this._restore2dCanvas();
     for (const [, mesh] of this.snakes) mesh.dispose(this.scene);
     this.snakes.clear();
     for (const ghost of this.ghosts) ghost.mesh.dispose(this.scene);
@@ -811,6 +944,7 @@ class Renderer3D {
     this.groundTexture.dispose();
     for (const tex of this.skyCache.values()) tex.dispose();
     this.skyCache.clear();
+    if (this.stageEnvironment) this.stageEnvironment.dispose();
     this.renderer.dispose();
     if (this.renderer.forceContextLoss) this.renderer.forceContextLoss();
     this.renderer = null;
