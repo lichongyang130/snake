@@ -358,7 +358,9 @@ async function testSeenAfterReload(browser) {
 }
 
 async function testSaveFailure(browser) {
-  const { context, page, errors } = await newPage(browser);
+  // Keep this storage-failure scenario on the deterministic 2D path. A slow
+  // 3D frame can collect an item before the test restores Storage.prototype.
+  const { context, page, errors } = await newPage(browser, { save: { adventure3d: false } });
   try {
     await page.evaluate(() => {
       const original = Storage.prototype.setItem;

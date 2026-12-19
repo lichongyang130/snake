@@ -1,0 +1,102 @@
+/* Local Practice Pass: the snake, golden pass card and reward-tier storybook. */
+#modalSeason .season-dialog {
+  border: 3px solid #d8b16c;
+  background: linear-gradient(155deg, #fffdf4, #fff2d5);
+  box-shadow: inset 0 0 0 2px #fffdf0, 0 14px 45px #6c4b3040;
+  color: #76543a;
+}
+.season-intro {
+  display: grid; flex: none; grid-template-columns: clamp(150px, 28%, 220px) minmax(0, 1fr);
+  gap: 16px; align-items: center; margin: 0 0 12px; text-align: left;
+}
+#modalSeason .season-art {
+  display: block; width: 100%; height: auto; aspect-ratio: 1;
+  margin: 0; border: 2px solid #e2c27e; border-radius: 18px;
+  object-fit: cover; object-position: center; background: #f7e8c4;
+  box-shadow: inset 0 0 0 2px #fff9;
+}
+.season-intro-copy { min-width: 0; }
+.season-intro-copy h2 {
+  margin: 0 0 6px; color: #76502f; text-align: left; line-height: 1.1;
+  font-size: clamp(20px, 2.5vw, 30px);
+}
+.season-intro-copy p {
+  margin: 0; color: #927255; text-align: left; line-height: 1.35; font-size: 12px;
+}
+#modalSeason .season-summary {
+  border: 2px solid #e2c27e; border-radius: 16px;
+  background: #fff9e9; color: #76543a;
+}
+#modalSeason .season-summary > div:first-child { min-width: 0; }
+#modalSeason .season-summary strong { white-space: nowrap; }
+#modalSeason .season-summary .eyebrow,
+#modalSeason .season-xp span,
+#modalSeason .season-tier-info small { color: #a17b52; }
+#modalSeason .season-summary strong,
+#modalSeason .season-tier-info strong { color: #76502f; }
+#modalSeason .season-xp { min-width: 96px; }
+#modalSeason .season-xp b { color: #c58b48; }
+#modalSeason .season-progress {
+  height: 8px; margin-top: 5px; overflow: hidden;
+  border: 1px solid #d9b775; border-radius: 999px; background: #ead9b9;
+}
+#modalSeason .season-progress > span {
+  display: block; width: 0; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #70c9a5, #f3c85e);
+}
+#modalSeason .season-event {
+  border: 1px solid #d7e5b8; border-radius: 14px;
+  background: #eaf5dc; color: #64865a;
+}
+#modalSeason .season-tier {
+  border: 2px solid #e5cead; border-radius: 16px;
+  background: linear-gradient(135deg, #fffdf4, #fff4dc); color: #76543a;
+  box-shadow: inset 0 1px #fff;
+}
+#modalSeason .season-tier .btn {
+  border: 2px solid #d5a85c; border-radius: 12px;
+  background: linear-gradient(#fff4c7, #f4d58a); color: #76502f;
+  box-shadow: inset 0 1px #fff9, 0 3px 0 #c99b55;
+}
+#modalSeason .season-tier .btn.gold {
+  border-color: #d59b3f; background: linear-gradient(#fff0a6, #f7c65c);
+}
+#modalSeason .season-tier .btn:disabled { opacity: .58; cursor: not-allowed; }
+#modalSeason .choices .btn {
+  border: 2px solid #d5a85c; border-radius: 12px;
+  background: linear-gradient(#fff4c7, #f4d58a); color: #76502f;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  #modalSeason .season-dialog { padding: 14px; }
+  .season-intro {
+    grid-template-columns: clamp(88px, 28vw, 112px) minmax(0, 1fr);
+    gap: 10px; margin-bottom: 9px;
+  }
+  #modalSeason .season-art { border-radius: 14px; }
+  .season-intro-copy h2 { margin-bottom: 4px; font-size: 20px; }
+  .season-intro-copy p { font-size: 11px; line-height: 1.3; }
+  #modalSeason .season-summary { gap: 8px; padding: 9px 10px; }
+  #modalSeason .season-summary strong { font-size: clamp(10px, 3vw, 13px); }
+}
+@media (max-width: 520px) and (max-aspect-ratio: 1/1) {
+  #modalSeason .season-dialog { padding: 12px; }
+}
+@media (max-width: 360px) and (max-aspect-ratio: 1/1) {
+  .season-intro { grid-template-columns: 84px minmax(0, 1fr); }
+  .season-intro-copy h2 { font-size: 18px; }
+  #modalSeason .season-summary { gap: 6px; padding: 8px; }
+  #modalSeason .season-summary strong { font-size: 10px; }
+  #modalSeason .season-xp { min-width: 84px; }
+  #modalSeason .season-xp span { font-size: 8px; }
+  #modalSeason .season-xp b { font-size: 17px; }
+}
+/* Keep every reward action reachable on short landscape screens. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .season-intro { display: block; margin-bottom: 5px; }
+  #modalSeason .season-art { display: none; }
+  #modalSeason .season-dialog { padding: 8px 10px; }
+  .season-intro-copy h2 { margin-bottom: 3px; font-size: 17px; text-align: center; }
+  .season-intro-copy p { margin-bottom: 5px; font-size: 10px; text-align: center; }
+  #modalSeason .season-progress { height: 5px; margin-top: 2px; }
+}

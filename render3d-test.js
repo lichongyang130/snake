@@ -41,11 +41,12 @@ async function startRun(page) {
     headless: true,
   });
   try {
-    // 1. Default: the 2D path stays in charge and no overlay is built.
+    // 1. Legacy default-off path when Adventure 3D is explicitly disabled.
     {
       const { context, page, errors } = await openPage(browser, '');
       try {
-        assert.equal(await page.evaluate(() => __UI.save.render3d), false, '3D should default to off');
+        await page.evaluate(() => { __UI.save.adventure3d = false; __UI._applyRender3d(); });
+        assert.equal(await page.evaluate(() => __UI.save.render3d), false, 'legacy 3D should default to off');
         await startRun(page);
         await page.waitForTimeout(700);
         const state = await page.evaluate(() => ({
@@ -55,7 +56,7 @@ async function startRun(page) {
         assert.equal(state.renderer, false, 'no3D renderer should exist by default');
         assert.equal(state.layerHidden, true, 'the overlay canvas should stay hidden');
         assert.deepEqual(errors, [], `default path stays clean: ${errors.join(' | ')}`);
-        console.log('render3d: default-off keeps the 2D renderer and hides the overlay');
+        console.log('render3d: legacy default-off keeps the 2D renderer and hides the overlay');
       } finally { await context.close(); }
     }
 
@@ -167,6 +168,7 @@ async function startRun(page) {
         // Disable through the UI wiring: renderer disposed, overlay hidden.
         await page.evaluate(() => {
           __UI.save.render3d = false;
+          __UI.save.adventure3d = false;
           __UI._applyRender3d();
         });
         await page.waitForTimeout(120);

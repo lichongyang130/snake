@@ -44,6 +44,14 @@ const unfreeze = (page) => page.evaluate(() => {
 
   await page.goto('http://localhost:8000/', { waitUntil: 'networkidle' });
   await page.waitForFunction(() => window.__UI && __UI.save && Sprites.ready);
+  // This is the deterministic 2D arena smoke path. Keep the default immersive
+  // Adventure renderer in adventure3d-test.js rather than mixing it with the
+  // manual freeze/unfreeze loops and software screenshots below.
+  await page.evaluate(() => {
+    __UI.save.adventure3d = false;
+    __UI.persist();
+    __UI._applyRender3d();
+  });
   if (await page.locator('#page-login.active').count()) await page.click('#btnGuestContinue');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-home.png' });

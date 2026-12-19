@@ -156,6 +156,9 @@ async function makePage(browser) {
   await context.addInitScript(() => {
     localStorage.setItem('snake-evo-save-v1', JSON.stringify({
       tutorialSeen: true, loginSeen: true, games: 2, history: [{}], coins: 100,
+      // These checkpoint and risk assertions drive the simulation directly;
+      // keep the live 3D loop out of their deterministic state transitions.
+      adventure3d: false,
     }));
     localStorage.removeItem('snake-evo-retention-checkpoint-v1');
     localStorage.removeItem('snake-evo-friend-ghosts-v1');

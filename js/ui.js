@@ -38,11 +38,12 @@ const UI = {
       skin: 'blue-snake', region: 'meadow', bought: ['blue-snake'],
       sfx: true, music: false, musicVol: 0.55, sfxVol: 0.8, voiceOn: true, voiceVol: 0.9,
       greetedOn: '', firstSeenAt: 0, onboarding: null,
-      perf: false, render3d: false, stage3d: true, tutorialSeen: false, loginSeen: false, landscapeLock: false,
+      perf: false, render3d: false, adventure3d: true, stage3d: true, tutorialSeen: false, loginSeen: false, landscapeLock: false,
       controlStyle: 'arrows', steerSide: 'left',
       history: [], bosses: 0, evolutionsTotal: 0, supplies: [], giftInbox: [],
       exploration: window.WorldExploration ? WorldExploration.emptyState() : { visited: [], completed: [], chests: [] },
       worldAtlas: window.WorldAtlas ? WorldAtlas.emptyState() : null,
+      openWorld: window.OpenWorld ? OpenWorld.emptyState() : null,
       stageProgress: window.StageCatalog ? StageCatalog.emptyState() : { completed: [] },
       daily: { lastClaim: '', streak: 0 }, season: null,
       lastGoal: null, retentionProgress: 0,
@@ -81,6 +82,12 @@ const UI = {
       WorldAtlas.migrateSave(s);
       s.worldAtlas = WorldAtlas.normalizeState(s.worldAtlas);
     } else if (!s.worldAtlas) s.worldAtlas = null;
+    if (window.OpenWorld) {
+      // Open World has its own persistent inventory and quest chain. Older
+      // saves simply start with an empty Candy Meadow state.
+      s.openWorld = previous && Object.prototype.hasOwnProperty.call(previous, 'openWorld')
+        ? OpenWorld.normalizeState(s.openWorld) : OpenWorld.emptyState();
+    } else s.openWorld = null;
     s.stageProgress = window.StageCatalog
       ? StageCatalog.normalizeState(s.stageProgress) : { completed: [] };
     if (!Array.isArray(s.history)) s.history = [];
@@ -99,6 +106,9 @@ const UI = {
     if (typeof s.greetedOn !== 'string') s.greetedOn = defaults.greetedOn;
     if (typeof s.perf !== 'boolean') s.perf = false;
     if (typeof s.render3d !== 'boolean') s.render3d = false;
+    // Ordinary Play Adventure uses the real 3D renderer by default. This is
+    // independent from the legacy lobby renderer and the forty-stage setting.
+    if (typeof s.adventure3d !== 'boolean') s.adventure3d = true;
     // Forty-stage runs are immersive by default. This is separate from the
     // legacy experimental renderer so old saves keep their original default.
     if (typeof s.stage3d !== 'boolean') s.stage3d = true;
@@ -284,6 +294,22 @@ const UI = {
         return;
       }
       this._launchSolo();
+    });
+    $('#btnOpenWorld').addEventListener('click', () => this.startOpenWorld());
+    $('#btnOpenWorldInteract').addEventListener('click', () => this.openOpenWorldInteraction());
+    $('#btnOpenWorldClose').addEventListener('click', () => this.closeOpenWorld());
+    $('#openWorldDialogActions').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-open-world-action]');
+      if (button) this.performOpenWorldAction(button.dataset.openWorldAction);
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.key.toLowerCase() !== 'e') return;
+      const target = event.target;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      const game = this._activeGame();
+      if (!game || !game.openWorldRun || !game.openWorld || !game.running || game.paused || $('#modalOpenWorld').classList.contains('show')) return;
+      event.preventDefault();
+      this.openOpenWorldInteraction();
     });
     $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); this._finishTutorial(false); });
     $('#btnTutorialSkip').addEventListener('click', () => { this._finishTutorial(true); });
@@ -655,17 +681,26 @@ const UI = {
       Analytics.settingsChange('perf', this.save.perf);
     });
     $('#render3dToggle').addEventListener('click', () => {
-      const stageActive = !!(this.game && this.game.running && this.game.activeStage &&
-        !this.game.online && !this.game.challenge);
-      // During a stage, this switch belongs to stage immersion. Elsewhere it
-      // retains the original legacy-renderer behavior. Never overwrite the
-      // other flag just because one of them happens to be enabled.
-      const next = stageActive ? this.save.stage3d === false : !this.save.render3d;
+      const { stageActive, ordinarySoloActive, openWorldActive } = this._render3dContext();
+      // The same visible switch is context-sensitive during a match. At the
+      // home/settings screens it retains the original legacy-lobby behavior.
+      const next = stageActive ? this.save.stage3d === false
+        : openWorldActive ? this.game.runOptions.openWorld3d === false
+          : ordinarySoloActive ? this.save.adventure3d === false : !this.save.render3d;
       if (stageActive) this.save.stage3d = next;
+      else if (openWorldActive) this.game.runOptions.openWorld3d = next;
+      else if (ordinarySoloActive) this.save.adventure3d = next;
       else this.save.render3d = next;
       this.persist();
       this._applyRender3d();
-      Analytics.settingsChange('render3d', next);
+      Analytics.settingsChange(stageActive ? 'stage3d' : openWorldActive ? 'openWorld3d' : ordinarySoloActive ? 'adventure3d' : 'render3d', next);
+    });
+    $('#adventure3dToggle').addEventListener('click', () => {
+      this.save.adventure3d = !this.save.adventure3d;
+      this.persist();
+      this._applyRender3d();
+      this.refreshSettings();
+      Analytics.settingsChange('adventure3d', this.save.adventure3d);
     });
     $('#btnBlockAdd').addEventListener('click', async () => {
       const name = Moderation.sanitizeNickname($('#blockInput').value).name;
@@ -744,6 +779,7 @@ const UI = {
         modalSeason: 'btnSeasonClose', modalQuests: 'btnQuestsClose',
         modalTutorial: 'btnTutorialSkip', modalRookie: 'btnRookieSkip', modalConfirm: 'btnConfirmCancel', modalRisk: 'btnRiskDecline',
         modalExploration: 'btnExplorationClose', modalAtlas: 'btnAtlasClose', modalStages: 'btnStagesClose',
+        modalOpenWorld: 'btnOpenWorldClose',
       };
       const openId = Object.keys(closeButtons).find((id) => $(`#${id}`).classList.contains('show'));
       if (openId) { e.preventDefault(); $(`#${closeButtons[openId]}`).click(); return; }
@@ -764,7 +800,7 @@ const UI = {
       const modal = $('#modalEnd.show') || $('#modalPause.show') || $('#modalTutorial.show') ||
         $('#modalRookie.show') || $('#modalGuide.show') || $('#modalSupplies.show') || $('#modalInvite.show') ||
         $('#modalReturner.show') || $('#modalSeason.show') || $('#modalQuests.show') || $('#modalUpgrade.show') || $('#modalRisk.show') ||
-        $('#modalExploration.show') || $('#modalAtlas.show') || $('#modalStages.show');
+        $('#modalExploration.show') || $('#modalAtlas.show') || $('#modalStages.show') || $('#modalOpenWorld.show');
       if (!modal) return;
       const controls = [...modal.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
         .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
@@ -866,6 +902,7 @@ const UI = {
     game.hooks.onExploration = (event, detail) => this._onExploration(event, detail);
     game.hooks.onAtlasResource = (node, amount) => window.AtlasUI
       ? AtlasUI.onResource(node, amount) : false;
+    game.hooks.onOpenWorld = (type, detail) => this._onOpenWorldEvent(type, detail);
     game.hooks.ko = (info) => this._koPopup(info);
     game.hooks.hurt = (reason, source) => this._hitDirection(reason, source);
     game.hooks.autoPause = () => this._pauseActiveGame();
@@ -1319,6 +1356,13 @@ const UI = {
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     const page = $(`#page-${name}`);
     if (page) page.classList.add('active');
+    if (name !== 'game') {
+      const openWorldPanel = $('#openWorldHud');
+      if (openWorldPanel) openWorldPanel.hidden = true;
+      if ($('#modalOpenWorld').classList.contains('show')) closeModal('modalOpenWorld');
+      if (this._openWorldPaused && this.game && this.game.openWorldRun && this.game.running) this.game.resume();
+      this._openWorldPaused = false;
+    }
     if (window.RegisterBackground) RegisterBackground.sync();
     if (window.RegisterAmbience) RegisterAmbience.sync();
     if (name === 'regions') this.renderRegions();
@@ -1373,15 +1417,29 @@ const UI = {
     }
   },
 
-  /* Show or hide the optional Three.js arena overlay (stage 2). */
+  _render3dContext() {
+    const game = this.game;
+    return {
+      stageActive: !!(game && game.running && game.activeStage && !game.online && !game.challenge),
+      ordinarySoloActive: !!(game && game.running && !game.online && !game.challenge &&
+        !(game.runOptions && game.runOptions.online) && !game.atlasRun && !game.activeStage && !game.openWorldRun),
+      atlasActive: !!(game && game.running && game.atlasRun),
+      openWorldActive: !!(game && game.running && game.openWorldRun),
+    };
+  },
+
+  /* Show or hide the Three.js arena overlay. Ordinary Solo adventures have
+     their own default-on setting; stages and the legacy lobby keep theirs. */
   _applyRender3d() {
     const legacyOn = !!this.save.render3d;
-    const stageActive = !!(this.game && this.game.running && this.game.activeStage &&
-      !this.game.online && !this.game.challenge);
+    const { stageActive, ordinarySoloActive, atlasActive, openWorldActive } = this._render3dContext();
     const stageOn = stageActive && this.save.stage3d !== false;
-    // Stage immersion takes precedence only for the active Solo stage. The
-    // legacy flag still controls ordinary runs and the home lobby.
-    const on = stageActive ? stageOn : legacyOn;
+    const adventureOn = openWorldActive
+      ? this.game.runOptions.openWorld3d !== false
+      : ordinarySoloActive && this.save.adventure3d !== false;
+    // Atlas runs deliberately stay on their existing renderer. Stage
+    // immersion takes precedence only for an active Solo stage.
+    const on = atlasActive ? false : stageActive ? stageOn : openWorldActive ? adventureOn : ordinarySoloActive ? adventureOn : legacyOn;
     if (this.game) {
       this.game.renderer3dEnabled = on;
       if (!on && this.game.renderer3d) this.game.disposeRenderer3d();
@@ -1403,6 +1461,13 @@ const UI = {
       t.textContent = on ? 'ON' : 'OFF';
       t.classList.toggle('off', !on);
       t.setAttribute('aria-pressed', String(on));
+    }
+    const adventureToggle = $('#adventure3dToggle');
+    if (adventureToggle) {
+      const enabled = this.save.adventure3d !== false;
+      adventureToggle.textContent = enabled ? 'ON' : 'OFF';
+      adventureToggle.classList.toggle('off', !enabled);
+      adventureToggle.setAttribute('aria-pressed', String(enabled));
     }
   },
 
@@ -1716,6 +1781,10 @@ const UI = {
 
   async startOnline(options = {}) {
     this._lastMode = 'online';
+    if (this.game && this.game.openWorldRun) this.game.stop();
+    closeModal('modalOpenWorld');
+    this._openWorldPaused = false;
+    this.renderOpenWorldHud(null);
     if (window.RetentionSession) RetentionSession.clearCheckpoint();
     this._checkpointRecord = null;
     this._lastSummary = null;
@@ -1747,6 +1816,10 @@ const UI = {
   /* Server-authoritative solo run, gated by the onlineAdventure feature. */
   async startTrustedAdventure() {
     this._lastMode = 'trusted';
+    if (this.game && this.game.openWorldRun) this.game.stop();
+    closeModal('modalOpenWorld');
+    this._openWorldPaused = false;
+    this.renderOpenWorldHud(null);
     if (window.RetentionSession) RetentionSession.clearCheckpoint();
     this._checkpointRecord = null;
     this._lastSummary = null;
@@ -1877,8 +1950,117 @@ const UI = {
     this.startGame(null, status.rule);
   },
 
+  startOpenWorld() {
+    if ((this.onlineGame && this.onlineGame.running) || (this.trustedGame && this.trustedGame.running)) {
+      this.toast('Leave the online room before starting Open World.');
+      return false;
+    }
+    const options = { openWorld: true, openWorld3d: true, regionId: 'meadow', noExploration: true };
+    this._lastMode = 'solo';
+    this._pendingTrialSkin = null;
+    if (!this.save.tutorialSeen) {
+      this._pendingSoloOptions = { ...options };
+      this._rememberTutorial();
+      this._openFirstGuide();
+      return;
+    }
+    this._launchSolo(null, false, false, options);
+  },
+
+  _onOpenWorldEvent(type, detail) {
+    if (type === 'resource' && detail) this.toast(`+${detail.amount} ${String(detail.resource).toUpperCase()}`);
+    else if (type === 'quest' && detail && detail.status === 'completed') this.toast('QUEST COMPLETE · REWARD ADDED');
+    else if (type === 'build' && detail) this.toast(`CANDY HOME · LEVEL ${detail.level}`);
+    else if (type === 'discover' && detail) this.toast(`AREA DISCOVERED · ${detail.name}`);
+    else if (type === 'travel') this.toast('RETURNED TO CANDY VILLAGE');
+    else if (type === 'save-error') this.toast('Could not save Open World progress. Please try again.');
+    this.renderOpenWorldHud(this.game);
+  },
+
+  renderOpenWorldHud(game = this.game) {
+    const panel = $('#openWorldHud');
+    if (!panel) return;
+    const active = !!(game && game.openWorldRun && game.openWorld && game.running);
+    panel.hidden = !active;
+    if (!active) return;
+    const hud = game.openWorld.getHud();
+    $('#openWorldQuest').textContent = hud.title;
+    $('#openWorldProgress').textContent = hud.progress;
+    $('#openWorldInventory').textContent = hud.inventory;
+    $('#openWorldHome').textContent = `HOME LEVEL ${hud.homeLevel}`;
+    const button = $('#btnOpenWorldInteract');
+    button.hidden = !hud.nearby;
+    button.textContent = hud.nearby;
+    button.disabled = !!game.paused;
+  },
+
+  openOpenWorldInteraction() {
+    const game = this._activeGame();
+    if (!game || !game.openWorldRun || !game.openWorld || !game.running || game.paused) return false;
+    const result = game.openWorld.interact();
+    if (!result.ok) { this.toast(result.message); return false; }
+    this.renderOpenWorldDialog(result.dialogue);
+    return true;
+  },
+
+  renderOpenWorldDialog(dialogue) {
+    if (!dialogue) return;
+    $('#openWorldDialogTitle').textContent = dialogue.title;
+    $('#openWorldDialogText').textContent = dialogue.text;
+    const actions = $('#openWorldDialogActions');
+    actions.textContent = '';
+    for (const action of dialogue.actions || []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `btn ${action.style === 'primary' ? 'gold' : ''}`;
+      button.dataset.openWorldAction = action.id;
+      button.textContent = action.label;
+      actions.appendChild(button);
+    }
+    const modal = $('#modalOpenWorld');
+    if (!this._openWorldPaused && this.game && this.game.running && !this.game.paused) {
+      this.game.pause();
+      this._openWorldPaused = true;
+    }
+    if (!modal.classList.contains('show')) openModal('modalOpenWorld');
+    const first = actions.querySelector('button') || $('#btnOpenWorldClose');
+    if (first) first.focus({ preventScroll: true });
+  },
+
+  performOpenWorldAction(actionId) {
+    const game = this._activeGame();
+    if (!game || !game.openWorldRun || !game.openWorld) return false;
+    const result = game.openWorld.perform(actionId);
+    if (!result.ok) { this.toast(result.message); return false; }
+    if (actionId === 'portal-return-village') {
+      this.closeOpenWorld();
+      this.renderOpenWorldHud(game);
+      return true;
+    }
+    const current = game.openWorld.interact();
+    if (current.ok) this.renderOpenWorldDialog(current.dialogue);
+    else this.closeOpenWorld();
+    this.renderOpenWorldHud(game);
+    return true;
+  },
+
+  closeOpenWorld() {
+    closeModal('modalOpenWorld');
+    const game = this._activeGame();
+    if (this._openWorldPaused && game && game.openWorldRun && game.running) game.resume();
+    this._openWorldPaused = false;
+    if (game && game.openWorld) game.focusInput();
+  },
+
   startGame(trialSkin = null, challenge = null, options = {}) {
     const atlasRequested = !challenge && !!(options && options.atlasWorldId);
+    const onlineActive = !!((this.onlineGame && this.onlineGame.running) ||
+      (this.trustedGame && this.trustedGame.running));
+    if (options && options.openWorld && (challenge || options.online || options.stageId || atlasRequested ||
+      onlineActive || options.levelId || options.zoneId)) {
+      this.toast('Open World 3D is a local Solo mode. Use its dedicated entry.');
+      return false;
+    }
     if (atlasRequested && !window.WorldAtlas) {
       this.toast('The world atlas is unavailable. Please reload and try again.');
       return false;
@@ -1932,14 +2114,19 @@ const UI = {
     closeModal('modalRisk');
     closeModal('modalUpgrade');
     closeModal('modalAtlas');
-    $('#rankTitle').textContent = challenge ? 'DAILY CHALLENGE - AI' : 'ARENA RANKING - AI';
+    closeModal('modalOpenWorld');
+    this._openWorldPaused = false;
+    $('#rankTitle').textContent = options && options.openWorld && !challenge
+      ? 'CANDY MEADOW · OPEN WORLD' : challenge ? 'DAILY CHALLENGE - AI' : 'ARENA RANKING - AI';
     $('#challengeHud').hidden = !challenge;
     $('#btnInvite').hidden = true;
+    $('#rankList').hidden = !!(options && options.openWorld && !challenge);
     $('#rankList').textContent = '';
     this._shownScore = 0;
     this._resetBossHud();
     const region = challenge ? REGIONS[0] : requestedRegion ||
       REGIONS.find((r) => r.id === this.save.region) || REGIONS[0];
+    const adventure3d = this.save.adventure3d !== false;
     const explorationOptions = !challenge && (window.WorldExploration || atlasRequested) ? {
       ...options,
       explorationState: this.save.exploration,
@@ -1955,7 +2142,8 @@ const UI = {
       online: false,
       render3d: !!this.save.render3d,
       stage3d: this.save.stage3d !== false,
-    } : { ...options, noExploration: true, render3d: !!this.save.render3d, stage3d: this.save.stage3d !== false };
+      adventure3d,
+    } : { ...options, noExploration: true, render3d: !!this.save.render3d, stage3d: this.save.stage3d !== false, adventure3d };
     this.showPage('game');
     this._applyLandscapeLock();
     AudioSys.playMusic('game');
@@ -1965,7 +2153,8 @@ const UI = {
     const purchased = challenge || sharedSeed || resuming ? [] : this.save.supplies.slice();
     // Gifts wait safely in the inbox if both purchased slots are occupied.
     const gifts = challenge || sharedSeed || resuming ? [] : this.save.giftInbox.slice(0, Math.max(0, 2 - purchased.length));
-    this.game.onboarding = !options.seed && !options.stageId && !resuming && !atlasRequested ? this._prepareOnboarding(challenge) : null;
+    this.game.onboarding = !options.seed && !options.stageId && !resuming && !atlasRequested && !options.openWorld
+      ? this._prepareOnboarding(challenge) : null;
     if (!resuming) {
       if (window.RetentionSession) RetentionSession.clearCheckpoint();
       this._checkpointRecord = null;
@@ -1979,6 +2168,7 @@ const UI = {
     }
     this._applyRender3d();
     if (window.AtlasUI) AtlasUI.renderHud(this.game);
+    this.renderOpenWorldHud(this.game);
     if (purchased.length || gifts.length) {
       this.save.supplies = [];
       this.save.giftInbox.splice(0, gifts.length);
@@ -2019,6 +2209,7 @@ const UI = {
       this.renderGhostHud(g);
       this.renderRiskHud(g);
       if (window.AtlasUI) AtlasUI.renderHud(g);
+      this.renderOpenWorldHud(g);
       if (g.adventure) this.renderAdventureHud(g);
       if (g.adventure && g.challenge) {
         const value = DailyChallenge.progress(g.challenge, g._summary());
@@ -2768,6 +2959,18 @@ const UI = {
     const date = (ms) => new Date(ms).toISOString().slice(0, 10);
     $('#seasonDates').textContent = `${date(status.period.start)} - ${date(status.period.end - 1)}`;
     $('#seasonXp').textContent = status.blocked ? 'N/A' : status.state.xp.toLocaleString('en-US');
+    const xp = status.blocked ? 0 : status.state.xp;
+    const nextTier = LocalSeason.tiers.find((tier) => tier.xp > xp);
+    const progress = nextTier
+      ? Math.min(100, Math.max(0, xp / nextTier.xp * 100))
+      : LocalSeason.tiers.length ? 100 : 0;
+    const progressText = status.blocked ? 'Device clock unavailable'
+      : nextTier ? `${xp} of ${nextTier.xp} XP toward tier ${nextTier.id}`
+        : `All ${LocalSeason.tiers.length} tiers unlocked`;
+    $('#seasonProgress').setAttribute('aria-valuenow', String(Math.round(progress)));
+    $('#seasonProgress').setAttribute('aria-valuetext', progressText);
+    $('#seasonProgress').title = progressText;
+    $('#seasonProgressFill').style.width = `${progress}%`;
     $('#seasonEvent').textContent = status.blocked ? 'Check the device clock to resume local rewards.'
       : LocalSeason.isWeekend(now) ? `WEEKEND BONUS ACTIVE - +${GameConfig.economy.weekendSoloCoins} COINS PER SOLO RUN`
         : `WEEKEND BONUS - +${GameConfig.economy.weekendSoloCoins} COINS PER SOLO RUN ON SATURDAY AND SUNDAY UTC`;
@@ -3114,7 +3317,7 @@ const UI = {
     // Best-effort leaderboard submission (feature-gated). The server replays
     // the run's recorded input trace and rejects summaries the trace cannot
     // earn, so a fabricated score never reaches the daily board.
-    if (mode === 'solo' && summary.trace && !summary.atlasWorldId && window.CloudSync) {
+    if (mode === 'solo' && summary.trace && !summary.atlasWorldId && !summary.openWorld && window.CloudSync) {
       CloudSync.submitScore({
         score,
         durationMs: Math.max(0, Math.round(((time || 0) + 1) * 1000)),
@@ -3134,7 +3337,8 @@ const UI = {
     const isRecord = atlasMode ? score > atlasOldBest && score > 0 : score > oldBest && score > 0;
     $('#endTitle').textContent = isRecord ? 'NEW PERSONAL BEST!' : 'RUN COMPLETE';
     $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : atlasMode ? 'WORLD ATLAS · SOLO'
-      : challengeResult ? 'DAILY CHALLENGE' : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
+      : summary.openWorld ? 'CANDY MEADOW · OPEN WORLD' : challengeResult ? 'DAILY CHALLENGE'
+        : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
     // Count-up: the results score rolls from zero to its final value.
     const scoreEl = $('#endScore');
     if (this._scoreAnim) cancelAnimationFrame(this._scoreAnim);
@@ -3831,6 +4035,13 @@ const UI = {
     $('#controlToggle').setAttribute('aria-label', `On-screen steering: ${this.save.controlStyle}`);
     $('#handToggle').textContent = this.save.steerSide.toUpperCase();
     $('#handToggle').setAttribute('aria-label', `Steering side: ${this.save.steerSide}`);
+    const adventureToggle = $('#adventure3dToggle');
+    if (adventureToggle) {
+      const enabled = this.save.adventure3d !== false;
+      adventureToggle.textContent = enabled ? 'ON' : 'OFF';
+      adventureToggle.classList.toggle('off', !enabled);
+      adventureToggle.setAttribute('aria-pressed', String(enabled));
+    }
     const landscape = $('#landscapeToggle');
     if (landscape) {
       landscape.textContent = this.save.landscapeLock ? 'ON' : 'OFF';
@@ -3883,7 +4094,7 @@ const UI = {
 /* ---------------- Small helpers ---------------- */
 function $(sel) { return document.querySelector(sel); }
 function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
-const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration', 'modalAtlas', 'modalStages', 'modalRisk']);
+const FOCUS_MANAGED_MODALS = new Set(['modalGuide', 'modalSupplies', 'modalInvite', 'modalReturner', 'modalSeason', 'modalQuests', 'modalTutorial', 'modalRookie', 'modalConfirm', 'modalExploration', 'modalAtlas', 'modalStages', 'modalRisk', 'modalOpenWorld']);
 function syncModalScrollLock() {
   document.body.classList.toggle('modal-open', !!document.querySelector('.modal.show'));
 }
