@@ -27,6 +27,8 @@
 <link rel="stylesheet" href="css/register-reference.css?v=1">
 <link rel="stylesheet" href="css/settings-reference.css?v=1">
 <link rel="stylesheet" href="css/retention-session-reference.css?v=1">
+<link rel="stylesheet" href="css/season-reference.css?v=1">
+<link rel="stylesheet" href="css/open-world-reference.css?v=1">
 </head>
 <body>
 <div id="app" class="app">
@@ -165,6 +167,7 @@
       </div>
       <button class="btn gold big play-button" id="btnStart"><span>PLAY ADVENTURE</span><span aria-hidden="true">&#9654;</span></button>
       <button class="atlas-entry-button" id="btnAtlasHome" type="button"><span>WORLD ATLAS + BASE</span><span>8 WORLDS · BUILD · GROW</span></button>
+      <button class="atlas-entry-button open-world-entry-button" id="btnOpenWorld" type="button"><span>OPEN WORLD 3D</span><span>CANDY MEADOW · NPC · BUILD</span></button>
       <button class="btn online-button" id="btnOnline"><span id="onlineLabel">PLAY ONLINE</span></button>
       <button class="btn online-button" id="btnTrusted" hidden><span>PLAY ADVENTURE (TRUSTED)</span></button>
       <button class="private-button" id="btnPrivate" aria-label="Create private room">PRIVATE ROOM</button>
@@ -299,7 +302,8 @@
       <div class="setting-row volume-row"><label for="voiceVol" data-i18n="Voice Volume">Voice Volume</label><div class="volume-control"><input type="range" id="voiceVol" min="0" max="100" value="90" aria-label="Voice volume"><output id="voiceVolValue" for="voiceVol">90%</output></div></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Analytics">Analytics<small id="analyticsHint">Local event debugging is on. External delivery requires your consent.</small></span><button class="toggle" id="analyticsToggle" type="button" aria-label="Analytics delivery" aria-describedby="analyticsHint" aria-pressed="false">OFF</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Performance Mode">Performance Mode<small id="perfHint">Stops decorative motion and reduces game effects.</small></span><button class="toggle" id="perfToggle" aria-label="Performance mode" aria-describedby="perfHint" aria-pressed="false">OFF</button></div>
-      <div class="setting-row"><span class="setting-label" data-i18n="3D Renderer">3D Renderer<small id="render3dHint">In a stage: immersive 3D maps; elsewhere: experimental legacy arena view.</small></span><button class="toggle" id="render3dToggle" aria-label="3D renderer" aria-describedby="render3dHint" aria-pressed="false">OFF</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="Adventure 3D">Adventure 3D<small id="adventure3dHint">Ordinary Play Adventure uses real 3D maps; 2D is the fallback.</small></span><button class="toggle" id="adventure3dToggle" type="button" aria-label="Adventure 3D" aria-describedby="adventure3dHint" aria-pressed="true">ON</button></div>
+      <div class="setting-row"><span class="setting-label" data-i18n="3D Renderer">3D Renderer<small id="render3dHint">Stage immersion and the legacy lobby/arena view.</small></span><button class="toggle" id="render3dToggle" aria-label="3D renderer" aria-describedby="render3dHint" aria-pressed="false">OFF</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Rookie Guide">Rookie Guide</span><button class="toggle" id="btnReplayTutorial" type="button" aria-label="Open rookie guide">OPEN</button></div>
       <div class="setting-row"><span class="setting-label" data-i18n="Landscape Lock">Landscape Lock<small id="landscapeHint">Ask phones to rotate landscape when a match starts.</small></span><button class="toggle" id="landscapeToggle" type="button" aria-label="Landscape lock" aria-describedby="landscapeHint" aria-pressed="false">OFF</button></div>
       <h3 class="settings-section-title" data-i18n="ONLINE SAFETY">ONLINE SAFETY</h3>
@@ -377,6 +381,16 @@
       <div class="control-hint"><span class="fine-hint">Arrow keys / WASD or mouse</span><span class="touch-hint">Drag, use arrows, or enable joystick in settings</span><span id="steerStatus" class="control-status" role="status">Ready</span></div>
       <div class="game-actions"><div class="boost-control"><button class="btn round boost" id="btnBoost" aria-label="Hold to boost">&#9889;</button><span id="boostHint">HOLD TO BOOST</span></div></div>
     </div>
+    <div class="open-world-hud" id="openWorldHud" hidden>
+      <div class="open-world-quest-card">
+        <span class="open-world-kicker">SNAKE 2.0 · CANDY MEADOW</span>
+        <strong id="openWorldQuest">TALK TO MALLOW</strong>
+        <span id="openWorldProgress">EXPLORE THE VILLAGE</span>
+        <small id="openWorldInventory">0 WOOD · 0 STONE · 0 CRYSTAL</small>
+        <small id="openWorldHome">HOME LEVEL 0</small>
+      </div>
+      <button type="button" class="btn gold" id="btnOpenWorldInteract" hidden>INTERACT <kbd>E</kbd></button>
+    </div>
   </section>
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -429,6 +443,15 @@
     </div>
   </div>
   <div class="modal" id="modalInvite" role="dialog" aria-modal="true" aria-labelledby="inviteTitle" aria-describedby="inviteDescription" tabindex="-1"><div class="dialog invite-dialog"><h2 id="inviteTitle">INVITE A FRIEND</h2><p id="inviteDescription">Anyone with this link can join this private prototype room. The match continues while this is open.</p><input id="inviteUrl" readonly aria-label="Private room invite link"><p id="inviteStatus" class="share-result" role="status"></p><div class="choices"><button class="btn gold" id="btnCopyInvite">COPY LINK</button><button class="btn" id="btnInviteClose">CLOSE</button></div></div></div>
+  <div class="modal" id="modalOpenWorld" role="dialog" aria-modal="true" aria-labelledby="openWorldDialogTitle" aria-describedby="openWorldDialogText" tabindex="-1">
+    <div class="dialog open-world-dialog">
+      <span class="eyebrow">CANDY MEADOW · OPEN WORLD</span>
+      <h2 id="openWorldDialogTitle">CANDY MEADOW</h2>
+      <p id="openWorldDialogText">Explore, talk, gather and build.</p>
+      <div class="open-world-dialog-actions" id="openWorldDialogActions"></div>
+      <div class="choices"><button class="btn" type="button" id="btnOpenWorldClose">BACK TO EXPLORING</button></div>
+    </div>
+  </div>
   <div class="modal" id="modalPause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" aria-describedby="pauseMessage">
     <div class="dialog pause-dialog">
       <div class="pause-illustration" aria-hidden="true"><img src="assets/cute/sleepy.webp" alt=""></div>
@@ -478,7 +501,21 @@
       <div class="choices"><button type="button" class="btn" id="btnReturnerClose">CONTINUE</button></div>
     </div>
   </div>
-  <div class="modal" id="modalSeason" role="dialog" aria-modal="true" aria-labelledby="seasonTitle" tabindex="-1"><div class="dialog wide season-dialog"><h2 id="seasonTitle">LOCAL PRACTICE PASS</h2><p>Earn XP from finished runs. Device-local, not a live service; unclaimed rewards expire each cycle.</p><div class="season-summary"><div><span class="eyebrow">28-DAY UTC CYCLE</span><strong id="seasonDates"></strong></div><div class="season-xp"><span>YOUR XP</span><b id="seasonXp">0</b></div></div><div class="season-event" id="seasonEvent"></div><div id="seasonList"></div><div class="choices"><button class="btn" id="btnSeasonClose">CLOSE</button></div></div></div>
+  <div class="modal" id="modalSeason" role="dialog" aria-modal="true" aria-labelledby="seasonTitle" tabindex="-1">
+    <div class="dialog wide season-dialog">
+      <div class="season-intro">
+        <img class="season-art" src="assets/cute/pass-interface.webp" width="900" height="900" alt="" aria-hidden="true" decoding="async">
+        <div class="season-intro-copy">
+          <h2 id="seasonTitle">LOCAL PRACTICE PASS</h2>
+          <p>Earn XP from finished runs. Device-local, not a live service; unclaimed rewards expire each cycle.</p>
+        </div>
+      </div>
+      <div class="season-summary"><div><span class="eyebrow">28-DAY UTC CYCLE</span><strong id="seasonDates"></strong></div><div class="season-xp"><span>YOUR XP</span><b id="seasonXp">0</b><div class="season-progress" id="seasonProgress" role="progressbar" aria-label="PASS progress to next reward" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="seasonProgressFill"></span></div></div></div>
+      <div class="season-event" id="seasonEvent"></div>
+      <div id="seasonList"></div>
+      <div class="choices"><button class="btn" id="btnSeasonClose">CLOSE</button></div>
+    </div>
+  </div>
   <div class="modal" id="modalQuests" role="dialog" aria-modal="true" aria-labelledby="questTitle" tabindex="-1">
     <div class="quest-stage is-today">
       <img class="quest-logo" src="assets/cute/home-logo.webp" alt="" aria-hidden="true">
@@ -665,6 +702,7 @@
 <script src="js/run-objectives.js?v=1.0"></script>
 <script src="js/retention-flow.js?v=1.0"></script>
 <script src="js/retention-session.js?v=1.0"></script>
+<script src="js/open-world.js?v=1.0"></script>
 <script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
 <script src="js/online-adventure.js?v=1.0"></script>

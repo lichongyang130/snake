@@ -20,6 +20,9 @@ async function openGame(browser, { viewport, touch = false, skin = 'blue-snake',
   await context.addInitScript((skin) => {
     localStorage.setItem('snake-evo-save-v1', JSON.stringify({
       tutorialSeen: true, skin, bought: ['blue-snake', 'tiger'],
+      // These assertions inspect the 2D drawing calls directly; immersive
+      // Adventure 3D has dedicated WebGL and live-camera regression suites.
+      adventure3d: false,
     }));
     Date.now = () => Date.UTC(2026, 0, 7, 12);
   }, skin);

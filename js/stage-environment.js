@@ -88,7 +88,7 @@ export class StageEnvironment {
     }
     const img = image || (window.StageCatalog && window.StageCatalog.image(stage));
     if (img) this._setImage(img);
-    else this._requestImage(stage);
+    else if (!stage.adventure) this._requestImage(stage);
   }
 
   _requestImage(stage) {

@@ -110,6 +110,8 @@ async function testSoloFlow(browser, { label, viewport, touch, changeSkin = fals
       sessionStorage.setItem('cute-seeded', 'yes');
       localStorage.setItem('snake-evo-save-v1', JSON.stringify({
         best: 120, coins: 275, playerName: 'Explorer', tutorialSeen: true,
+        // Wall-death rewards and pickup timing are asserted on the 2D path.
+        adventure3d: false,
         bought: ['blue-snake', 'tiger'], skin: changeSkin ? 'blue-snake' : 'tiger',
       }));
     }

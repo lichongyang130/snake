@@ -11,6 +11,7 @@
    plus softer shadow framing that follows the camera span. */
 import * as THREE from '../vendor/three/three.module.js';
 import { StageEnvironment } from './stage-environment.js';
+import { OpenWorldScene } from './open-world-3d.js';
 
 const MAX_POINTS = 420;   // trail rings per snake (beyond this we subsample)
 const RADIAL = 10;        // ring segments
@@ -95,8 +96,10 @@ class SnakeMesh {
       for (let j = 0; j < RADIAL; j++) {
         const a = i * RING + j;
         const b = a + RING;
-        indices[k++] = a; indices[k++] = b; indices[k++] = a + 1;
-        indices[k++] = b; indices[k++] = b + 1; indices[k++] = a + 1;
+        // Wind outward from the tube. The previous order culled the outer
+        // surface and made the snake look like a flat ribbon from above.
+        indices[k++] = a; indices[k++] = a + 1; indices[k++] = b;
+        indices[k++] = b; indices[k++] = a + 1; indices[k++] = b + 1;
       }
     }
     this.geometry = new THREE.BufferGeometry();
@@ -315,6 +318,7 @@ class Renderer3D {
     this.canvas = canvas;
     this._2dCanvas = null;
     this._2dVisibility = '';
+    this._2dOpacity = '';
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -324,6 +328,8 @@ class Renderer3D {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 1, 8000);
     this.stageEnvironment = new StageEnvironment(this.scene, this.renderer);
+    this.openWorldScene = null;
+    this._openWorldCameraInit = false;
     this._stageCameraInit = false;
     this._stageQuality = 1;
     this._stageSlowFrames = 0;
@@ -481,9 +487,13 @@ class Renderer3D {
   }
 
   _restore2dCanvas() {
-    if (this._2dCanvas) this._2dCanvas.style.visibility = this._2dVisibility;
+    if (this._2dCanvas) {
+      this._2dCanvas.style.visibility = this._2dVisibility;
+      this._2dCanvas.style.opacity = this._2dOpacity;
+    }
     this._2dCanvas = null;
     this._2dVisibility = '';
+    this._2dOpacity = '';
   }
 
   _syncCanvasLayers(game, immersive) {
@@ -493,11 +503,21 @@ class Renderer3D {
       if (next) {
         this._2dCanvas = next;
         this._2dVisibility = next.style.visibility;
+        this._2dOpacity = next.style.opacity;
       }
     }
-    // Two full-screen canvases force an expensive software composite even
-    // when the 2D frame is skipped. Keep its layout and input geometry intact.
-    if (this._2dCanvas) this._2dCanvas.style.visibility = immersive ? 'hidden' : this._2dVisibility;
+    if (!this._2dCanvas) return;
+    const stageImmersive = !!(game.activeStage && !game.online);
+    if (immersive && !stageImmersive) {
+      // Ordinary Adventure keeps the input canvas focusable but transparent.
+      // This preserves mouse/touch tracking and modal focus restoration.
+      this._2dCanvas.style.visibility = this._2dVisibility;
+      this._2dCanvas.style.opacity = '0';
+    } else {
+      // Stages retain the cheaper fully hidden 2D composite.
+      this._2dCanvas.style.visibility = immersive ? 'hidden' : this._2dVisibility;
+      this._2dCanvas.style.opacity = this._2dOpacity;
+    }
   }
 
   _syncSize(game) {
@@ -515,7 +535,112 @@ class Renderer3D {
     this.camera.updateProjectionMatrix();
   }
 
-  _syncStageScene(game, stage) {
+  _adventureEnvironment(game) {
+    const options = game.runOptions || {};
+    if (!options.adventure3d || game.online || options.online || game.challenge || game.atlasRun ||
+        game.activeStage || !game.region) return null;
+    const region = game.region;
+    const zone = game.activeZone;
+    const zoneId = zone && (zone.id || zone.key);
+    const map = typeof game._conceptMap === 'function' ? game._conceptMap() : null;
+    const chapters = {
+      meadow: 'MEADOW', 'neon-city': 'CANDY GARDEN', desert: 'OCEAN',
+      factory: 'JUNGLE', abyss: 'SKY',
+    };
+    const regionOrder = ['meadow', 'neon-city', 'desert', 'factory', 'abyss'];
+    return {
+      id: `adventure-${region.id}${zoneId ? `-${zoneId}` : ''}`,
+      number: Math.max(1, regionOrder.indexOf(region.id) + 1),
+      name: region.name,
+      chapter: chapters[region.id] || 'MEADOW',
+      regionId: region.id,
+      zoneId: zoneId || null,
+      mapNumber: map && map.number,
+      adventure: true,
+    };
+  }
+
+  _environmentFor(game) {
+    // Open World owns a real scene graph. Never substitute the old painted
+    // stage environment for it, even when the ordinary adventure flag is on.
+    if (game.openWorld) return null;
+    if (game.activeStage && !game.online) return game.activeStage;
+    return this._adventureEnvironment(game);
+  }
+
+  _syncOpenWorld(game) {
+    this._currentEnvironment = null;
+    this._openWorldActive = true;
+    if (this.stageEnvironment.stageId) this.stageEnvironment.clear();
+    this._environmentId = null;
+    this._stageCameraInit = false;
+    this.renderer.shadowMap.enabled = true;
+    this.sun.castShadow = true;
+    this.ground.visible = true;
+    for (const rail of this.rails) rail.visible = true;
+    const size = (game.world && game.world.size) || 4200;
+    const region = game.region || { id: 'meadow', base: '#b8e9b8', line: '#ffb3c1' };
+    const span = game.view || 1200;
+    const target = this._target.set(game.cam.x, 0, game.cam.y);
+    if (this._skyRegion !== region.id) {
+      this._skyRegion = region.id;
+      let sky = this.skyCache.get(region.id);
+      if (!sky) { sky = makeSkyTexture(region); this.skyCache.set(region.id, sky); }
+      this.scene.background = sky;
+      if (!this.scene.fog) this.scene.fog = new THREE.Fog(region.base, span * 1.4, span * 3.2);
+      else this.scene.fog.color.set(region.base);
+    }
+    if (this.scene.fog) {
+      this.scene.fog.color.set(region.base);
+      this.scene.fog.near = span * 1.4;
+      this.scene.fog.far = span * 3.2;
+    }
+    if (this.ground.userData.size !== size) {
+      this.ground.userData.size = size;
+      this.ground.geometry.dispose();
+      this.ground.geometry = new THREE.PlaneGeometry(size, size);
+      this.ground.position.set(size / 2, 0, size / 2);
+    }
+    this.ground.material.color.set(region.base);
+    this.railMat.color.set(region.line || '#ffb3c1');
+    this._layoutRails(size);
+    const aspect = this.camera.aspect || 1;
+    const portraitZoom = aspect < 1 ? Math.min(1.9, 1 / Math.max(0.45, aspect)) : 1;
+    const height = span * 0.62 * portraitZoom;
+    const distance = span * 0.52 * portraitZoom;
+    const desired = this._stageDesired.set(target.x, height, target.z + distance);
+    const look = this._stageLookTarget.set(target.x, 0, target.z);
+    if (!this._openWorldCameraInit) {
+      this.camera.position.copy(desired);
+      this._stageLook.copy(look);
+      this._openWorldCameraInit = true;
+    } else {
+      const ease = 1 - Math.exp(-0.016 * 5);
+      this.camera.position.lerp(desired, ease);
+      this._stageLook.lerp(look, ease);
+    }
+    this.camera.lookAt(this._stageLook);
+    this.camera.far = size * 2.5;
+    this.camera.updateProjectionMatrix();
+    const shadowHalf = Math.max(500, span * 0.6);
+    const sc = this.sun.shadow.camera;
+    if (sc.left !== -shadowHalf) {
+      sc.left = -shadowHalf; sc.right = shadowHalf; sc.top = shadowHalf; sc.bottom = -shadowHalf;
+      sc.updateProjectionMatrix();
+    }
+    this.sun.position.set(target.x + span * 0.35, span * 0.9, target.z + span * 0.25);
+    this.sun.target.position.copy(target);
+    this.fill.position.set(target.x - span * 0.4, span * 0.35, target.z - span * 0.3);
+    this.fill.target.position.copy(target);
+    if (!this.openWorldScene) this.openWorldScene = new OpenWorldScene(this.scene, this.renderer);
+    this.openWorldScene.sync(game);
+    this._syncSnakes(game);
+    this._syncFoods(game);
+    this._syncPickups(game);
+    this._syncBoss(game);
+  }
+
+  _syncStageScene(game, environment) {
     const size = (game.world && game.world.size) || 2100;
     const span = game.view || 1200;
     const t = this._target.set(game.cam.x, 0, game.cam.y);
@@ -524,8 +649,14 @@ class Renderer3D {
     this.sun.castShadow = false;
     this.ground.visible = false;
     for (const rail of this.rails) rail.visible = false;
-    const image = window.StageCatalog && window.StageCatalog.image(stage);
-    this.stageEnvironment.setStage(stage, image, size);
+    const image = environment.adventure
+      ? (window.Sprites && environment.mapNumber && Sprites.img(`concept-map-${environment.mapNumber}`))
+      : (window.StageCatalog && window.StageCatalog.image(environment));
+    this.stageEnvironment.setStage(environment, image, size);
+    if (this._environmentId !== environment.id) {
+      this._environmentId = environment.id;
+      this._stageCameraInit = false;
+    }
 
     const shadowHalf = Math.max(500, span * 0.6);
     const sc = this.sun.shadow.camera;
@@ -569,10 +700,22 @@ class Renderer3D {
     }
   }
 
-  _syncScene(game) {
-    const stage = game.activeStage && !game.online ? game.activeStage : null;
-    if (stage) {
-      this._syncStageScene(game, stage);
+  _syncScene(game, environment = this._environmentFor(game)) {
+    if (game.openWorld) {
+      this._syncOpenWorld(game);
+      return;
+    }
+    this._openWorldActive = false;
+    this._openWorldCameraInit = false;
+    if (this.openWorldScene) {
+      // A renderer can be reused when the player leaves Open World for an
+      // ordinary run. Never leave Candy Meadow's geometry in that scene.
+      this.openWorldScene.dispose();
+      this.openWorldScene = null;
+    }
+    this._currentEnvironment = environment;
+    if (environment) {
+      this._syncStageScene(game, environment);
       this._syncSnakes(game);
       this._syncFoods(game);
       this._syncPickups(game);
@@ -580,6 +723,7 @@ class Renderer3D {
       return;
     }
     if (this.stageEnvironment.stageId) this.stageEnvironment.clear();
+    this._environmentId = null;
     this._stageCameraInit = false;
     this.renderer.shadowMap.enabled = true;
     this.sun.castShadow = true;
@@ -668,7 +812,7 @@ class Renderer3D {
 
   _syncSnakes(game) {
     const live = new Set();
-    const immersive = !!(game.activeStage && !game.online);
+    const immersive = !!this._currentEnvironment;
     const cullDistance = (game.view || 1200) * 1.35;
     for (const snake of game.snakes || []) {
       if (!snake.alive) continue;
@@ -793,12 +937,19 @@ class Renderer3D {
 
   _syncFoods(game) {
     const foods = game.foods || [];
+    // The open world is much larger than the old stage view. Show the nearest
+    // edible food rather than only the first forty random world spawns.
+    const orderedFoods = game.openWorld
+      ? foods.slice().sort((a, b) =>
+        Math.hypot(a.x - game.cam.x, a.y - game.cam.y) - Math.hypot(b.x - game.cam.x, b.y - game.cam.y))
+        .slice(0, this.foodPool.length)
+      : foods;
     const now = performance.now() / 1000;
-    const immersive = !!(game.activeStage && !game.online);
+    const immersive = !!this._currentEnvironment;
     const cullDistance = (game.view || 1200) * 1.35;
     for (let i = 0; i < this.foodPool.length; i++) {
       const group = this.foodPool[i];
-      const food = foods[i];
+      const food = orderedFoods[i];
       if (!food) { group.visible = false; continue; }
       if (immersive && Math.hypot(food.x - game.cam.x, food.y - game.cam.y) > cullDistance) {
         group.visible = false; continue;
@@ -869,7 +1020,8 @@ class Renderer3D {
       const now = performance.now();
       const dt = Math.min(0.1, (now - (this._lastT || now)) / 1000) || 0.016;
       this._lastT = now;
-      const immersive = !!(game.activeStage && !game.online);
+      const environment = this._environmentFor(game);
+      const immersive = !!environment || !!game.openWorld;
       this._syncCanvasLayers(game, immersive);
       if (immersive) {
         this._stageSlowFrames = this.frames > 12 && dt > 0.045 ? this._stageSlowFrames + 1 : 0;
@@ -879,8 +1031,8 @@ class Renderer3D {
         this._stageSlowFrames = 0;
       }
       this._syncSize(game);
-      this._syncScene(game);
-      if (game.activeStage && !game.online) {
+      this._syncScene(game, environment);
+      if (environment) {
         this._syncStageCamera(game, dt);
         this.stageEnvironment.update(game, dt);
       }
@@ -895,9 +1047,11 @@ class Renderer3D {
         snakes: this.snakes.size,
         headX: player ? player.x : null,
         headY: player ? player.y : null,
-        stageId: game.activeStage ? game.activeStage.id : null,
-        immersive: !!(game.activeStage && this.stageEnvironment.group),
-        environmentObjects: this.stageEnvironment.group ? this.stageEnvironment.group.children.length : 0,
+        stageId: environment ? environment.id : null,
+        openWorld: !!game.openWorld,
+        immersive: !!game.openWorld || !!(environment && this.stageEnvironment.group),
+        environmentObjects: (this.stageEnvironment.group ? this.stageEnvironment.group.children.length : 0) +
+          (this.openWorldScene ? this.openWorldScene.stats().objects : 0),
       };
       return true;
     } catch (error) {
@@ -909,6 +1063,12 @@ class Renderer3D {
 
   dispose() {
     this._restore2dCanvas();
+    if (this.openWorldScene) {
+      this.openWorldScene.dispose();
+      this.openWorldScene = null;
+    }
+    this._openWorldActive = false;
+    this._openWorldCameraInit = false;
     for (const [, mesh] of this.snakes) mesh.dispose(this.scene);
     this.snakes.clear();
     for (const ghost of this.ghosts) ghost.mesh.dispose(this.scene);

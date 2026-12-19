@@ -77,6 +77,9 @@ async function checkBrowser(browser) {
     sessionStorage.setItem('exploration-test-seeded', 'yes');
     localStorage.setItem('snake-evo-save-v1', JSON.stringify({
       tutorialSeen: true, best: 0, region: 'meadow', skin: 'blue-snake', bought: ['blue-snake'],
+      // Position assertions are deterministic only on the 2D path; the
+      // Adventure 3D renderer has its own WebGL and camera regression suite.
+      adventure3d: false,
     }));
   });
   const page = await context.newPage();

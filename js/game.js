@@ -38,6 +38,8 @@ class Game {
     this.renderer3dEnabled = false;
     this.renderer3d = null;
     this._renderer3dFailed = false;
+    this.openWorld = null;
+    this.openWorldRun = false;
     this.hexPattern = null;
     this.rankTimer = 0;
 
@@ -408,7 +410,14 @@ class Game {
     this.runOptions = options && typeof options === 'object' ? { ...options } : {};
     this.activeStage = !this.challenge && !this.runOptions.online && this.runOptions.stageId && window.StageCatalog
       ? StageCatalog.getStage(this.runOptions.stageId) : null;
-    if (this.activeStage) {
+    this.openWorldRun = !!(this.runOptions.openWorld && window.OpenWorld && !this.challenge &&
+      !this.runOptions.online && !this.online && !this.activeStage && !this.runOptions.atlasWorldId);
+    this.openWorld = null;
+    if (this.openWorldRun) {
+      // Open World is a real 3D level. WebGL failure still falls back to the
+      // interactive 2D rendering path in Game._draw.
+      this.renderer3dEnabled = this.runOptions.openWorld3d !== false;
+    } else if (this.activeStage) {
       // A stage has its own immersion setting. The legacy renderer flag must
       // not accidentally re-enable WebGL after stage3d has been switched off.
       this.renderer3dEnabled = this.runOptions.stage3d !== false;
@@ -421,7 +430,7 @@ class Game {
     const checkpoint = this.runOptions.checkpoint && typeof this.runOptions.checkpoint === 'object'
       ? this.runOptions.checkpoint : null;
     const checkpointState = checkpoint && checkpoint.state ? checkpoint.state : checkpoint;
-    const checkpointEligible = !!(window.RetentionSession && checkpointState && !this.challenge &&
+    const checkpointEligible = !!(window.RetentionSession && checkpointState && !this.challenge && !this.openWorldRun &&
       !this.runOptions.online && !this.online && !requestedSeed && !this.runOptions.atlasWorldId);
     const checkpointId = checkpoint && typeof checkpoint.runId === 'string' ? checkpoint.runId : '';
     const checkpointSeed = checkpointEligible && (checkpointId || checkpointState.runSeed)
@@ -436,8 +445,16 @@ class Game {
       ? (window.WorldModes ? WorldModes.seededRandom(seed) : () => Math.random())
       : () => Math.random();
     this.trace = { seed, events: [], partial: false, region: region.id, worldSeed: seed };
-    this.exploration = this._initExploration(this.runOptions || {});
-    if (this.atlasRun) this.renderer3dEnabled = false;
+    this.exploration = this._initExploration(this.openWorldRun
+      ? { ...this.runOptions, noExploration: true, atlasWorldId: null } : (this.runOptions || {}));
+    if (this.openWorldRun) this.renderer3dEnabled = this.runOptions.openWorld3d !== false;
+    else if (this.atlasRun) this.renderer3dEnabled = false;
+    else if (!this.activeStage && !this.challenge && !this.runOptions.online && !this.online &&
+      typeof this.runOptions.adventure3d === 'boolean') {
+      // Ordinary Play Adventure has its own default-on 3D preference. Direct
+      // legacy callers that only supply render3d keep the old behavior.
+      this.renderer3dEnabled = this.runOptions.adventure3d;
+    }
     this.foods = [];
     this.snakes = [];
     this.boss = null;
@@ -449,10 +466,10 @@ class Game {
     const fieldEventConfig = GameConfig.fieldEvents || {};
     this.fieldEvents = !this.challenge && fieldEventConfig.enabled !== false && window.FieldEvents
       ? new FieldEvents.Director(this.trace.seed, fieldEventConfig) : null;
-    if (this.atlasRun) this.fieldEvents = null;
+    if (this.atlasRun || this.openWorldRun) this.fieldEvents = null;
     this.fieldEvent = null;
-    this.worldMechanic = !this.atlasRun && window.WorldModes ? WorldModes.mechanic(region.id) : null;
-    this.worldDirector = !this.challenge && !this.atlasRun && window.WorldModes
+    this.worldMechanic = !this.atlasRun && !this.openWorldRun && window.WorldModes ? WorldModes.mechanic(region.id) : null;
+    this.worldDirector = !this.challenge && !this.atlasRun && !this.openWorldRun && window.WorldModes
       ? new WorldModes.Director(seed, region.id) : null;
     this.worldEvent = null;
     this.worldWarning = null;
@@ -462,12 +479,12 @@ class Game {
     this._activeRiskOffer = null;
     this.riskPortals = [];
     this._lastAutoCheckpointAt = 0;
-    this.retentionAllowed = !!(window.RetentionSession && !this.challenge && !this.runOptions.online &&
+    this.retentionAllowed = !!(window.RetentionSession && !this.challenge && !this.openWorldRun && !this.runOptions.online &&
       !this.online && !requestedSeed && !this.atlasRun);
     this.retention = this.retentionAllowed ? RetentionSession.createState(seed) : null;
     this.friendGhost = null;
     this._ghostRender = null;
-    if (window.RetentionSession && !this.challenge && !this.runOptions.online && !this.online) {
+    if (window.RetentionSession && !this.challenge && !this.openWorldRun && !this.runOptions.online && !this.online) {
       const requestedGhost = this.runOptions.friendGhost || (requestedSeed && RetentionSession.getGhost(requestedSeed));
       this.friendGhost = requestedGhost ? RetentionSession.normalizeGhost(requestedGhost) : null;
     }
@@ -476,7 +493,7 @@ class Game {
       ? window.Onboarding.STEPS[Number(this.onboarding.step) - 1] : null;
     // Guided objectives are required even when optional run goals are disabled;
     // otherwise a player could never complete the first-run path.
-    this.runObjective = !this.challenge && !this.atlasRun && (objectiveConfig.enabled !== false || guidedStep) && window.RunObjectives
+    this.runObjective = !this.challenge && !this.atlasRun && !this.openWorldRun && (objectiveConfig.enabled !== false || guidedStep) && window.RunObjectives
       ? new RunObjectives.Objective(this.trace.seed, guidedStep ? { ...guidedStep, reward: 0 } : null, this.region.id) : null;
     if (this.activeStage && window.RunObjectives) {
       this.runObjective = new RunObjectives.Objective(this.trace.seed, {
@@ -533,7 +550,8 @@ class Game {
 
     const skins = Sprites.skinDefs.map(s => s.id);
     const colors = Sprites.skinDefs.map(s => s.hue);
-    for (let i = 0; i < GameConfig.bots.count; i++) {
+    const botCount = this.openWorldRun ? 0 : GameConfig.bots.count;
+    for (let i = 0; i < botCount; i++) {
       const a = this._random() * Math.PI * 2;
       const r = 500 + this._random() * 1200;
       const segs = GameConfig.snake.botSegsMin +
@@ -552,6 +570,43 @@ class Game {
 
     this.adventure = new AdventurePowerups(this, supplies);
     this.world.adventure = this.adventure;
+    if (this.openWorldRun) {
+      const uiController = window.__UI || (typeof UI !== 'undefined' ? UI : null);
+      const initialState = this.runOptions.openWorldState || (uiController && uiController.save && uiController.save.openWorld);
+      const onChange = (state, reason, reward, previous) => {
+        if (this.runOptions.onOpenWorldChange) {
+          this.runOptions.onOpenWorldChange(state, reason, reward, this);
+          return;
+        }
+        // A failed write (or a cloud merge) can replace UI.save. Always commit
+        // to the current object so later quests cannot write into a stale save.
+        const save = uiController && uiController.save;
+        if (!save) return;
+        // `state` may already be the object referenced by save.openWorld.
+        // Use the controller's pre-mutation snapshot for the rollback instead
+        // of serializing the already-mutated shared object.
+        const before = JSON.stringify({ ...save, openWorld: previous || save.openWorld });
+        save.openWorld = state;
+        if (reward && reward.coins) save.coins += Math.max(0, Math.floor(reward.coins));
+        try { uiController.persist(); }
+        catch (error) {
+          uiController.save = JSON.parse(before);
+          if (window.Quests) Quests.rebind(uiController.save);
+          throw error;
+        }
+      };
+      this.openWorld = window.OpenWorld.create({
+        state: initialState,
+        onChange,
+        onEvent: (type, detail) => {
+          if (this.hooks.onOpenWorld) this.hooks.onOpenWorld(type, detail, this);
+        },
+        onError: () => {
+          if (uiController && uiController.save && this.openWorld) uiController.save.openWorld = this.openWorld.state;
+        },
+      });
+      this.openWorld.attach(this);
+    }
     for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
     Effects.spawnRing(this.player.x, this.player.y, '#4fc9ff');
     const renderWorld = this.atlasWorld || region;
@@ -1328,6 +1383,7 @@ class Game {
     if (this.paused) return;
     this._magnetPull(dt);
     this._eatFood();
+    if (this.openWorld) this.openWorld.update(this, dt);
 
     // A daily solo rule can summon the same boss earlier, without changing the world.
     const bossAt = this.challenge && this.challenge.id === 'shadow' ? 650 : this.region.bossAt;
@@ -1965,6 +2021,7 @@ class Game {
       continued: !!(this.retention && this.retention.continuation > 0),
       checkpointResume: !!(this.runOptions && this.runOptions.checkpoint),
       stageId: this.activeStage ? this.activeStage.id : null,
+      openWorld: this.openWorld ? this.openWorld.snapshot() : null,
       mode: 'solo',
     };
   }
@@ -2236,6 +2293,7 @@ class Game {
     if (this.adventure) this.adventure.drawFloor(ctx);
     this._drawAtlasTerrain(ctx);
     this._drawExplorationChests(ctx);
+    if (this.openWorld) this.openWorld.draw2D(ctx, this);
     this._drawWorldMechanics(ctx);
     this._drawRetentionRisks(ctx);
 
