@@ -168,6 +168,7 @@
       <button class="btn gold big play-button" id="btnStart"><span>PLAY ADVENTURE</span><span aria-hidden="true">&#9654;</span></button>
       <button class="atlas-entry-button" id="btnAtlasHome" type="button"><span>WORLD ATLAS + BASE</span><span>8 WORLDS · BUILD · GROW</span></button>
       <button class="atlas-entry-button open-world-entry-button" id="btnOpenWorld" type="button"><span>OPEN WORLD 3D</span><span>CANDY MEADOW · NPC · BUILD</span></button>
+      <button class="atlas-entry-button candy-meadow-entry-button" id="btnCandyMeadow3D" type="button"><span>CANDY MEADOW 3D ADVENTURE</span><span>EXPLORE · QUEST · BUILD · BOSS</span></button>
       <button class="btn online-button" id="btnOnline"><span id="onlineLabel">PLAY ONLINE</span></button>
       <button class="btn online-button" id="btnTrusted" hidden><span>PLAY ADVENTURE (TRUSTED)</span></button>
       <button class="private-button" id="btnPrivate" aria-label="Create private room">PRIVATE ROOM</button>
@@ -389,7 +390,12 @@
         <small id="openWorldInventory">0 WOOD · 0 STONE · 0 CRYSTAL</small>
         <small id="openWorldHome">HOME LEVEL 0</small>
       </div>
+      <div class="open-world-extra" id="openWorldExtra" hidden>
+        <span id="openWorldWorld">CANDY MEADOW</span>
+        <span id="openWorldHealth" aria-label="Snake health">♥♥♥</span>
+      </div>
       <button type="button" class="btn gold" id="btnOpenWorldInteract" hidden>INTERACT <kbd>E</kbd></button>
+      <button type="button" class="btn candy-fight-button" id="btnCandyFight" hidden>BITE BOSS <kbd>F</kbd></button>
     </div>
   </section>
 
@@ -703,6 +709,7 @@
 <script src="js/retention-flow.js?v=1.0"></script>
 <script src="js/retention-session.js?v=1.0"></script>
 <script src="js/open-world.js?v=1.0"></script>
+<script src="js/candy-meadow.js?v=1.0"></script>
 <script src="js/game.js?v=3.2-gameplay"></script>
 <script src="js/online-game.js?v=3.0"></script>
 <script src="js/online-adventure.js?v=1.0"></script>

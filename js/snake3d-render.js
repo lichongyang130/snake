@@ -12,6 +12,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 import { StageEnvironment } from './stage-environment.js';
 import { OpenWorldScene } from './open-world-3d.js';
+import { CandyMeadowRenderer } from './candy-meadow-3d.js';
 
 const MAX_POINTS = 420;   // trail rings per snake (beyond this we subsample)
 const RADIAL = 10;        // ring segments
@@ -329,6 +330,7 @@ class Renderer3D {
     this.camera = new THREE.PerspectiveCamera(50, 1, 1, 8000);
     this.stageEnvironment = new StageEnvironment(this.scene, this.renderer);
     this.openWorldScene = null;
+    this.candyMeadowRenderer = null;
     this._openWorldCameraInit = false;
     this._stageCameraInit = false;
     this._stageQuality = 1;
@@ -1020,6 +1022,33 @@ class Renderer3D {
       const now = performance.now();
       const dt = Math.min(0.1, (now - (this._lastT || now)) / 1000) || 0.016;
       this._lastT = now;
+      if (game.candyMeadowRun) {
+        this._syncCanvasLayers(game, true);
+        this._syncSize(game);
+        // The older Open World scene lives in Renderer3D's scene, while the
+        // rebuilt adventure owns its own scene. Release the inactive one so
+        // repeated mode switches do not retain a second world graph.
+        if (this.openWorldScene) {
+          this.openWorldScene.dispose();
+          this.openWorldScene = null;
+        }
+        this._openWorldActive = false;
+        this._openWorldCameraInit = false;
+        if (!this.candyMeadowRenderer) this.candyMeadowRenderer = new CandyMeadowRenderer(this.renderer, game);
+        this.candyMeadowRenderer.render(game, dt);
+        this.frames++;
+        this.lastState = {
+          frames: this.frames, snakes: 1, headX: game.player ? game.player.x : null,
+          headY: game.player ? game.player.y : null, stageId: null,
+          openWorld: true, immersive: true, candyMeadow3d: true,
+          ...this.candyMeadowRenderer.stats(),
+        };
+        return true;
+      }
+      if (this.candyMeadowRenderer) {
+        this.candyMeadowRenderer.dispose();
+        this.candyMeadowRenderer = null;
+      }
       const environment = this._environmentFor(game);
       const immersive = !!environment || !!game.openWorld;
       this._syncCanvasLayers(game, immersive);
@@ -1063,6 +1092,10 @@ class Renderer3D {
 
   dispose() {
     this._restore2dCanvas();
+    if (this.candyMeadowRenderer) {
+      this.candyMeadowRenderer.dispose();
+      this.candyMeadowRenderer = null;
+    }
     if (this.openWorldScene) {
       this.openWorldScene.dispose();
       this.openWorldScene = null;
