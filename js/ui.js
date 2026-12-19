@@ -44,6 +44,7 @@ const UI = {
       exploration: window.WorldExploration ? WorldExploration.emptyState() : { visited: [], completed: [], chests: [] },
       worldAtlas: window.WorldAtlas ? WorldAtlas.emptyState() : null,
       openWorld: window.OpenWorld ? OpenWorld.emptyState() : null,
+      candyMeadow3d: window.CandyMeadowAdventure ? CandyMeadowAdventure.emptyState() : null,
       stageProgress: window.StageCatalog ? StageCatalog.emptyState() : { completed: [] },
       daily: { lastClaim: '', streak: 0 }, season: null,
       lastGoal: null, retentionProgress: 0,
@@ -88,6 +89,10 @@ const UI = {
       s.openWorld = previous && Object.prototype.hasOwnProperty.call(previous, 'openWorld')
         ? OpenWorld.normalizeState(s.openWorld) : OpenWorld.emptyState();
     } else s.openWorld = null;
+    if (window.CandyMeadowAdventure) {
+      s.candyMeadow3d = previous && Object.prototype.hasOwnProperty.call(previous, 'candyMeadow3d')
+        ? CandyMeadowAdventure.normalizeState(s.candyMeadow3d) : CandyMeadowAdventure.emptyState();
+    } else s.candyMeadow3d = null;
     s.stageProgress = window.StageCatalog
       ? StageCatalog.normalizeState(s.stageProgress) : { completed: [] };
     if (!Array.isArray(s.history)) s.history = [];
@@ -296,7 +301,9 @@ const UI = {
       this._launchSolo();
     });
     $('#btnOpenWorld').addEventListener('click', () => this.startOpenWorld());
+    $('#btnCandyMeadow3D').addEventListener('click', () => this.startCandyMeadow3D());
     $('#btnOpenWorldInteract').addEventListener('click', () => this.openOpenWorldInteraction());
+    $('#btnCandyFight').addEventListener('click', () => this.fightCandyBoss());
     $('#btnOpenWorldClose').addEventListener('click', () => this.closeOpenWorld());
     $('#openWorldDialogActions').addEventListener('click', (event) => {
       const button = event.target.closest('[data-open-world-action]');
@@ -310,6 +317,16 @@ const UI = {
       if (!game || !game.openWorldRun || !game.openWorld || !game.running || game.paused || $('#modalOpenWorld').classList.contains('show')) return;
       event.preventDefault();
       this.openOpenWorldInteraction();
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.key.toLowerCase() !== 'f') return;
+      const target = event.target;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      const game = this._activeGame();
+      if (!game || !game.candyMeadowRun || !game.openWorld || !game.running || game.paused ||
+          $('#modalOpenWorld').classList.contains('show')) return;
+      event.preventDefault();
+      this.fightCandyBoss();
     });
     $('#btnTutorialOk').addEventListener('click', () => { AudioSys.select(); this._finishTutorial(false); });
     $('#btnTutorialSkip').addEventListener('click', () => { this._finishTutorial(true); });
@@ -1967,12 +1984,48 @@ const UI = {
     this._launchSolo(null, false, false, options);
   },
 
+  startCandyMeadow3D() {
+    if (!window.CandyMeadowAdventure) {
+      this.toast('The Candy Meadow 3D adventure is unavailable. Please reload and try again.');
+      return false;
+    }
+    if ((this.onlineGame && this.onlineGame.running) || (this.trustedGame && this.trustedGame.running)) {
+      this.toast('Leave the online room before starting Candy Meadow 3D.');
+      return false;
+    }
+    const options = { openWorld: true, candyMeadow3d: true, openWorld3d: true, regionId: 'meadow', noExploration: true };
+    this._lastMode = 'solo';
+    this._pendingTrialSkin = null;
+    if (!this.save.tutorialSeen) {
+      this._pendingSoloOptions = { ...options };
+      this._rememberTutorial();
+      this._openFirstGuide();
+      return;
+    }
+    return this._launchSolo(null, false, false, options);
+  },
+
+  fightCandyBoss() {
+    const game = this._activeGame();
+    if (!game || !game.candyMeadowRun || !game.openWorld || !game.running || game.paused) return false;
+    const result = game.openWorld.attackBoss(game);
+    if (!result.ok) { this.toast(result.message); return false; }
+    this.renderOpenWorldHud(game);
+    return true;
+  },
+
   _onOpenWorldEvent(type, detail) {
     if (type === 'resource' && detail) this.toast(`+${detail.amount} ${String(detail.resource).toUpperCase()}`);
     else if (type === 'quest' && detail && detail.status === 'completed') this.toast('QUEST COMPLETE · REWARD ADDED');
     else if (type === 'build' && detail) this.toast(`CANDY HOME · LEVEL ${detail.level}`);
     else if (type === 'discover' && detail) this.toast(`AREA DISCOVERED · ${detail.name}`);
-    else if (type === 'travel') this.toast('RETURNED TO CANDY VILLAGE');
+    else if (type === 'travel' && detail) this.toast(detail.destination === 'starlit-orchard' ? 'STARLIT ORCHARD UNLOCKED' : 'RETURNED TO CANDY VILLAGE');
+    else if (type === 'boss-started') this.toast('BOSS CHALLENGE · GET CLOSE AND PRESS F OR BOOST');
+    else if (type === 'combat' && detail) this.toast(`BOSS HIT · ${detail.hp} / ${detail.maxHp} HP`);
+    else if (type === 'boss-defeated') this.toast('BOSS DEFEATED · SNAKE GREW · NEW WORLD UNLOCKED');
+    else if (type === 'unlock' && detail) this.toast(`${String(detail.name || detail.world).toUpperCase()} UNLOCKED`);
+    else if (type === 'hurt' && detail) this.toast(`SNAKE HIT · ${detail.health} / 3 HEALTH`);
+    else if (type === 'collision' && detail) this.toast(detail.reason === 'water' ? 'THE RIVER IS DEEP · USE A BRIDGE' : 'TERRAIN BLOCKED · TRY ANOTHER PATH');
     else if (type === 'save-error') this.toast('Could not save Open World progress. Please try again.');
     this.renderOpenWorldHud(this.game);
   },
@@ -1984,14 +2037,26 @@ const UI = {
     panel.hidden = !active;
     if (!active) return;
     const hud = game.openWorld.getHud();
+    const candy = !!game.candyMeadowRun;
     $('#openWorldQuest').textContent = hud.title;
     $('#openWorldProgress').textContent = hud.progress;
     $('#openWorldInventory').textContent = hud.inventory;
     $('#openWorldHome').textContent = `HOME LEVEL ${hud.homeLevel}`;
+    const extra = $('#openWorldExtra');
+    extra.hidden = !candy;
+    if (candy) {
+      $('#openWorldWorld').textContent = String(hud.world || 'CANDY MEADOW').toUpperCase();
+      const health = Math.max(0, Math.min(3, Number(hud.health) || 0));
+      $('#openWorldHealth').textContent = '♥'.repeat(health) + '♡'.repeat(3 - health);
+      $('#openWorldHealth').setAttribute('aria-label', `Snake health ${health} of 3`);
+    }
     const button = $('#btnOpenWorldInteract');
     button.hidden = !hud.nearby;
     button.textContent = hud.nearby;
     button.disabled = !!game.paused;
+    const fight = $('#btnCandyFight');
+    fight.hidden = !candy || !hud.canFight;
+    fight.disabled = !!game.paused;
   },
 
   openOpenWorldInteraction() {
@@ -2116,7 +2181,8 @@ const UI = {
     closeModal('modalAtlas');
     closeModal('modalOpenWorld');
     this._openWorldPaused = false;
-    $('#rankTitle').textContent = options && options.openWorld && !challenge
+    $('#rankTitle').textContent = options && options.candyMeadow3d && !challenge
+      ? 'CANDY MEADOW · 3D' : options && options.openWorld && !challenge
       ? 'CANDY MEADOW · OPEN WORLD' : challenge ? 'DAILY CHALLENGE - AI' : 'ARENA RANKING - AI';
     $('#challengeHud').hidden = !challenge;
     $('#btnInvite').hidden = true;
@@ -3337,6 +3403,7 @@ const UI = {
     const isRecord = atlasMode ? score > atlasOldBest && score > 0 : score > oldBest && score > 0;
     $('#endTitle').textContent = isRecord ? 'NEW PERSONAL BEST!' : 'RUN COMPLETE';
     $('#endMode').textContent = mode === 'online' ? 'ONLINE ROOM' : atlasMode ? 'WORLD ATLAS · SOLO'
+      : summary.openWorld && summary.openWorld.worldId === 'candy-meadow-3d' ? 'CANDY MEADOW · 3D ADVENTURE'
       : summary.openWorld ? 'CANDY MEADOW · OPEN WORLD' : challengeResult ? 'DAILY CHALLENGE'
         : this._currentTrialSkin ? 'SOLO - SKIN TRIAL' : 'SOLO ARENA';
     // Count-up: the results score rolls from zero to its final value.

@@ -90,3 +90,45 @@
   .open-world-quest-card small { display: none; }
   .open-world-dialog { max-height: 90vh; overflow: auto; }
 }
+
+/* Rebuilt Candy Meadow 3D adventure entry and combat HUD. */
+.candy-meadow-entry-button {
+  background: linear-gradient(145deg, #fff0c9, #d9f4df) !important;
+  border-color: #c49b62 !important;
+}
+.candy-meadow-entry-button span:first-child { color: #725034; }
+.open-world-extra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 11px;
+  border: 1px solid #c8b4d9;
+  border-radius: 12px;
+  background: #f8f1ffed;
+  color: #6c5678;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .05em;
+  pointer-events: none;
+}
+.open-world-extra[hidden] { display: none; }
+#openWorldHealth { color: #d45e82; font-size: 15px; letter-spacing: .08em; }
+.candy-fight-button {
+  pointer-events: auto;
+  min-height: 46px;
+  border-color: #b77baf !important;
+  background: linear-gradient(#f6d8f2, #e7b6df) !important;
+  color: #633c61 !important;
+}
+.candy-fight-button kbd {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #fff8e9;
+  font: inherit;
+}
+@media (max-height: 520px) {
+  .open-world-extra { display: none; }
+  .candy-fight-button { min-height: 40px; }
+}

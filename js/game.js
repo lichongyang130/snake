@@ -40,6 +40,7 @@ class Game {
     this._renderer3dFailed = false;
     this.openWorld = null;
     this.openWorldRun = false;
+    this.candyMeadowRun = false;
     this.hexPattern = null;
     this.rankTimer = 0;
 
@@ -410,8 +411,13 @@ class Game {
     this.runOptions = options && typeof options === 'object' ? { ...options } : {};
     this.activeStage = !this.challenge && !this.runOptions.online && this.runOptions.stageId && window.StageCatalog
       ? StageCatalog.getStage(this.runOptions.stageId) : null;
-    this.openWorldRun = !!(this.runOptions.openWorld && window.OpenWorld && !this.challenge &&
+    this.candyMeadowRun = !!(this.runOptions.openWorld && this.runOptions.candyMeadow3d &&
+      window.CandyMeadowAdventure && !this.challenge && !this.runOptions.online && !this.online &&
+      !this.activeStage && !this.runOptions.atlasWorldId);
+    this.openWorldRun = !!(this.runOptions.openWorld && (window.OpenWorld || this.candyMeadowRun) && !this.challenge &&
       !this.runOptions.online && !this.online && !this.activeStage && !this.runOptions.atlasWorldId);
+    this.world.size = this.candyMeadowRun ? CandyMeadowAdventure.WORLD.size
+      : this.openWorldRun && window.OpenWorld ? OpenWorld.WORLD.size : GameConfig.world.size;
     this.openWorld = null;
     if (this.openWorldRun) {
       // Open World is a real 3D level. WebGL failure still falls back to the
@@ -572,7 +578,11 @@ class Game {
     this.world.adventure = this.adventure;
     if (this.openWorldRun) {
       const uiController = window.__UI || (typeof UI !== 'undefined' ? UI : null);
-      const initialState = this.runOptions.openWorldState || (uiController && uiController.save && uiController.save.openWorld);
+      const saveKey = this.candyMeadowRun ? 'candyMeadow3d' : 'openWorld';
+      const catalog = this.candyMeadowRun ? CandyMeadowAdventure : OpenWorld;
+      const initialState = this.runOptions.openWorldState ||
+        (this.runOptions.candyMeadowState && this.candyMeadowRun ? this.runOptions.candyMeadowState :
+          uiController && uiController.save && uiController.save[saveKey]);
       const onChange = (state, reason, reward, previous) => {
         if (this.runOptions.onOpenWorldChange) {
           this.runOptions.onOpenWorldChange(state, reason, reward, this);
@@ -582,11 +592,8 @@ class Game {
         // to the current object so later quests cannot write into a stale save.
         const save = uiController && uiController.save;
         if (!save) return;
-        // `state` may already be the object referenced by save.openWorld.
-        // Use the controller's pre-mutation snapshot for the rollback instead
-        // of serializing the already-mutated shared object.
-        const before = JSON.stringify({ ...save, openWorld: previous || save.openWorld });
-        save.openWorld = state;
+        const before = JSON.stringify({ ...save, [saveKey]: previous || save[saveKey] });
+        save[saveKey] = state;
         if (reward && reward.coins) save.coins += Math.max(0, Math.floor(reward.coins));
         try { uiController.persist(); }
         catch (error) {
@@ -595,19 +602,20 @@ class Game {
           throw error;
         }
       };
-      this.openWorld = window.OpenWorld.create({
+      this.openWorld = catalog.create({
         state: initialState,
         onChange,
         onEvent: (type, detail) => {
           if (this.hooks.onOpenWorld) this.hooks.onOpenWorld(type, detail, this);
         },
         onError: () => {
-          if (uiController && uiController.save && this.openWorld) uiController.save.openWorld = this.openWorld.state;
+          if (uiController && uiController.save && this.openWorld) uiController.save[saveKey] = this.openWorld.state;
         },
       });
       this.openWorld.attach(this);
     }
-    for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
+    if (this.candyMeadowRun && this.openWorld) this.openWorld.populateFood(this);
+    else for (let i = 0; i < GameConfig.world.foodCount; i++) this._spawnFood();
     Effects.spawnRing(this.player.x, this.player.y, '#4fc9ff');
     const renderWorld = this.atlasWorld || region;
     this.hexPattern = Sprites.buildHexPattern(this.ctx, renderWorld.base, renderWorld.line);
@@ -1323,6 +1331,10 @@ class Game {
 
   /* ---------------- Update ---------------- */
   _update(dt, realDt = dt, notify = true) {
+    if (this.candyMeadowRun) {
+      this._updateCandyMeadow(dt, realDt, notify);
+      return;
+    }
     if (this.adventure) this.adventure.update(dt);
     this._applyAtlasBonuses();
     // A projectile can defeat the boss and open an evolution modal mid-tick.
@@ -1478,6 +1490,39 @@ class Game {
       this._lastAutoCheckpointAt = this.elapsed;
       this._requestCheckpoint('auto');
     }
+    if (notify && this.hooks.updateHud) this.hooks.updateHud(this);
+  }
+
+  _updateCandyMeadow(dt, realDt = dt, notify = true) {
+    const player = this.player;
+    if (this.paused) return;
+    if (player && player.alive) {
+      // Keep the same input path as the other local modes. In particular, the
+      // keyboard and pointer handlers only set an angle; something must apply
+      // that angle before Snake.step can move the player.
+      this._steerPlayer(dt);
+      this._recordTrace();
+      if (this.openWorld) this.openWorld.movePlayer(this, dt);
+      // Eating still grows the snake, but resources, quests and the boss are
+      // driven by the adventure controller rather than arena bot rules.
+      this._eatFood();
+      if (window.Effects) Effects.update(dt);
+      if (this.openWorld) this.openWorld.update(this, dt);
+      if (this.comboCount && this.elapsed - this._lastComboAt > this._comboWindow()) {
+        this.comboCount = 0;
+        this._comboPaid.clear();
+        this._goldenPaid.clear();
+        if (window.AudioSys) AudioSys.setComboLayer(0);
+      }
+    } else if (window.Effects) Effects.update(dt);
+    const CAM = GameConfig.camera;
+    const view = this._cameraView(player ? player.lengthSegs : 18);
+    const lambda = Math.min(1, dt * CAM.followLambda);
+    if (player) {
+      this.cam.x += (player.x - this.cam.x) * lambda;
+      this.cam.y += (player.y - this.cam.y) * lambda;
+    }
+    this.view = view;
     if (notify && this.hooks.updateHud) this.hooks.updateHud(this);
   }
 
