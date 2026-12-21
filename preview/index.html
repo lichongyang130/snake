@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SNAKE BLOOM · 启动页 / 主界面预览</title>
+<style>
+  @font-face {
+    font-family: "Fredoka";
+    src: url("../app/src/main/res/font/fredoka_semibold.ttf") format("truetype");
+    font-weight: 600;
+  }
+  @font-face {
+    font-family: "Fredoka";
+    src: url("../app/src/main/res/font/fredoka_regular.ttf") format("truetype");
+    font-weight: 400;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    font-family: "Fredoka", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: radial-gradient(120% 90% at 50% 0%, #f4f7ec 0%, #e6eede 45%, #d4e0c7 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 22px 12px 26px;
+  }
+  .stage { position: relative; width: 393px; height: 852px; }
+  .device {
+    position: absolute; top: 0; left: 0; width: 393px; height: 852px; border-radius: 44px;
+    background: #FFF7E7; overflow: hidden; transform-origin: top center;
+    box-shadow: 0 26px 60px rgba(43, 63, 33, .38), 0 0 0 10px #10150f, 0 0 0 12px #2a3326;
+  }
+  .screen { position: absolute; inset: 0; background: #FFF7E7; overflow: hidden; }
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .content {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    padding: 26px 14px 20px;
+  }
+
+  /* ---------- 顶部 HUD ---------- */
+  .hud { display: flex; align-items: center; gap: 8px; }
+  .card {
+    background: #FFF7E7; border: 2px solid #fff; border-radius: 999px;
+    box-shadow: 0 3px 8px rgba(91, 58, 27, .22);
+  }
+  .player { flex: 1; height: 54px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff;
+    object-fit: cover; flex: 0 0 auto;
+  }
+  .player .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .player .name { font-size: 16px; font-weight: 600; color: #5B3A1B; line-height: 18px; }
+  .player .row { display: flex; align-items: center; gap: 5px; }
+  .lvl {
+    background: #8FD64F; color: #fff; font-size: 10.5px; font-weight: 600;
+    padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  }
+  .bar {
+    flex: 1; height: 9px; border-radius: 999px; background: #F1DFB6;
+    border: 1px solid #fff; overflow: hidden;
+  }
+  .bar > i {
+    display: block; height: 100%; width: 55%; border-radius: 999px;
+    background: linear-gradient(180deg, #C6EE8F, #8FD64F);
+  }
+  .coins { height: 48px; display: flex; align-items: center; gap: 6px; padding: 0 5px 0 2px; }
+  .coins .num { font-size: 16px; font-weight: 600; color: #5B3A1B; }
+  .coin-ico { width: 38px; height: 38px; object-fit: contain; }
+  .plus {
+    width: 30px; height: 30px; border-radius: 9px; border: 1.5px solid #fff;
+    background: linear-gradient(180deg, #C6EE8F, #8FD64F);
+    color: #fff; font-size: 17px; font-weight: 700; line-height: 26px;
+    text-align: center; cursor: pointer; user-select: none;
+    box-shadow: 0 2px 4px rgba(78, 159, 46, .35);
+  }
+  .plus:active { transform: scale(.92); }
+
+  /* ---------- Logo ---------- */
+  .logo {
+    width: 76%; align-self: center; margin-top: 2px; object-fit: contain;
+    filter: drop-shadow(0 6px 10px rgba(60, 40, 10, .18));
+  }
+
+  /* ---------- 中部：角色 + 叶子 ---------- */
+  .mid { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; }
+  .leafwrap { position: relative; transform: translateY(var(--leaf-shift, 0px)); }
+  .mascot-slot { position: absolute; transform-origin: 50% 100%; }
+  .mascot {
+    display: block; width: 100%; transform-origin: 50% 100%;
+    filter: drop-shadow(0 10px 14px rgba(30, 60, 20, .22));
+  }
+  .play {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    cursor: pointer; filter: drop-shadow(0 10px 16px rgba(30, 60, 20, .28));
+  }
+  .play:active { transform: scale(.94); }
+
+  /* ---------- 底部按钮 ---------- */
+  .bottom { display: flex; gap: 10px; height: 62px; align-items: center; }
+  .bottom img {
+    flex: 1; min-width: 0; height: 100%; object-fit: contain; cursor: pointer;
+    filter: drop-shadow(0 6px 10px rgba(40, 30, 10, .22));
+  }
+  .bottom img:active { transform: scale(.95); }
+
+  /* ---------- 动效 ---------- */
+  .enter-logo { animation: logoIn 620ms cubic-bezier(.22,1.2,.36,1) both; }
+  .enter-leaf { animation: leafIn 700ms cubic-bezier(.22,1.3,.36,1) 90ms both; }
+  .enter-mascot { animation: mascotIn 760ms cubic-bezier(.22,1.2,.36,1) 60ms both; }
+  .enter-bottom { animation: bottomIn 520ms cubic-bezier(.33,1,.68,1) 180ms both; }
+  @keyframes logoIn { from { opacity: 0; transform: scale(.74); } to { opacity: 1; transform: scale(1); } }
+  @keyframes leafIn { from { opacity: 0; transform: scale(.8) rotate(0deg); } to { opacity: 1; transform: scale(1) rotate(-1.2deg); } }
+  @keyframes mascotIn { from { opacity: 0; transform: translateY(46px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes bottomIn { from { opacity: 0; transform: translateY(34px); } to { opacity: 1; transform: translateY(0); } }
+
+  .bob-a { animation: bobA 3.1s ease-in-out infinite alternate; }
+  .bob-b { animation: bobB 3.1s ease-in-out infinite alternate; }
+  @keyframes bobA { from { translate: 0 0; } to { translate: 0 -5px; } }
+  @keyframes bobB { from { translate: 0 0; } to { translate: 0 -3px; } }
+  .breathe { animation: breathe 2.2s ease-in-out infinite alternate; }
+  @keyframes breathe { from { transform: rotate(-2deg) scale(1); } to { transform: rotate(-0.5deg) scale(1.03); } }
+
+  /* ---------- 弹层 / toast ---------- */
+  .toast {
+    position: absolute; left: 16px; right: 16px; bottom: 92px;
+    background: #4a3524; color: #fff8ec; font-size: 13.5px;
+    padding: 12px 16px; border-radius: 14px; text-align: center;
+    box-shadow: 0 10px 24px rgba(0,0,0,.3); opacity: 0; transform: translateY(12px);
+    transition: all .28s cubic-bezier(.33,1,.68,1); pointer-events: none; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .scrim {
+    position: absolute; inset: 0; background: rgba(35, 25, 12, .42);
+    display: flex; align-items: center; justify-content: center; z-index: 30;
+    opacity: 0; pointer-events: none; transition: opacity .2s ease;
+  }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .dialog {
+    width: 84%; background: #FFF7E7; border-radius: 26px; padding: 20px 20px 12px;
+    box-shadow: 0 20px 40px rgba(0,0,0,.3); transform: scale(.94);
+    transition: transform .22s cubic-bezier(.22,1.2,.36,1);
+  }
+  .scrim.show .dialog { transform: scale(1); }
+  .dialog h3 { margin: 0 0 10px; font-size: 19px; color: #5B3A1B; }
+  .dialog p { margin: 0 0 8px; font-size: 13.5px; line-height: 20px; color: #8C6A45; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 15px; color: #5B3A1B; }
+  .sw {
+    width: 46px; height: 26px; border-radius: 999px; background: #E2CB9C; position: relative;
+    cursor: pointer; transition: background .2s;
+  }
+  .sw.on { background: #8FD64F; }
+  .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px;
+    border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  }
+  .sw.on::after { transform: translateX(20px); }
+  .ver { font-size: 10.5px; color: #8C6A45; margin-top: 8px; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; padding-top: 6px; }
+  .dialog button {
+    border: 0; background: transparent; font-family: inherit; font-size: 14px;
+    font-weight: 600; padding: 10px 12px; cursor: pointer; border-radius: 12px;
+  }
+  .b-green { color: #4E9F2E; } .b-gray { color: #8C6A45; }
+
+  /* 玩法占位页 */
+  .game {
+    position: absolute; inset: 0; z-index: 25; display: none;
+    background: linear-gradient(180deg, #E9F6D6, #FFF4DC);
+    flex-direction: column; align-items: center; justify-content: center;
+    padding: 0 28px; text-align: center;
+  }
+  .game.show { display: flex; animation: govIn .32s ease both; }
+  @keyframes govIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
+  .game img { height: 180px; }
+  .game h2 { font-size: 23px; color: #5B3A1B; margin: 18px 0 0; }
+  .game p { font-size: 13.5px; line-height: 20px; color: #8C6A45; margin: 12px 0 0; }
+  .game button {
+    margin-top: 28px; width: 70%; height: 48px; border-radius: 999px; border: 0;
+    background: #8FD64F; color: #fff; font-family: inherit; font-size: 15px; font-weight: 600;
+    box-shadow: 0 6px 14px rgba(78,159,46,.4); cursor: pointer;
+  }
+
+  .caption { font-size: 12.5px; color: #4d5a42; text-align: center; line-height: 19px; max-width: 520px; }
+  .caption b { color: #2f3d26; }
+  .hint { font-size: 11.5px; color: #6b7a5f; }
+  @media (max-width: 460px) { .caption { display: none; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="device" id="device">
+    <div class="screen">
+      <img class="bg" src="../app/src/main/res/drawable-nodpi/bg_home.webp" alt="" />
+
+      <div class="content">
+        <div class="hud">
+          <div class="card player">
+            <img class="avatar" src="../app/src/main/res/drawable-nodpi/ic_avatar_bloom.webp" alt="头像" />
+            <div class="meta">
+              <div class="name">Player</div>
+              <div class="row">
+                <span class="lvl">Lv. 3</span>
+                <span class="bar"><i></i></span>
+              </div>
+            </div>
+          </div>
+          <div class="card coins">
+            <img class="coin-ico" src="../app/src/main/res/drawable-nodpi/ic_coin_gold.webp" alt="金币" />
+            <span class="num" id="coinNum">1,250</span>
+            <div class="plus" id="plusBtn">+</div>
+          </div>
+        </div>
+
+        <img class="logo enter-logo" src="../app/src/main/res/drawable-nodpi/logo_home.webp" alt="Snake Bloom" />
+
+        <div class="mid" id="mid">
+          <div class="leafwrap" id="leafwrap">
+            <div class="mascot-slot enter-mascot" id="mascotSlot">
+              <img class="mascot breathe" id="mascot" src="../app/src/main/res/drawable-nodpi/mascot_home.webp" alt="角色" />
+            </div>
+            <img class="play enter-leaf bob-b" id="playBtn" src="../app/src/main/res/drawable-nodpi/btn_play.webp" alt="PLAY" />
+          </div>
+        </div>
+
+        <div class="bottom enter-bottom">
+          <img id="dailyBtn" src="../app/src/main/res/drawable-nodpi/btn_daily.webp" alt="每日挑战" />
+          <img id="settingsBtn" src="../app/src/main/res/drawable-nodpi/btn_settings.webp" alt="设置" />
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+
+      <!-- 设置弹窗 -->
+      <div class="scrim" id="settingsScrim">
+        <div class="dialog">
+          <h3>设置</h3>
+          <div class="switch-row"><span>音效</span><div class="sw on" data-sw></div></div>
+          <div class="switch-row"><span>震动反馈</span><div class="sw on" data-sw></div></div>
+          <div class="ver">版本 0.1.0</div>
+          <div class="actions"><button class="b-green" id="settingsClose">关闭</button></div>
+        </div>
+      </div>
+
+      <!-- 金币弹窗 -->
+      <div class="scrim" id="coinScrim">
+        <div class="dialog">
+          <h3>获取更多金币</h3>
+          <p>金币商店即将上线（此处可接 Google Play 结算 / 激励视频）。</p>
+          <div class="actions">
+            <button class="b-gray" id="coinCancel">关闭</button>
+            <button class="b-green" id="coinConfirm">+100</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 玩法占位 -->
+      <div class="game" id="gameScreen">
+        <img src="../app/src/main/res/drawable-nodpi/mascot_home.webp" alt="" />
+        <h2>贪吃蛇玩法正在生长</h2>
+        <p>启动页与主界面已完成，下一步接入：棋盘草坪、花瓣果实、滑动转向、积分与金币结算。</p>
+        <button id="gameBack">返回大厅</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="caption">
+  <b>浏览器预览</b>：与 <code>HomeScreen.kt</code> 使用同一套布局参数（叶子宽 = min(可用宽×0.94, 可用高×0.66/0.402)，角色宽 = 叶子宽×0.44），
+  素材、字体全部来自工程内真实资源。<br />
+  <span class="hint">点击 PLAY / 每日挑战 / 设置 / 金币加号都可用；缩放窗口可看不同比例下的自适应效果。</span>
+</div>
+
+<script>
+  // ---------- 与 Kotlin 完全一致的布局计算 ----------
+  const mid = document.getElementById('mid');
+  const wrap = document.getElementById('leafwrap');
+  const mascot = document.getElementById('mascotSlot');
+  const LEAF_ASPECT = 0.402;      // btn_play.webp = 1000 x 402
+  const MASCOT_ASPECT = 760 / 750;
+
+  function layout() {
+    const availW = mid.clientWidth;
+    const availH = mid.clientHeight;
+    const leafW = Math.min(availW * 0.96, (availH * 0.66) / LEAF_ASPECT);
+    const leafH = leafW * LEAF_ASPECT;
+    const mascotW = leafW * 0.44;
+    const mascotH = mascotW * MASCOT_ASPECT;
+
+    wrap.style.width = leafW + 'px';
+    wrap.style.height = leafH + 'px';
+    wrap.style.setProperty('--leaf-shift', (availH * 0.06) + 'px');
+
+    mascot.style.width = mascotW + 'px';
+    mascot.style.left = leafW * 0.02 + 'px';
+    mascot.style.top = (leafH * 0.58 - mascotH) + 'px';
+  }
+  new ResizeObserver(layout).observe(mid);
+  window.addEventListener('resize', layout);
+  layout();
+
+  // ---------- 设备整体缩放，保证一屏看全 ----------
+  const device = document.getElementById('device');
+  const stage = document.querySelector('.stage');
+  function fit() {
+    const maxH = window.innerHeight - 120;
+    const maxW = Math.min(window.innerWidth - 36, 470);
+    const s = Math.min(1, maxH / 852, maxW / 393);
+    device.style.transform = `scale(${s})`;
+    stage.style.width = 393 * s + 'px';
+    stage.style.height = 852 * s + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // ---------- 交互 ----------
+  const toast = document.getElementById('toast');
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  const settingsScrim = document.getElementById('settingsScrim');
+  const coinScrim = document.getElementById('coinScrim');
+  const gameScreen = document.getElementById('gameScreen');
+
+  document.getElementById('playBtn').addEventListener('click', () => gameScreen.classList.add('show'));
+  document.getElementById('gameBack').addEventListener('click', () => gameScreen.classList.remove('show'));
+  document.getElementById('dailyBtn').addEventListener('click', () => showToast('每日挑战正在开花中，敬请期待 🌸'));
+  document.getElementById('settingsBtn').addEventListener('click', () => settingsScrim.classList.add('show'));
+  document.getElementById('settingsClose').addEventListener('click', () => settingsScrim.classList.remove('show'));
+  document.getElementById('plusBtn').addEventListener('click', () => coinScrim.classList.add('show'));
+  document.getElementById('coinCancel').addEventListener('click', () => coinScrim.classList.remove('show'));
+
+  let coins = 1250;
+  document.getElementById('coinConfirm').addEventListener('click', () => {
+    coins += 100;
+    document.getElementById('coinNum').textContent = coins.toLocaleString('en-US');
+    coinScrim.classList.remove('show');
+  });
+
+  document.querySelectorAll('[data-sw]').forEach(sw => {
+    sw.addEventListener('click', () => sw.classList.toggle('on'));
+  });
+  [settingsScrim, coinScrim].forEach(scrim => {
+    scrim.addEventListener('click', e => { if (e.target === scrim) scrim.classList.remove('show'); });
+  });
+</script>
+</body>
+</html>

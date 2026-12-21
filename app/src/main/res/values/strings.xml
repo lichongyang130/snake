@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snake Bloom</string>
+
+    <!-- 主界面 -->
+    <string name="home_level_short">Lv. %1$d</string>
+    <string name="home_daily_soon">每日挑战正在开花中，敬请期待 🌸</string>
+    <string name="home_add_coins_soon">金币商店即将上线（此处可接 Google Play 结算 / 激励视频）</string>
+
+    <!-- 无障碍描述 -->
+    <string name="cd_logo">Snake Bloom 游戏标志</string>
+    <string name="cd_mascot">Bloom 角色：会发光的小青虫</string>
+    <string name="cd_avatar">玩家头像</string>
+    <string name="cd_play">开始游戏</string>
+    <string name="cd_daily">每日挑战</string>
+    <string name="cd_settings">设置</string>
+    <string name="cd_coin">金币</string>
+    <string name="cd_add_coins">获取更多金币</string>
+
+    <!-- 设置弹窗 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_sound">音效</string>
+    <string name="settings_haptics">震动反馈</string>
+    <string name="settings_version">版本 %1$s</string>
+    <string name="settings_close">关闭</string>
+
+    <!-- 玩法占位页 -->
+    <string name="game_stub_title">贪吃蛇玩法正在生长</string>
+    <string name="game_stub_body">启动页与主界面已完成，下一步接入：棋盘 SwingShader 草坪、花瓣果实、滑动转向、积分与金币结算。</string>
+    <string name="game_back">返回大厅</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统闪屏 / 启动页品牌符号：青绿圆盘 + 嫩叶 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#FF3FB6C9"
+        android:pathData="M54,16 C74.99,16 92,33.01 92,54 C92,74.99 74.99,92 54,92 C33.01,92 16,74.99 16,54 C16,33.01 33.01,16 54,16 Z" />
+
+    <path
+        android:fillColor="#FF9CDE5A"
+        android:pathData="M56,30 C70,34 78,48 72,62 C67,74 52,80 43,71 C35,63 36,49 45,41 C49,37 52,32 56,30 Z" />
+
+    <path
+        android:fillColor="#FF6FB53A"
+        android:pathData="M52,33 L50,74 L46,73 L48,33 Z" />
+
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M60,41 C66,44 68,51 65,57 C62,63 55,65 51,61 C58,61 63,55 63,48 C63,45 62,43 60,41 Z" />
+
+</vector>
