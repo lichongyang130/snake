@@ -92,9 +92,8 @@
     box-shadow:0 4px 0 #caa25f, 0 6px 10px rgba(0,0,0,.25);
     color:var(--brown-txt); font-weight:900; font-size:18px;
   }
-  .coin-pill .ic{width:34px; height:34px; display:flex; align-items:center; justify-content:center;
-    border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe98a,#f5b91c);
-    border:3px solid #fff; font-size:18px}
+  .coin-pill .ic{width:38px; height:38px; object-fit:contain; display:block;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
   .coin-pill .plus{
     width:30px; height:30px; border-radius:50%; border:0; cursor:pointer;
     background:linear-gradient(#9be84f,var(--green-dk)); color:#fff; font-size:20px; font-weight:900;
@@ -159,6 +158,27 @@
 
   .legend{font-size:12px; color:#86d6a8; margin-top:10px; line-height:1.7}
   .legend b{color:#ffd76a}
+
+  /* ---- image-backed buttons (real assets, text overlaid) ---- */
+  .btn-img{
+    font:inherit; font-weight:900; cursor:pointer; border:0; background:none;
+    padding:14px 34px; font-size:18px; letter-spacing:.5px; color:#fff;
+    text-shadow:0 2px 3px rgba(0,0,0,.45); position:relative; line-height:1;
+    background-size:100% 100%; background-repeat:no-repeat; transition:.1s;
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:170px; min-height:56px;
+  }
+  .btn-img:active{transform:translateY(4px) scale(.97)}
+  .btn-img.g{background-image:url('assets/button/btn-green-pill.png')}
+  .btn-img.w{background-image:url('assets/button/btn-wood.png')}
+  .btn-img.c{background-image:url('assets/button/btn-cream.png'); color:#7a4318; text-shadow:0 1px 0 rgba(255,255,255,.6)}
+  .btn-img.b{background-image:url('assets/button/btn-blue.png')}
+  .btn-img.o{background-image:url('assets/button/btn-orange.png')}
+  .btn-img.p{background-image:url('assets/button/btn-purple.png')}
+  .btn-img.round{
+    min-width:0; min-height:0; width:56px; height:56px; padding:0; border-radius:50%;
+    background-image:url('assets/button/btn-round-back.png');
+  }
 </style>
 </head>
 <body>
@@ -192,15 +212,15 @@
           <div class="meta">Player<br><span class="lv">Lv. 3</span></div>
         </div>
         <div class="coin-pill">
-          <span class="ic">🍃</span><span>1,250</span><button class="plus">+</button>
+          <img class="ic" src="assets/icon/icon-coin.png" alt="coin"><span>1,250</span><button class="plus">+</button>
         </div>
         <div class="logo"><img src="assets/logo/logo-main.png" alt="Snake Bloom"></div>
         <button class="leaf-play">PLAY</button>
         <div class="bottom-bar">
-          <button class="btn btn-blue">📅 DAILY</button>
-          <button class="btn btn-cream">⚙ SETTINGS</button>
+          <button class="btn-img b">📅 DAILY</button>
+          <button class="btn-img c">⚙ SETTINGS</button>
         </div>
-        <div class="hint">bg: bg-greenhouse · logo: logo-main · 其余为 CSS 占位</div>
+        <div class="hint">bg: bg-greenhouse · logo: logo-main · 按钮: btn-blue / btn-cream（真实资产）</div>
       </div>
 
       <div class="stage" id="stageForest" style="background-image:url('assets/background/bg-forest-day.png')">
@@ -209,7 +229,7 @@
           <div class="meta">Score: <span id="demoScore">1,250</span><br><span class="lv">Classic</span></div>
         </div>
         <div class="coin-pill">
-          <span class="ic">🍃</span><span id="demoCoin">580</span><button class="plus">+</button>
+          <img class="ic" src="assets/icon/icon-coin.png" alt="coin"><span id="demoCoin">580</span><button class="plus">+</button>
         </div>
         <button class="btn btn-round" style="position:absolute; right:2%; top:3%" id="btnPause">⏸</button>
         <button class="btn btn-green" style="position:absolute; right:3%; bottom:6%; width:110px; height:110px; border-radius:50%; padding:0; font-size:20px">BOOST</button>
@@ -217,8 +237,8 @@
       </div>
     </div>
     <p class="legend">
-      ✅ 已接入：<b>2 张背景 + Logo</b>。⏸ 暂停按钮点击会弹出暂停面板（纯 CSS），验证交互链路。<br>
-      ⏳ 下一批生图补齐：按钮/面板/图标/角色 → 补一张自动换一张，无需改 HTML。
+      ✅ 已接入：<b>2 背景 + Logo + 8 按钮 + 2 面板 + 10 图标（真实资产）</b>。HUD 金币已换 icon-coin，暂停面板按钮为生图资产 + HTML 文字叠加。<br>
+      ⏳ 下一批生图：剩余图标（宝箱/徽章/排行）→ 角色 → 剩余背景 → 标题。
     </p>
 
     <h2>暂停面板（交互示例）</h2>
@@ -227,10 +247,10 @@
         <div id="pauseOverlay" style="position:absolute; inset:0; background:rgba(10,30,20,.55); display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px">
           <div class="panel-cream" style="padding:26px 40px; text-align:center; min-width:320px">
             <div style="font-size:26px; font-weight:900; margin-bottom:14px">⏸ Paused</div>
-            <div style="display:flex; flex-direction:column; gap:10px">
-              <button class="btn btn-green" data-close>Resume</button>
-              <button class="btn btn-wood" data-close>Restart</button>
-              <button class="btn btn-cream" data-close>Home</button>
+            <div style="display:flex; flex-direction:column; gap:10px; align-items:center">
+              <button class="btn-img g" data-close>Resume</button>
+              <button class="btn-img w" data-close>Restart</button>
+              <button class="btn-img c" data-close>Home</button>
             </div>
           </div>
         </div>
