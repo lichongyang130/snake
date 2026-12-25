@@ -179,6 +179,135 @@
     min-width:0; min-height:0; width:56px; height:56px; padding:0; border-radius:50%;
     background-image:url('assets/button/btn-round-back.png');
   }
+  .btn-img.small{min-width:110px; min-height:44px; padding:8px 20px; font-size:15px}
+
+  /* ---- HUD composed from real assets ---- */
+  .hud-player{position:absolute; left:2%; top:3%; width:200px; height:64px}
+  .hud-player > img{position:absolute; inset:0; width:100%; height:100%}
+  .hud-player-inner{position:absolute; inset:0; display:flex; align-items:center; gap:7px; padding:6px 10px 6px 62px}
+  .hud-player-inner .ava{position:absolute; left:8px; top:50%; transform:translateY(-50%); width:48px; height:48px; object-fit:contain}
+  .hud-player-inner .meta{color:#7a4318; font-weight:800; font-size:13px; line-height:1.2}
+  .hud-player-inner .lv{font-size:10px; background:#8ee04f; color:#fff; border-radius:8px; padding:1px 7px; display:inline-block}
+  .hud-coin{position:absolute; right:2%; top:3%; width:190px; height:56px}
+  .hud-coin > img{position:absolute; inset:0; width:100%; height:100%}
+  .hud-coin-inner{position:absolute; inset:0; display:flex; align-items:center; gap:6px; padding:6px 8px 6px 14px}
+  .hud-coin-inner img{width:36px; height:36px; object-fit:contain}
+  .hud-coin-inner span{color:#7a4318; font-weight:900; font-size:17px; flex:1}
+  .hud-coin-inner .plus{
+    width:30px; height:30px; border-radius:50%; border:0; cursor:pointer;
+    background:linear-gradient(#9be84f,#5aad10); color:#fff; font-size:20px; font-weight:900;
+    box-shadow:0 3px 0 #3f7d0b;
+  }
+  .hud-coin-inner .plus:active{transform:translateY(2px); box-shadow:0 1px 0 #3f7d0b}
+
+  /* round pause button from asset */
+  .round-btn{
+    position:absolute; right:2%; top:3%; width:56px; height:56px; padding:0; border:0;
+    background:none; cursor:pointer; transition:.1s;
+  }
+  .round-btn img{width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))}
+  .round-btn:active{transform:translateY(3px) scale(.96)}
+
+  /* leaf PLAY from asset */
+  .leaf-btn{
+    position:absolute; left:50%; bottom:15%; transform:translateX(-50%);
+    border:0; background:none; cursor:pointer; padding:0; transition:.1s;
+    width:300px; height:130px;
+  }
+  .leaf-btn img{width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 10px 14px rgba(0,0,0,.35))}
+  .leaf-btn span{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:38px; font-weight:900; letter-spacing:4px;
+    text-shadow:0 3px 0 #3f7d0b, 0 5px 8px rgba(0,0,0,.35);
+    padding-top:8px;
+  }
+  .leaf-btn:active{transform:translateX(-50%) translateY(5px) scale(.98)}
+
+  /* BOOST = green pill asset */
+  .boost-btn{
+    position:absolute; right:3%; bottom:6%; width:150px; height:64px;
+    border:0; background:none; cursor:pointer; padding:0; transition:.1s;
+  }
+  .boost-btn img{width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+  .boost-btn span{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:20px; font-weight:900; letter-spacing:1px;
+    text-shadow:0 2px 3px rgba(0,0,0,.4); padding-bottom:4px;
+  }
+  .boost-btn:active{transform:translateY(4px) scale(.97)}
+
+  /* mascot on menu */
+  .char-menu{
+    position:absolute; left:6%; bottom:8%; height:46%; object-fit:contain;
+    filter:drop-shadow(0 8px 12px rgba(0,0,0,.3));
+  }
+
+  /* ---- victory screen ---- */
+  .title-img{
+    position:absolute; left:50%; top:5%; transform:translateX(-50%);
+    width:40%; max-height:22%; object-fit:contain;
+    filter:drop-shadow(0 6px 8px rgba(0,0,0,.3));
+  }
+  .stars-row{position:absolute; left:50%; top:26%; transform:translateX(-50%); display:flex; gap:10px; align-items:center}
+  .stars-row img{width:52px; object-fit:contain; filter:drop-shadow(0 4px 5px rgba(0,0,0,.3))}
+  .stars-row img.big{width:66px}
+  .victory-panel{position:absolute; left:5%; top:40%; width:34%; height:34%}
+  .panel-bg{position:absolute; inset:0; width:100%; height:100%}
+  .victory-stats{
+    position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center;
+    gap:6px; padding:8% 10%; color:#7a4318; font-weight:800; font-size:15px;
+  }
+  .victory-stats .row{display:flex; align-items:center; gap:6px}
+  .victory-stats .row img{width:22px; height:22px; object-fit:contain}
+  .char-victory{
+    position:absolute; left:44%; bottom:14%; height:52%; object-fit:contain;
+    filter:drop-shadow(0 8px 12px rgba(0,0,0,.3));
+  }
+  .trophy{
+    position:absolute; left:66%; bottom:18%; width:11%;
+    filter:drop-shadow(0 6px 8px rgba(0,0,0,.3));
+  }
+
+  /* ---- pause box ---- */
+  .pause-box{position:relative; width:360px; height:92%}
+  .pause-inner{
+    position:absolute; inset:9% 12% 8%; display:flex; flex-direction:column;
+    align-items:center; gap:8px; color:#7a4318;
+  }
+  .pause-title{width:70%; max-height:64px; object-fit:contain; margin-bottom:2px}
+  .pause-score{font-weight:800; font-size:14px; margin-bottom:4px}
+  .pause-box .btn-img{min-width:180px; min-height:46px; padding:10px 24px; font-size:16px}
+  .toggle-row{
+    display:flex; align-items:center; justify-content:space-between; width:80%;
+    background:rgba(255,255,255,.55); border-radius:14px; padding:4px 12px;
+    font-weight:800; font-size:13px;
+  }
+  .toggle-row span{display:flex; align-items:center; gap:6px}
+  .toggle-row span img{width:20px; height:20px; object-fit:contain}
+  .toggle-row .tg{width:52px; height:28px; object-fit:contain}
+
+  /* ---- tasks ---- */
+  .tasks-panel{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:78%; height:80%}
+  .tasks-inner{
+    position:absolute; inset:10% 8%; display:flex; flex-direction:column; gap:10px; justify-content:center;
+  }
+  .task-row{
+    display:flex; align-items:center; gap:12px;
+    background:rgba(255,250,235,.92); border:3px solid #fff; border-radius:18px;
+    padding:8px 14px; box-shadow:0 4px 0 #caa25f;
+  }
+  .task-row .ic{width:42px; height:42px; object-fit:contain}
+  .task-mid{flex:1}
+  .task-name{font-weight:800; color:#7a4318; font-size:14px; margin-bottom:5px}
+  .bar-track{
+    position:relative; height:22px; border-radius:12px; overflow:hidden;
+    background:#8a5a2b; border:2px solid #fff5d8;
+  }
+  .bar-track .bar-fill{position:absolute; left:0; top:0; height:100%; object-fit:fill}
+  .bar-track span{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:12px; font-weight:900; text-shadow:0 1px 2px rgba(0,0,0,.5);
+  }
 </style>
 </head>
 <body>
@@ -204,58 +333,164 @@
 <main>
   <!-- ============ SCREEN PREVIEW ============ -->
   <section id="tab-screens" class="on">
-    <h2>主菜单（用已生成资产拼装 · 按钮为 CSS 占位，生图补上后自动替换）</h2>
+    <h2>主菜单（全部真实资产拼装）</h2>
     <div class="stage-wrap">
       <div class="stage" id="stageMain" style="background-image:url('assets/background/bg-greenhouse.png')">
-        <div class="player-card">
-          <div class="ava">🐛</div>
-          <div class="meta">Player<br><span class="lv">Lv. 3</span></div>
+        <!-- HUD 玩家卡 -->
+        <div class="hud-player">
+          <img src="assets/panel/hud-player-card.png" alt="player card">
+          <div class="hud-player-inner">
+            <img class="ava" src="assets/character/char-main.png" alt="avatar">
+            <div class="meta">Player<br><span class="lv">Lv. 3</span></div>
+          </div>
         </div>
-        <div class="coin-pill">
-          <img class="ic" src="assets/icon/icon-coin.png" alt="coin"><span>1,250</span><button class="plus">+</button>
+        <!-- HUD 金币条 -->
+        <div class="hud-coin">
+          <img src="assets/panel/hud-coin-counter.png" alt="coin counter">
+          <div class="hud-coin-inner">
+            <img src="assets/icon/icon-coin.png" alt="coin"><span>1,250</span><button class="plus">+</button>
+          </div>
         </div>
         <div class="logo"><img src="assets/logo/logo-main.png" alt="Snake Bloom"></div>
-        <button class="leaf-play">PLAY</button>
+        <img class="char-menu" src="assets/character/char-main.png" alt="mascot">
+        <button class="leaf-btn">
+          <img src="assets/button/btn-big-leaf.png" alt="play"><span>PLAY</span>
+        </button>
         <div class="bottom-bar">
           <button class="btn-img b">📅 DAILY</button>
           <button class="btn-img c">⚙ SETTINGS</button>
         </div>
-        <div class="hint">bg: bg-greenhouse · logo: logo-main · 按钮: btn-blue / btn-cream（真实资产）</div>
+        <div class="hint">bg-greenhouse · logo-main · hud-player-card · hud-coin-counter · btn-big-leaf · char-main · btn-blue · btn-cream</div>
       </div>
 
       <div class="stage" id="stageForest" style="background-image:url('assets/background/bg-forest-day.png')">
-        <div class="player-card">
-          <div class="ava">🐛</div>
-          <div class="meta">Score: <span id="demoScore">1,250</span><br><span class="lv">Classic</span></div>
+        <div class="hud-player">
+          <img src="assets/panel/hud-player-card.png" alt="player card">
+          <div class="hud-player-inner">
+            <img class="ava" src="assets/character/char-main.png" alt="avatar">
+            <div class="meta">Score: <span id="demoScore">1,250</span><br><span class="lv">Classic</span></div>
+          </div>
         </div>
-        <div class="coin-pill">
-          <img class="ic" src="assets/icon/icon-coin.png" alt="coin"><span id="demoCoin">580</span><button class="plus">+</button>
+        <div class="hud-coin">
+          <img src="assets/panel/hud-coin-counter.png" alt="coin counter">
+          <div class="hud-coin-inner">
+            <img src="assets/icon/icon-coin.png" alt="coin"><span id="demoCoin">580</span><button class="plus">+</button>
+          </div>
         </div>
-        <button class="btn btn-round" style="position:absolute; right:2%; top:3%" id="btnPause">⏸</button>
-        <button class="btn btn-green" style="position:absolute; right:3%; bottom:6%; width:110px; height:110px; border-radius:50%; padding:0; font-size:20px">BOOST</button>
-        <div class="hint">bg: bg-forest-day · 游戏内 HUD 占位</div>
+        <button class="round-btn" id="btnPause" title="pause"><img src="assets/button/btn-round-pause.png" alt="pause"></button>
+        <button class="boost-btn"><img src="assets/button/btn-green-pill.png" alt="boost"><span>BOOST</span></button>
+        <div class="hint">bg-forest-day · hud 卡片 · btn-round-pause · btn-green-pill（BOOST）</div>
       </div>
     </div>
     <p class="legend">
-      ✅ 已接入：<b>2 背景 + Logo + 8 按钮 + 2 面板 + 10 图标（真实资产）</b>。HUD 金币已换 icon-coin，暂停面板按钮为生图资产 + HTML 文字叠加。<br>
-      ⏳ 下一批生图：剩余图标（宝箱/徽章/排行）→ 角色 → 剩余背景 → 标题。
+      ✅ <b>112/112 资产全部完成</b>，三个预览界面均使用真实生图资产拼装，文字由 HTML 叠加。<br>
+      ⏸ 点击游戏 HUD 右上暂停键可打开暂停面板；金币 + 号可点击累加。
     </p>
+
+    <h2>胜利界面（真实资产）</h2>
+    <div class="stage-wrap">
+      <div class="stage" id="stageVictory" style="background-image:url('assets/background/bg-party-garden.png')">
+        <img class="title-img" src="assets/title/title-victory.png" alt="Victory">
+        <div class="stars-row">
+          <img src="assets/icon/icon-star.png" alt="star">
+          <img src="assets/icon/icon-star.png" alt="star" class="big">
+          <img src="assets/icon/icon-star.png" alt="star">
+        </div>
+        <div class="victory-panel">
+          <img class="panel-bg" src="assets/panel/card-cream.png" alt="panel">
+          <div class="victory-stats">
+            <div>Score: <b>12,350</b></div>
+            <div>Best: <b>12,350</b></div>
+            <div class="row"><img src="assets/icon/icon-apple.png" alt="apple"> 42
+              <img src="assets/icon/icon-coin.png" alt="coin"> 580</div>
+          </div>
+        </div>
+        <img class="char-victory" src="assets/character/char-trophy.png" alt="winner">
+        <img class="trophy" src="assets/icon/icon-trophy.png" alt="trophy">
+        <div class="bottom-bar">
+          <button class="btn-img g">Play Again</button>
+          <button class="btn-img w">Home</button>
+        </div>
+        <div class="hint">bg-party-garden · title-victory · char-trophy · icon-star/apple/coin/trophy · card-cream</div>
+      </div>
+    </div>
 
     <h2>暂停面板（交互示例）</h2>
     <div class="stage-wrap">
       <div class="stage" id="stagePause" style="background-image:url('assets/background/bg-forest-day.png')">
         <div id="pauseOverlay" style="position:absolute; inset:0; background:rgba(10,30,20,.55); display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px">
-          <div class="panel-cream" style="padding:26px 40px; text-align:center; min-width:320px">
-            <div style="font-size:26px; font-weight:900; margin-bottom:14px">⏸ Paused</div>
-            <div style="display:flex; flex-direction:column; gap:10px; align-items:center">
-              <button class="btn-img g" data-close>Resume</button>
-              <button class="btn-img w" data-close>Restart</button>
-              <button class="btn-img c" data-close>Home</button>
+          <div class="pause-box">
+            <img class="panel-bg" src="assets/panel/panel-wood-frame.png" alt="panel">
+            <div class="pause-inner">
+              <img class="pause-title" src="assets/title/title-paused.png" alt="Paused">
+              <div class="pause-score">Current Score: <b>1,250</b></div>
+              <div style="display:flex; flex-direction:column; gap:10px; align-items:center">
+                <button class="btn-img g" data-close>Resume</button>
+                <button class="btn-img w" data-close>Restart</button>
+                <button class="btn-img c" data-close>Home</button>
+              </div>
+              <div class="toggle-row">
+                <span><img src="assets/icon/icon-megaphone.png" alt="sound"> Sound</span>
+                <img class="tg" src="assets/widget/toggle-on.png" alt="on">
+              </div>
+              <div class="toggle-row">
+                <span><img src="assets/icon/icon-scroll.png" alt="music"> Music</span>
+                <img class="tg" src="assets/widget/toggle-on.png" alt="on">
+              </div>
+              <div class="toggle-row">
+                <span><img src="assets/icon/icon-gamepad.png" alt="vibration"> Vibration</span>
+                <img class="tg" src="assets/widget/toggle-off.png" alt="off">
+              </div>
             </div>
           </div>
         </div>
-        <button class="btn btn-round" style="position:absolute; right:2%; top:3%" id="btnPause2">⏸</button>
-        <div class="hint">点击右上 ⏸ 打开/关闭暂停面板</div>
+        <button class="round-btn" id="btnPause2" style="position:absolute; right:2%; top:3%" title="pause"><img src="assets/button/btn-round-pause.png" alt="pause"></button>
+        <div class="hint">panel-wood-frame · title-paused · toggle-on/off · 按钮真实资产</div>
+      </div>
+    </div>
+
+    <h2>任务行 + 进度条（真实控件）</h2>
+    <div class="stage-wrap">
+      <div class="stage" id="stageTasks" style="background-image:url('assets/background/bg-sunflower-garden.png')">
+        <div class="tasks-panel">
+          <img class="panel-bg" src="assets/panel/panel-wood-frame.png" alt="panel">
+          <div class="tasks-inner">
+            <div class="task-row">
+              <img class="ic" src="assets/icon/icon-apple.png" alt="apple">
+              <div class="task-mid">
+                <div class="task-name">Eat 20 apples</div>
+                <div class="bar-track">
+                  <img class="bar-fill" style="width:70%" src="assets/widget/bar-green-fill.png" alt="">
+                  <span>14 / 20</span>
+                </div>
+              </div>
+              <button class="btn-img g small">GO</button>
+            </div>
+            <div class="task-row">
+              <img class="ic" src="assets/icon/icon-trophy.png" alt="trophy">
+              <div class="task-mid">
+                <div class="task-name">Score 5,000 in one game</div>
+                <div class="bar-track">
+                  <img class="bar-fill" style="width:100%" src="assets/widget/bar-green-fill.png" alt="">
+                  <span>5,000 / 5,000</span>
+                </div>
+              </div>
+              <button class="btn-img b small">Claim</button>
+            </div>
+            <div class="task-row">
+              <img class="ic" src="assets/icon/icon-star.png" alt="star">
+              <div class="task-mid">
+                <div class="task-name">Collect 10 stars</div>
+                <div class="bar-track">
+                  <img class="bar-fill" style="width:60%" src="assets/widget/bar-orange-fill.png" alt="">
+                  <span>6 / 10</span>
+                </div>
+              </div>
+              <button class="btn-img g small">GO</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint">bg-sunflower-garden · panel-wood-frame · bar-green/orange-fill · icon-apple/trophy/star · 按钮资产</div>
       </div>
     </div>
   </section>
@@ -278,7 +513,7 @@ const CATALOG = {
   logo:["logo-main"],
   button:["btn-green-pill","btn-wood","btn-cream","btn-blue","btn-orange","btn-purple","btn-round-back","btn-round-close","btn-round-pause","btn-big-leaf","btn-price-orange"],
   panel:["panel-cream","panel-wood-frame","card-cream","row-white","tab-active-green","tab-inactive-wood","hud-player-card","hud-coin-counter","hud-gem-counter","banner-ribbon"],
-  widget:["bar-green","bar-orange","bar-blue","toggle-on","toggle-off","slider-settings","badge-red","badge-hot","progress-ring"],
+  widget:["bar-green","bar-green-fill","bar-orange-fill","bar-blue-fill","toggle-on","toggle-off","slider-settings","badge-red","badge-hot","progress-ring"],
   icon:["icon-coin","icon-gem-blue","icon-gem-pink","icon-apple","icon-star","icon-trophy","icon-crown","icon-key","icon-gift","icon-chest-silver","icon-chest-gold","icon-chest-rainbow","icon-lock","icon-heart","icon-shield","icon-magnet","icon-speed-potion","icon-clock","icon-calendar","icon-mail","icon-megaphone","icon-gear","icon-cart","icon-rocket","icon-video","icon-check","icon-gamepad","icon-compass","icon-scroll","icon-backpack","icon-flower","icon-seed","medal-bronze","medal-silver","medal-gold","rank-1","rank-2","rank-3"],
   character:["char-main","char-sit","char-trophy","char-clipboard","char-gift","char-key","char-bags","char-cart","skin-pink","skin-orange","skin-green","skin-gold","skin-rainbow","skin-purple","skin-crystal"],
   title:["title-victory","title-paused","title-revive"]
@@ -342,16 +577,16 @@ document.querySelectorAll("#pauseOverlay [data-close]").forEach(b=>b.addEventLis
   document.getElementById("pauseOverlay").style.display="none";
 }));
 document.getElementById("btnPause").addEventListener("click", ()=>{
-  document.querySelector('[data-tab="screens"]').click();
   document.getElementById("stagePause").scrollIntoView({behavior:"smooth", block:"center"});
   document.getElementById("pauseOverlay").style.display="flex";
 });
 
 // live counters (demo juice)
 let coins = 580;
-document.querySelectorAll(".coin-pill .plus").forEach(b=>b.addEventListener("click", ()=>{
+document.querySelectorAll(".hud-coin-inner .plus").forEach(b=>b.addEventListener("click", ()=>{
   coins += 100;
-  document.getElementById("demoCoin").textContent = coins.toLocaleString();
+  const el = document.getElementById("demoCoin");
+  if(el) el.textContent = coins.toLocaleString();
 }));
 
 // boot
