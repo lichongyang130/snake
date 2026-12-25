@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snake Bloom · UI 元素库 Demo</title>
+<style>
+  :root{
+    --cream:#fff6e3; --cream2:#ffe9c2; --wood:#a9713c; --wood-dk:#7a4a1f;
+    --green:#7ed321; --green-dk:#5aad10; --brown-txt:#7a4318;
+    --blue:#38b6ff; --orange:#ffb52e; --pink:#ff7eb6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Arial Rounded MT Bold","Trebuchet MS","Microsoft YaHei",sans-serif;
+    background:#173a2a; color:#fff; min-height:100vh;
+  }
+  header{
+    position:sticky; top:0; z-index:50;
+    background:linear-gradient(#1f4d38,#173a2a);
+    border-bottom:3px solid #2f6b4f;
+    padding:14px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+  }
+  header img{height:44px; filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
+  header h1{font-size:18px; letter-spacing:.5px}
+  header .count{margin-left:auto; background:#0f2b1f; padding:6px 14px; border-radius:20px; font-size:13px; color:#8fe0b0}
+  nav{display:flex; gap:8px; padding:12px 20px 0; flex-wrap:wrap}
+  nav button{
+    font:inherit; font-weight:700; font-size:14px; cursor:pointer;
+    border:0; border-radius:14px; padding:9px 18px;
+    background:linear-gradient(#3a7d5c,#2a5f45); color:#d7ffe9;
+    box-shadow:0 3px 0 #1b4632; transition:.12s;
+  }
+  nav button:hover{filter:brightness(1.12)}
+  nav button.on{background:linear-gradient(#8ee04f,var(--green-dk)); color:#fff; box-shadow:0 3px 0 #3f7d0b}
+  main{padding:18px 20px 60px}
+  section{display:none}
+  section.on{display:block}
+  h2{font-size:16px; margin:22px 0 12px; color:#a9f0c4; letter-spacing:.5px}
+  h2:first-child{margin-top:6px}
+
+  /* ---- asset gallery ---- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px}
+  .cell{
+    background:#fff; border-radius:16px; padding:10px;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    box-shadow:0 4px 10px rgba(0,0,0,.3);
+  }
+  .cell .ph{
+    width:100%; height:96px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    background:repeating-conic-gradient(#eef3ef 0% 25%, #ffffff 0% 50%) 0 0/22px 22px;
+    overflow:hidden;
+  }
+  .cell .ph img{max-width:96%; max-height:92px; object-fit:contain}
+  .cell .ph.bg img{width:100%; height:100%; object-fit:cover}
+  .cell .name{font-size:11px; color:#555; font-weight:700; text-align:center; word-break:break-all}
+  .cell .miss{font-size:11px; color:#c0392b; font-weight:700}
+
+  /* ---- screen preview ---- */
+  .stage-wrap{display:flex; gap:18px; flex-wrap:wrap}
+  .stage{
+    position:relative; width:880px; max-width:100%; aspect-ratio:16/9;
+    border-radius:20px; overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+    background:#87ceeb center/cover no-repeat;
+    font-size:14px;
+  }
+  .stage .hint{
+    position:absolute; inset:auto 0 6px 0; text-align:center;
+    font-size:11px; color:rgba(255,255,255,.85); text-shadow:0 1px 3px #000;
+    pointer-events:none;
+  }
+  /* HUD */
+  .player-card{
+    position:absolute; left:2%; top:3%; display:flex; align-items:center; gap:8px;
+    background:linear-gradient(var(--cream),var(--cream2));
+    border:3px solid #fff; border-radius:40px; padding:5px 14px 5px 5px;
+    box-shadow:0 4px 0 #caa25f, 0 6px 10px rgba(0,0,0,.25);
+  }
+  .player-card .ava{
+    width:44px; height:44px; border-radius:50%; border:3px solid #fff;
+    background:radial-gradient(circle at 35% 30%,#9be7ff,#28b6e8);
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+  }
+  .player-card .meta{color:var(--brown-txt); font-weight:800; line-height:1.15}
+  .player-card .lv{font-size:11px; background:#8ee04f; color:#fff; border-radius:8px; padding:1px 7px; display:inline-block}
+  .coin-pill{
+    position:absolute; right:2%; top:3%; display:flex; align-items:center; gap:8px;
+    background:linear-gradient(var(--cream),var(--cream2));
+    border:3px solid #fff; border-radius:40px; padding:5px 8px 5px 12px;
+    box-shadow:0 4px 0 #caa25f, 0 6px 10px rgba(0,0,0,.25);
+    color:var(--brown-txt); font-weight:900; font-size:18px;
+  }
+  .coin-pill .ic{width:34px; height:34px; display:flex; align-items:center; justify-content:center;
+    border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe98a,#f5b91c);
+    border:3px solid #fff; font-size:18px}
+  .coin-pill .plus{
+    width:30px; height:30px; border-radius:50%; border:0; cursor:pointer;
+    background:linear-gradient(#9be84f,var(--green-dk)); color:#fff; font-size:20px; font-weight:900;
+    box-shadow:0 3px 0 #3f7d0b;
+  }
+  .coin-pill .plus:active{transform:translateY(2px); box-shadow:0 1px 0 #3f7d0b}
+
+  /* Logo */
+  .logo{position:absolute; left:50%; top:4%; transform:translateX(-50%); width:34%;}
+  .logo img{width:100%; filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+
+  /* buttons (CSS fallback until assets arrive) */
+  .btn{
+    font:inherit; font-weight:900; cursor:pointer; border:0; color:#fff;
+    border-radius:999px; padding:12px 30px; font-size:18px; letter-spacing:.5px;
+    text-shadow:0 2px 2px rgba(0,0,0,.3); transition:.1s;
+    position:relative;
+  }
+  .btn:active{transform:translateY(4px) scale(.97)}
+  .btn-green{background:linear-gradient(#a4ef54,var(--green) 45%,var(--green-dk)); box-shadow:0 6px 0 #3f7d0b, 0 0 18px rgba(160,240,80,.55); border:3px solid #eaffd0}
+  .btn-wood{background:linear-gradient(#c9975d,var(--wood) 50%,var(--wood-dk)); box-shadow:0 6px 0 #5b3513; border:3px solid #f3dcb8}
+  .btn-cream{background:linear-gradient(#fffdf4,var(--cream2)); color:var(--brown-txt); box-shadow:0 6px 0 #c9a05c; border:3px solid #fff}
+  .btn-orange{background:linear-gradient(#ffd76a,var(--orange) 50%,#f08c00); box-shadow:0 6px 0 #c96e00; border:3px solid #fff3cf}
+  .btn-blue{background:linear-gradient(#7fd4ff,var(--blue) 50%,#1a8fe0); box-shadow:0 6px 0 #146fb3; border:3px solid #e3f6ff}
+  .btn-round{
+    width:56px; height:56px; padding:0; border-radius:50%;
+    background:linear-gradient(#fffdf4,var(--cream2)); color:var(--wood-dk);
+    box-shadow:0 5px 0 #c9a05c; border:3px solid #fff; font-size:24px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* big leaf PLAY button */
+  .leaf-play{
+    position:absolute; left:50%; bottom:16%; transform:translateX(-50%);
+    width:300px; height:120px; border:0; cursor:pointer;
+    background:radial-gradient(ellipse at 50% 35%,#b7f35a,#6cc41c 70%,#4f9c10);
+    border-radius:10% 90% 10% 90% / 30% 40% 60% 70%;
+    box-shadow:0 10px 0 #3f7d0b, 0 14px 24px rgba(0,0,0,.35), inset 0 6px 12px rgba(255,255,255,.5);
+    color:#fff; font-size:40px; font-weight:900; letter-spacing:4px;
+    text-shadow:0 3px 0 #3f7d0b, 0 5px 8px rgba(0,0,0,.3);
+    transition:.1s;
+  }
+  .leaf-play:active{transform:translateX(-50%) translateY(5px) scale(.98)}
+  .leaf-play::before{
+    content:""; position:absolute; top:-14px; left:50%; transform:translateX(-50%) rotate(-18deg);
+    width:36px; height:22px; background:linear-gradient(#9be84f,#5aad10);
+    border-radius:0 100% 0 100%;
+  }
+
+  .bottom-bar{
+    position:absolute; left:50%; bottom:3%; transform:translateX(-50%);
+    display:flex; gap:16px;
+  }
+
+  /* CSS panel fallback */
+  .panel-cream{
+    background:linear-gradient(var(--cream),var(--cream2));
+    border:4px solid #fff; border-radius:26px;
+    box-shadow:0 7px 0 #caa25f, 0 10px 20px rgba(0,0,0,.3);
+    color:var(--brown-txt);
+  }
+
+  .legend{font-size:12px; color:#86d6a8; margin-top:10px; line-height:1.7}
+  .legend b{color:#ffd76a}
+</style>
+</head>
+<body>
+
+<header>
+  <img id="hdLogo" alt="Snake Bloom" src="assets/logo/logo-main.png">
+  <h1>UI 元素库 · 拆解自 43 张概念图</h1>
+  <span class="count" id="assetCount">加载中…</span>
+</header>
+
+<nav id="nav">
+  <button class="on" data-tab="screens">界面拼装预览</button>
+  <button data-tab="background">背景</button>
+  <button data-tab="logo">Logo</button>
+  <button data-tab="button">按钮</button>
+  <button data-tab="panel">面板</button>
+  <button data-tab="widget">控件</button>
+  <button data-tab="icon">图标</button>
+  <button data-tab="character">角色</button>
+  <button data-tab="title">标题</button>
+</nav>
+
+<main>
+  <!-- ============ SCREEN PREVIEW ============ -->
+  <section id="tab-screens" class="on">
+    <h2>主菜单（用已生成资产拼装 · 按钮为 CSS 占位，生图补上后自动替换）</h2>
+    <div class="stage-wrap">
+      <div class="stage" id="stageMain" style="background-image:url('assets/background/bg-greenhouse.png')">
+        <div class="player-card">
+          <div class="ava">🐛</div>
+          <div class="meta">Player<br><span class="lv">Lv. 3</span></div>
+        </div>
+        <div class="coin-pill">
+          <span class="ic">🍃</span><span>1,250</span><button class="plus">+</button>
+        </div>
+        <div class="logo"><img src="assets/logo/logo-main.png" alt="Snake Bloom"></div>
+        <button class="leaf-play">PLAY</button>
+        <div class="bottom-bar">
+          <button class="btn btn-blue">📅 DAILY</button>
+          <button class="btn btn-cream">⚙ SETTINGS</button>
+        </div>
+        <div class="hint">bg: bg-greenhouse · logo: logo-main · 其余为 CSS 占位</div>
+      </div>
+
+      <div class="stage" id="stageForest" style="background-image:url('assets/background/bg-forest-day.png')">
+        <div class="player-card">
+          <div class="ava">🐛</div>
+          <div class="meta">Score: <span id="demoScore">1,250</span><br><span class="lv">Classic</span></div>
+        </div>
+        <div class="coin-pill">
+          <span class="ic">🍃</span><span id="demoCoin">580</span><button class="plus">+</button>
+        </div>
+        <button class="btn btn-round" style="position:absolute; right:2%; top:3%" id="btnPause">⏸</button>
+        <button class="btn btn-green" style="position:absolute; right:3%; bottom:6%; width:110px; height:110px; border-radius:50%; padding:0; font-size:20px">BOOST</button>
+        <div class="hint">bg: bg-forest-day · 游戏内 HUD 占位</div>
+      </div>
+    </div>
+    <p class="legend">
+      ✅ 已接入：<b>2 张背景 + Logo</b>。⏸ 暂停按钮点击会弹出暂停面板（纯 CSS），验证交互链路。<br>
+      ⏳ 下一批生图补齐：按钮/面板/图标/角色 → 补一张自动换一张，无需改 HTML。
+    </p>
+
+    <h2>暂停面板（交互示例）</h2>
+    <div class="stage-wrap">
+      <div class="stage" id="stagePause" style="background-image:url('assets/background/bg-forest-day.png')">
+        <div id="pauseOverlay" style="position:absolute; inset:0; background:rgba(10,30,20,.55); display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px">
+          <div class="panel-cream" style="padding:26px 40px; text-align:center; min-width:320px">
+            <div style="font-size:26px; font-weight:900; margin-bottom:14px">⏸ Paused</div>
+            <div style="display:flex; flex-direction:column; gap:10px">
+              <button class="btn btn-green" data-close>Resume</button>
+              <button class="btn btn-wood" data-close>Restart</button>
+              <button class="btn btn-cream" data-close>Home</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-round" style="position:absolute; right:2%; top:3%" id="btnPause2">⏸</button>
+        <div class="hint">点击右上 ⏸ 打开/关闭暂停面板</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GALLERY TABS (filled by JS) ============ -->
+  <section id="tab-background"><h2>背景 Backgrounds</h2><div class="grid" id="grid-background"></div></section>
+  <section id="tab-logo"><h2>Logo</h2><div class="grid" id="grid-logo"></div></section>
+  <section id="tab-button"><h2>按钮 Buttons</h2><div class="grid" id="grid-button"></div></section>
+  <section id="tab-panel"><h2>面板 Panels</h2><div class="grid" id="grid-panel"></div></section>
+  <section id="tab-widget"><h2>控件 Widgets</h2><div class="grid" id="grid-widget"></div></section>
+  <section id="tab-icon"><h2>图标 Icons</h2><div class="grid" id="grid-icon"></div></section>
+  <section id="tab-character"><h2>角色 Characters</h2><div class="grid" id="grid-character"></div></section>
+  <section id="tab-title"><h2>标题 Titles</h2><div class="grid" id="grid-title"></div></section>
+</main>
+
+<script>
+// ---- catalog: mirrors ui/manifest.json; JS probes which files exist ----
+const CATALOG = {
+  background:["bg-greenhouse","bg-sky-islands","bg-forest-day","bg-forest-night","bg-wood-room","bg-mushroom-village","bg-town-street","bg-dressing-room","bg-vault","bg-alchemy-shop","bg-bank","bg-crystal-cave","bg-stadium-night","bg-picnic-park","bg-autumn-gate","bg-camp-forest","bg-sunflower-garden","bg-trophy-hall","bg-clock-plaza","bg-bedroom","bg-clover-hills","bg-tree-platform","bg-cottage-garden","bg-party-garden"],
+  logo:["logo-main"],
+  button:["btn-green-pill","btn-wood","btn-cream","btn-blue","btn-orange","btn-purple","btn-round-back","btn-round-close","btn-round-pause","btn-big-leaf","btn-price-orange"],
+  panel:["panel-cream","panel-wood-frame","card-cream","row-white","tab-active-green","tab-inactive-wood","hud-player-card","hud-coin-counter","hud-gem-counter","banner-ribbon"],
+  widget:["bar-green","bar-orange","bar-blue","toggle-on","toggle-off","slider-settings","badge-red","badge-hot","progress-ring"],
+  icon:["icon-coin","icon-gem-blue","icon-gem-pink","icon-apple","icon-star","icon-trophy","icon-crown","icon-key","icon-gift","icon-chest-silver","icon-chest-gold","icon-chest-rainbow","icon-lock","icon-heart","icon-shield","icon-magnet","icon-speed-potion","icon-clock","icon-calendar","icon-mail","icon-megaphone","icon-gear","icon-cart","icon-rocket","icon-video","icon-check","icon-gamepad","icon-compass","icon-scroll","icon-backpack","icon-flower","icon-seed","medal-bronze","medal-silver","medal-gold","rank-1","rank-2","rank-3"],
+  character:["char-main","char-sit","char-trophy","char-clipboard","char-gift","char-key","char-bags","char-cart","skin-pink","skin-orange","skin-green","skin-gold","skin-rainbow","skin-purple","skin-crystal"],
+  title:["title-victory","title-paused","title-revive"]
+};
+
+const probeCache = {};
+async function exists(url){
+  if(url in probeCache) return probeCache[url];
+  probeCache[url] = await new Promise(res=>{
+    const im = new Image();
+    im.onload = ()=>res(true);
+    im.onerror = ()=>res(false);
+    im.src = url;
+  });
+  return probeCache[url];
+}
+
+async function fillGrid(cat){
+  const grid = document.getElementById("grid-"+cat);
+  if(!grid || grid.dataset.filled) return;
+  grid.dataset.filled = "1";
+  for(const name of CATALOG[cat]){
+    const url = `assets/${cat}/${name}.png`;
+    const ok = await exists(url);
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = `
+      <div class="ph ${cat==='background'?'bg':''}">
+        ${ok ? `<img src="${url}" alt="${name}">` : `<span class="miss">待生成</span>`}
+      </div>
+      <div class="name">${name}</div>`;
+    grid.appendChild(cell);
+  }
+}
+
+async function refreshCounts(){
+  let total=0, have=0;
+  for(const cat of Object.keys(CATALOG)){
+    total += CATALOG[cat].length;
+    for(const name of CATALOG[cat]){
+      if(await exists(`assets/${cat}/${name}.png`)) have++;
+    }
+  }
+  document.getElementById("assetCount").textContent = `资产 ${have} / ${total}`;
+}
+
+// tabs
+document.getElementById("nav").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on", x===b));
+  document.querySelectorAll("main > section").forEach(s=>s.classList.toggle("on", s.id==="tab-"+b.dataset.tab));
+  if(CATALOG[b.dataset.tab]) fillGrid(b.dataset.tab);
+});
+
+// pause interactions
+document.getElementById("btnPause2").addEventListener("click", ()=>{
+  const ov = document.getElementById("pauseOverlay");
+  ov.style.display = ov.style.display==="flex" ? "none" : "flex";
+});
+document.querySelectorAll("#pauseOverlay [data-close]").forEach(b=>b.addEventListener("click", ()=>{
+  document.getElementById("pauseOverlay").style.display="none";
+}));
+document.getElementById("btnPause").addEventListener("click", ()=>{
+  document.querySelector('[data-tab="screens"]').click();
+  document.getElementById("stagePause").scrollIntoView({behavior:"smooth", block:"center"});
+  document.getElementById("pauseOverlay").style.display="flex";
+});
+
+// live counters (demo juice)
+let coins = 580;
+document.querySelectorAll(".coin-pill .plus").forEach(b=>b.addEventListener("click", ()=>{
+  coins += 100;
+  document.getElementById("demoCoin").textContent = coins.toLocaleString();
+}));
+
+// boot
+fillGrid("background"); fillGrid("logo"); refreshCounts();
+</script>
+</body>
+</html>
