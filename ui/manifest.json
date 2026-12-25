@@ -2,6 +2,8 @@
   "game": "Snake Bloom",
   "style": "glossy 3D cartoon casual game, kawaii, vibrant",
   "pipeline": "raw (white bg) -> keyed (transparent) -> assets/",
+  "status": "COMPLETE",
+  "total": 112,
   "batches": {
     "background": [
       "bg-greenhouse", "bg-sky-islands", "bg-forest-day", "bg-forest-night",
@@ -22,8 +24,9 @@
       "hud-coin-counter", "hud-gem-counter", "banner-ribbon"
     ],
     "widget": [
-      "bar-green", "bar-orange", "bar-blue", "toggle-on", "toggle-off",
-      "slider-settings", "badge-red", "badge-hot", "progress-ring"
+      "bar-green", "bar-green-fill", "bar-orange-fill", "bar-blue-fill",
+      "toggle-on", "toggle-off", "slider-settings", "badge-red", "badge-hot",
+      "progress-ring"
     ],
     "icon": [
       "icon-coin", "icon-gem-blue", "icon-gem-pink", "icon-apple",
@@ -45,6 +48,6 @@
     "logo": ["logo-main"],
     "title": ["title-victory", "title-paused", "title-revive"]
   },
-  "done": [],
+  "done": "all",
   "pending": []
 }
