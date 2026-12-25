@@ -92,9 +92,8 @@
     box-shadow:0 4px 0 #caa25f, 0 6px 10px rgba(0,0,0,.25);
     color:var(--brown-txt); font-weight:900; font-size:18px;
   }
-  .coin-pill .ic{width:34px; height:34px; display:flex; align-items:center; justify-content:center;
-    border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe98a,#f5b91c);
-    border:3px solid #fff; font-size:18px}
+  .coin-pill .ic{width:38px; height:38px; object-fit:contain; display:block;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
   .coin-pill .plus{
     width:30px; height:30px; border-radius:50%; border:0; cursor:pointer;
     background:linear-gradient(#9be84f,var(--green-dk)); color:#fff; font-size:20px; font-weight:900;
@@ -213,7 +212,7 @@
           <div class="meta">Player<br><span class="lv">Lv. 3</span></div>
         </div>
         <div class="coin-pill">
-          <span class="ic">🍃</span><span>1,250</span><button class="plus">+</button>
+          <img class="ic" src="assets/icon/icon-coin.png" alt="coin"><span>1,250</span><button class="plus">+</button>
         </div>
         <div class="logo"><img src="assets/logo/logo-main.png" alt="Snake Bloom"></div>
         <button class="leaf-play">PLAY</button>
@@ -230,7 +229,7 @@
           <div class="meta">Score: <span id="demoScore">1,250</span><br><span class="lv">Classic</span></div>
         </div>
         <div class="coin-pill">
-          <span class="ic">🍃</span><span id="demoCoin">580</span><button class="plus">+</button>
+          <img class="ic" src="assets/icon/icon-coin.png" alt="coin"><span id="demoCoin">580</span><button class="plus">+</button>
         </div>
         <button class="btn btn-round" style="position:absolute; right:2%; top:3%" id="btnPause">⏸</button>
         <button class="btn btn-green" style="position:absolute; right:3%; bottom:6%; width:110px; height:110px; border-radius:50%; padding:0; font-size:20px">BOOST</button>
@@ -238,8 +237,8 @@
       </div>
     </div>
     <p class="legend">
-      ✅ 已接入：<b>2 背景 + Logo + 8 按钮 + 2 面板（真实资产）</b>。⏸ 弹出的暂停面板按钮全部为生图资产 + HTML 文字叠加。<br>
-      ⏳ 下一批生图：图标（货币/宝箱/徽章）→ 角色 → 剩余背景 → 标题。
+      ✅ 已接入：<b>2 背景 + Logo + 8 按钮 + 2 面板 + 10 图标（真实资产）</b>。HUD 金币已换 icon-coin，暂停面板按钮为生图资产 + HTML 文字叠加。<br>
+      ⏳ 下一批生图：剩余图标（宝箱/徽章/排行）→ 角色 → 剩余背景 → 标题。
     </p>
 
     <h2>暂停面板（交互示例）</h2>
