@@ -1,0 +1,50 @@
+{
+  "game": "Snake Bloom",
+  "style": "glossy 3D cartoon casual game, kawaii, vibrant",
+  "pipeline": "raw (white bg) -> keyed (transparent) -> assets/",
+  "batches": {
+    "background": [
+      "bg-greenhouse", "bg-sky-islands", "bg-forest-day", "bg-forest-night",
+      "bg-wood-room", "bg-mushroom-village", "bg-town-street", "bg-dressing-room",
+      "bg-vault", "bg-alchemy-shop", "bg-bank", "bg-crystal-cave",
+      "bg-stadium-night", "bg-picnic-park", "bg-autumn-gate", "bg-camp-forest",
+      "bg-sunflower-garden", "bg-trophy-hall", "bg-clock-plaza", "bg-bedroom",
+      "bg-clover-hills", "bg-tree-platform", "bg-cottage-garden", "bg-party-garden"
+    ],
+    "button": [
+      "btn-green-pill", "btn-wood", "btn-cream", "btn-blue",
+      "btn-orange", "btn-purple", "btn-round-back", "btn-round-close",
+      "btn-round-pause", "btn-big-leaf", "btn-price-orange"
+    ],
+    "panel": [
+      "panel-cream", "panel-wood-frame", "card-cream", "row-white",
+      "tab-active-green", "tab-inactive-wood", "hud-player-card",
+      "hud-coin-counter", "hud-gem-counter", "banner-ribbon"
+    ],
+    "widget": [
+      "bar-green", "bar-orange", "bar-blue", "toggle-on", "toggle-off",
+      "slider-settings", "badge-red", "badge-hot", "progress-ring"
+    ],
+    "icon": [
+      "icon-coin", "icon-gem-blue", "icon-gem-pink", "icon-apple",
+      "icon-star", "icon-trophy", "icon-crown", "icon-key",
+      "icon-gift", "icon-chest-silver", "icon-chest-gold", "icon-chest-rainbow",
+      "icon-lock", "icon-heart", "icon-shield", "icon-magnet",
+      "icon-speed-potion", "icon-clock", "icon-calendar", "icon-mail",
+      "icon-megaphone", "icon-gear", "icon-cart", "icon-rocket",
+      "icon-video", "icon-check", "icon-gamepad", "icon-compass",
+      "icon-scroll", "icon-backpack", "icon-flower", "icon-seed",
+      "medal-bronze", "medal-silver", "medal-gold", "rank-1", "rank-2", "rank-3"
+    ],
+    "character": [
+      "char-main", "char-sit", "char-trophy", "char-clipboard",
+      "char-gift", "char-key", "char-bags", "char-cart",
+      "skin-pink", "skin-orange", "skin-green", "skin-gold",
+      "skin-rainbow", "skin-purple", "skin-crystal"
+    ],
+    "logo": ["logo-main"],
+    "title": ["title-victory", "title-paused", "title-revive"]
+  },
+  "done": [],
+  "pending": []
+}
