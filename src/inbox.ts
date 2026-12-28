@@ -37,7 +37,7 @@ export function inbox(dialog: HTMLDialogElement, category: number, selected: num
     tile('mailPlayer',player.name,160,45,150,36).textContent = player.name;
     const level = `Lv. ${player.level}`;
     tile('mailLevel',level,156,84,184,33).textContent = level;
-    tile('mailRecharge','Recharge',1278,22,82,78,'page:10');
+    tile('mailRecharge','Earn Coins & Gems',1278,22,82,78,'page:10');
     ['Mail','News','System'].forEach((label,i) => {
       const tab = tile(`mailTab${i}`,label,320,224+i*75,190,i===2?74:75,`category:${i}`);
       tab.setAttribute('aria-pressed',String(category===i));
@@ -63,7 +63,7 @@ export function inbox(dialog: HTMLDialogElement, category: number, selected: num
     return;
   }
   tile('mailBack','Back',20,18,225,98,`category:${category}`);
-  tile('mailRecharge','Recharge',1290,24,76,79,'page:10');
+  tile('mailRecharge','Earn Coins & Gems',1290,24,76,79,'page:10');
   const tabs = [210,548,818,1108];
   ['Mail','News','System'].forEach((label,i) => {
     const tab = tile(`mailTab${i}`,label,tabs[i],132,tabs[i+1]-tabs[i],78,`category:${i+3}`);

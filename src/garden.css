@@ -14,8 +14,19 @@ html body dialog:is(#locker,#club) .gardenPage > :is(button,span) {
   font:bold 1.5cqw/1.2 system-ui; color:#603519; overflow:hidden; overflow-wrap:anywhere;
 }
 html body dialog:is(#locker,#club) .gardenPage>button { cursor:pointer }
-html body dialog:is(#locker,#club) .gardenPage>button:focus-visible { outline:3px solid #247ac0; outline-offset:-4px }
-html body dialog:is(#locker,#club) .gardenPage > :is(button,span):not(:empty):not(.matches),html body dialog#locker .gardenPage .matches.short { background:#fff1cb; border-radius:1cqw }
+html body dialog:is(#locker,#club) .gardenPage>button:focus-visible { outline:3px solid rgba(150,100,55,.8); outline-offset:-4px }
+html body dialog:is(#locker,#club) .gardenPage > :is(button,span):not(:empty):not(.matches)
+/* Numeric overlays sit on slots already printed in the artwork (profile records
+   bars, ID line): transparent, aligned like the printed digits, no pill of their own. */
+html body dialog:is(#locker,#club) .gardenPage>span.numRight:not(:empty):not(.matches) {
+  background:transparent; border-radius:0; display:flex; align-items:center; justify-content:flex-end;
+  padding-right:2.2cqw; font-size:2.4cqw;
+}
+html body dialog:is(#locker,#club) .gardenPage>span.numPlain:not(:empty):not(.matches) {
+  background:transparent; border-radius:0; display:flex; align-items:center; justify-content:flex-start;
+  font-size:2.2cqw;
+}
+html body dialog#locker .gardenPage>button.profileName:not(:empty) { font:900 2.8cqw/1.15 system-ui; color:#5d2b0c }
 html body dialog:is(#locker,#club) .gardenPage img { width:70%; max-height:13cqw; object-fit:contain }
 html body dialog#locker .gardenPage .matches { display:block; overflow:auto; scrollbar-width:none }
 html body dialog#locker .gardenPage .matches img[alt=","] { align-self:flex-start; height:calc(100% * 35 / 33) }
@@ -29,8 +40,6 @@ html body dialog#locker .gardenPage .matches img { height:100%; width:auto; flex
 html body dialog#locker .gardenPage>span.skinPreview:not(:empty) { background:radial-gradient(ellipse,#ffe2a8 25%,#cc916b 69%,#92583e); border-radius:40% 40% 24% 24% }
 html body dialog#locker .gardenPage .skinPreview img { width:100%; max-height:100%; border-radius:22%; filter:drop-shadow(0 .25cqw .25cqw #63321866) }
 html body dialog#club .gardenPage > button[aria-pressed=true]:not(:empty) { background:#467435; color:white }
-html body dialog#club .gardenPage.filtered::before { content:''; position:absolute; inset:29% 13% 5%; background:#f9ebbf; border-radius:2cqw }
-html body dialog#club .gardenPage.filtered > button[hidden] { display:none }
 @media (orientation:portrait) {
   html body dialog:is(#locker,#club) .gardenPage { width:205vw }
 }
@@ -54,14 +63,13 @@ html body dialog#locker .gardenPage>button.ownedCard:not(:empty) { background:ra
 html body dialog#locker .gardenPage>span:is(.trialClock,.trialCaption):not(:empty) { background:#87482f; color:#ffe4a9; text-shadow:0 .12cqw #532914; font-variant-numeric:tabular-nums }
 html body dialog#locker .gardenPage>span.trialClock:not(:empty) { background:url(/garden-art/clock.png) center/8% 100%; font:900 2.7cqw/1 system-ui; border-radius:0; color:#fff1cf; -webkit-text-stroke:.14cqw #692e16 }
 html body dialog#club .gardenPage>span.boostName:not(:empty) { background:url(/garden-art/item.png) center/5% 100%; border-radius:0; font:900 1.48cqw/1 system-ui; color:#74360d; white-space:nowrap }
-html body dialog#locker .gardenPage>span.profileLevel:not(:empty) { font-size:1.86cqw; letter-spacing:-.05cqw }
+html body dialog#locker .gardenPage>span.profileLevel:not(:empty) { font-size:2.35cqw; letter-spacing:-.05cqw }
 html body dialog#club .gardenPage>span.balance:not(:empty) { font-size:1.85cqw; border-radius:2cqw }
 html body dialog#locker .gardenPage>span.goalMeter:not(:empty) { color:white; font:bold 1.16cqw system-ui; text-shadow:0 1px 2px #134361 }
 html body dialog#locker .gardenPage>span.duration:not(:empty) { border-radius:0 }
 @media (max-width: 1024px), (max-height: 576px) {
   html body dialog#locker .gardenPage>span.duration:not(:empty) { min-width:2ch }
 }
-html body dialog#club[data-frame='38'] .gardenPage.filtered::before { top:34% }
 .gardenPage>span:not(:empty):not(.matches) { z-index:1 }
 html body dialog#locker .gardenPage .matches { pointer-events:auto; touch-action:pan-y; overscroll-behavior:contain }
 html body dialog#locker .gardenPage .matches div span:last-child:empty { border-radius:0 }
@@ -81,3 +89,20 @@ html body dialog#club .gardenPage>span.boostCost:not(:empty) { font-variant-nume
 html body dialog#club .gardenPage>span:is(.boostCost,.boostName):not(:empty) { background-size:100% 100%; color:#592609; text-shadow:none; letter-spacing:normal; font-family:system-ui }
 html body dialog#club .gardenPage>span.boostName:not(:empty) { font-family:'PingFang SC',system-ui,sans-serif; font-weight:800; letter-spacing:0 }
 html body dialog#locker .gardenPage>span.comboRequirement:not(:empty) { background:url(/garden-art/condition.png) center/100% 100%; border-radius:0; justify-items:start; font:bold 1.48cqw system-ui; color:#794729; text-indent:.25cqw }
+
+/* Explicit empty states: dashed Locked slot, no-match rows, zero-run day labels. */
+html body dialog#locker .gardenPage>button.emptySlot { display:grid; place-items:center; background:transparent; border:.24cqw dashed #985d31; border-radius:1cqw; box-shadow:none; color:#7a3c12; font:900 1.15cqw system-ui }
+html body dialog#locker .gardenPage>button.emptySlot::before,html body dialog#locker .gardenPage>button.emptySlot::after { content:none }
+html body dialog#locker .gardenPage .matches>div.emptyLine { display:grid; place-items:center; color:#8a5a28; font:700 1.25cqw system-ui }
+html body dialog#locker .runsChart>div>span.zeroRuns { position:absolute; left:0; width:100%; bottom:21.168%; text-align:center; font:900 1.15cqw system-ui; color:#7a3c12 }
+
+/* Frame 20 featured card: clean patch panel covering the printed Golden Star
+   card when another skin is selected (no more img/text dumped over printed art).
+   The printed card is only correct for Golden Star (skin 4), unowned. */
+html body dialog#locker .gardenPage>button .offerPatch { position:absolute; inset:1.5% 2%; display:grid; grid-template-rows:minmax(0,1fr) auto auto auto; justify-items:center; align-content:center; gap:.5cqw; box-sizing:border-box; padding:2.5% 4%; background:linear-gradient(#fffaf0,#ffedbe); border:.24cqw solid #c98a3d; border-radius:1.6cqw; color:#6b3410 }
+html body dialog#locker .gardenPage>button .offerPatch img { width:auto; height:100%; max-height:100%; min-height:0; object-fit:contain }
+html body dialog#locker .gardenPage>button .offerPatch strong { font:900 2.1cqw system-ui }
+html body dialog#locker .gardenPage>button .offerPatch small { font:800 1.7cqw system-ui }
+html body dialog#locker .gardenPage>button .offerPatch em { font-style:normal; background:linear-gradient(#8fd03a,#4f9a1c); color:white; font:900 1.7cqw system-ui; padding:.8cqw 3.4cqw; border-radius:1.2cqw; box-shadow:inset 0 0 0 .2cqw #3f7d17 }
+html body dialog#locker .gardenPage>button[data-action=select][aria-pressed=true] { box-shadow:0 0 0 .45cqw #ffab2e,0 0 2cqw #ffcf5e }
+html body dialog#locker .gardenPage>button .ownedBadge { position:absolute; left:50%; bottom:14%; transform:translateX(-50%); background:#fff3cf; color:#7a3c12; border:.18cqw solid #c98a3d; border-radius:1cqw; padding:.4cqw 1.4cqw; font:900 1.3cqw system-ui; white-space:nowrap }

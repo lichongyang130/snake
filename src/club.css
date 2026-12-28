@@ -31,3 +31,149 @@
 #club .stalls article{display:flex;flex-direction:column;justify-content:space-between;text-align:center;margin:0;padding:14px 6px;background:linear-gradient(#ffffec,#ffe8aa);border:3px solid #fff6d4;border-radius:18px;box-shadow:0 4px 0 #bb8046,0 7px 10px #623e2033}
 #club .stalls button{margin:auto auto 0}
 #club section.stalls{position:static;inset:auto;transform:none;width:auto;height:auto;overflow:visible;pointer-events:auto}
+
+/* Garden Benefits hub (page -1): notice-board artwork from /garden-benefits.png
+   (1365x768) with transparent buttons over the printed notes. */
+html body dialog#club.benefits[data-frame='44'] {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh*1365/768); height:auto; aspect-ratio:1365/768;
+  max-width:none; max-height:none; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; background:#173829;
+}
+#club.benefits::backdrop { background:#101518 }
+#club .benefitsPage { position:absolute; inset:0; container-type:inline-size; background:url('/garden-benefits.png') center/100% 100% }
+#club .benefitsPage>button { all:unset; position:absolute; cursor:pointer }
+#club .benefitsPage>button:focus-visible { outline:3px solid rgba(150,100,55,.8); outline-offset:-3px }
+#club .benefitsPage>button:active { filter:brightness(.92) }
+#club .benefitsPage .walletNum {
+  position:absolute; transform:translateX(-50%); min-width:5.2cqw; padding:.3cqw .8cqw; border-radius:.8cqw;
+  background:#764d1c; color:#ffe9b0; font:900 1.55cqw/1.1 system-ui; text-align:center; white-space:nowrap;
+}
+#club .benefitsPage output:not(:empty) {
+  position:absolute; left:1.5%; bottom:2%; max-width:44%; padding:.5cqw .9cqw; border-radius:1cqw;
+  background:#342211ee; color:#fff6d2; font:bold 1.3cqw system-ui;
+}
+/* Portrait: enlarge and pan horizontally, like the other garden scenes. */
+@media (orientation:portrait) {
+  html body dialog#club.benefits[data-frame='44'] { width:100vw; height:min(100dvh,calc(205vw*768/1365)); overflow:auto }
+  #club .benefitsPage { width:205vw; height:calc(205vw*768/1365) }
+}
+
+/* Redo pages: full-screen 1376x768 artwork (/redo12/*.png) with DOM panels
+   positioned by pixel boxes measured on the effect images (see club.ts). */
+html body dialog#club.redo[data-frame='redo'] {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh*1376/768); height:auto; aspect-ratio:1376/768;
+  max-width:none; max-height:none; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; background:#173829;
+}
+#club.redo::backdrop { background:#101518 }
+#club .redoPage { position:absolute; inset:0; container-type:inline-size; background:center/100% 100%; color:#5d3410; font-family:system-ui }
+#club .redoPanel {
+  position:absolute; overflow-y:auto; background:linear-gradient(#fff8e6,#ffedbe);
+  border:.22cqw solid #9a6428; border-radius:1.2cqw; box-shadow:inset 0 0 0 .35cqw #ffe9b0,0 .4cqw 1cqw #0006;
+  padding:1cqw; font-size:1.32cqw; font-weight:700; line-height:1.45;
+}
+#club .redoPanel article { padding:.7cqw .9cqw; margin-top:.55cqw }
+#club .redoPanel p { margin:.2cqw 0 .5cqw }
+#club .redoPanel progress { margin:.35cqw 0 }
+#club .redoBtn {
+  position:absolute; display:flex; align-items:center; justify-content:center; text-align:center;
+  background:linear-gradient(#bdee55,#65c22d); border:.18cqw solid #fff7bb; border-radius:1cqw;
+  color:#204c13; font:900 1.22cqw system-ui; cursor:pointer; box-shadow:0 .3cqw #398621; text-shadow:none;
+}
+#club .redoBtn.hotspot { background:transparent; border:0; box-shadow:none; color:transparent; font-size:0 }
+#club .redoBtn.gold { background:linear-gradient(#ffec84,#ffb52e); color:#622d10; box-shadow:0 .3cqw #ab501c }
+#club .redoBtn:focus-visible, #club .hotspot:focus-visible { outline:3px solid rgba(150,100,55,.85); outline-offset:-3px }
+#club .redoChip {
+  position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15cqw;
+  background:#fff6ddef; border:.18cqw solid #9a6428; border-radius:1cqw; font-weight:900; text-align:center;
+  font-size:1.25cqw; line-height:1.25; padding:.3cqw .6cqw;
+}
+#club .redoChip time { font-size:2.1cqw; color:#356423 }
+#club .redoChip small { font-size:1cqw; color:#784008; letter-spacing:.12em }
+#club .redoPage output:not(:empty) {
+  position:absolute; left:1.5%; bottom:2%; max-width:46%; padding:.5cqw .9cqw; border-radius:1cqw;
+  background:#342211ee; color:#fff6d2; font:bold 1.3cqw system-ui; z-index:5;
+}
+#club .dayGrid { display:grid; grid-template-columns:repeat(7,1fr); gap:.7cqw; overflow:hidden }
+#club .dayCard {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5cqw; text-align:center;
+  background:#fffdf0cc; border:.18cqw solid #c99a55; border-radius:1cqw; padding:.8cqw .3cqw; min-height:9cqw;
+}
+#club .dayCard b { font-size:1.3cqw } #club .dayCard span { font-size:1.05cqw; color:#784008 }
+#club .dayCard em { font-style:normal; font-size:1.05cqw; color:#356423; min-height:1.3em }
+#club .dayCard.done { background:#d9f7a8 }
+#club .dayCard.now { border-color:#ffb52e; box-shadow:0 0 0 .3cqw #ffd576,0 0 1.4cqw #ffb52e }
+#club .shopGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:.8cqw }
+#club .shopGrid article { flex-direction:column; text-align:center; margin-top:0 }
+#club .tierGrid { display:grid; grid-template-columns:repeat(5,1fr); gap:.5cqw; margin-top:.6cqw }
+#club .tier { background:#fffdf0; border:.15cqw solid #c99a55; border-radius:.8cqw; padding:.45cqw; text-align:center; display:flex; flex-direction:column; gap:.2cqw; align-items:center }
+#club .tier.done { background:#d9f7a8 } #club .tier small { font-size:.95cqw; color:#784008 }
+#club .tglRow { display:flex; justify-content:space-between; align-items:center; padding:.85cqw .2cqw; border-bottom:2px dashed #c99a55; font-size:1.45cqw }
+#club .tgl { position:relative; width:5.4cqw; height:2.5cqw; border-radius:2cqw; background:#8a6a45; border:.18cqw solid #6e4f2a; padding:0; box-shadow:none; flex:none }
+#club .tgl i { position:absolute; top:.22cqw; left:.3cqw; width:1.95cqw; height:1.95cqw; border-radius:50%; background:#ffe9b0; transition:left .15s }
+#club .tgl.on { background:#65c22d } #club .tgl.on i { left:2.95cqw }
+#club .redoPanel input {
+  width:100%; box-sizing:border-box; font:900 1.5cqw system-ui; padding:.55cqw .7cqw; margin:.4cqw 0 .8cqw;
+  border-radius:.8cqw; border:.18cqw solid #9a6428; background:#fffdf0; color:#5d3410;
+}
+#club .redoPanel .visBtn { min-width:9cqw }
+@media (orientation:portrait) {
+  html body dialog#club.redo[data-frame='redo'] { width:100vw; height:min(100dvh,calc(205vw*768/1376)); overflow:auto }
+  #club .redoPage { width:205vw; height:calc(205vw*768/1376) }
+}
+
+/* P0 enrich pages: benefits pills, planting beds, decor editor. */
+#club .benefitsPage .hubPill {
+  position:absolute; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(#bdee55,#65c22d); border:.18cqw solid #fff7bb; border-radius:2cqw;
+  color:#204c13; font:900 1.3cqw system-ui; cursor:pointer; box-shadow:0 .3cqw #398621; text-shadow:none;
+}
+#club .bedBtn {
+  position:absolute; transform:translate(-50%,-50%); background:transparent; border:0; padding:0;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); cursor:pointer;
+}
+#club .bedBtn:focus-visible { filter:brightness(1.3) drop-shadow(0 0 .5cqw #fff); outline:none }
+#club .bedState {
+  position:absolute; left:50%; bottom:10%; transform:translateX(-50%);
+  background:#342211d9; color:#fff6d2; font:900 1cqw system-ui;
+  padding:.15cqw .55cqw; border-radius:1cqw; white-space:nowrap; pointer-events:none;
+}
+#club .bedState:empty { display:none }
+#club .decorSceneBtn {
+  position:absolute; background:transparent; border:0; padding:0; cursor:crosshair; overflow:hidden;
+}
+#club .decorSceneBtn.night { filter:brightness(.62) saturate(1.25) hue-rotate(8deg) }
+#club .decorSceneBtn:focus-visible { outline:3px solid rgba(255,255,255,.9); outline-offset:-3px }
+#club .decorToken {
+  position:absolute; width:4.6cqw; height:4.6cqw; transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 35% 30%,#fff6e0,#f3dfae);
+  border:.18cqw solid #a56532; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:none; box-shadow:0 .3cqw .6cqw #0006;
+}
+#club .decorToken svg { width:68%; height:68% }
+#club .decorToken.sel { border-color:#ffb52e; box-shadow:0 0 0 .3cqw #ffd576,0 .3cqw .6cqw #0006 }
+#club .decoItem {
+  display:flex; align-items:center; gap:.8cqw; background:#fffdf0;
+  border:.15cqw solid #c99a55; border-radius:.9cqw; padding:.55cqw .7cqw; margin-top:.55cqw; text-align:left;
+}
+#club .decoItem .dic {
+  width:3.4cqw; height:3.4cqw; flex:none; display:flex; align-items:center; justify-content:center;
+  background:#fff6d0; border:.15cqw solid #c99a55; border-radius:50%;
+}
+#club .decoItem .dic svg { width:70%; height:70% }
+#club .decoItem small { display:block; color:#784008; font-size:1cqw }
+#club .decoItem button { margin-left:auto; flex:none; font-size:1.15cqw; padding:.45cqw .85cqw }
+#club .decoItem.locked { opacity:.62 }
+
+/* P1 pages (club.ts P1_PAGES): panel inner controls + shared widgets. */
+#club .redoPage .redoPanel button:not(.tgl) { font:900 1.05cqw system-ui; background:linear-gradient(#bdee55,#65c22d); border:.15cqw solid #fff7bb; border-radius:.7cqw; color:#204c13; padding:.35cqw 1cqw; cursor:pointer; box-shadow:0 .2cqw #398621; margin:.15cqw }
+#club .redoPage .redoPanel button:disabled { opacity:.45; cursor:default }
+#club.largeText .redoPanel { font-size:1.62cqw }
+#club .redoBtn { white-space:pre-line }
+#club .p1Row { display:flex; align-items:center; gap:.8cqw; justify-content:space-between; padding:.45cqw .2cqw; border-bottom:1px dashed #c99a55 }
+#club .p1Row .grow { flex:1 }
+#club .mapGrid { display:grid; grid-template-columns:repeat(10,1fr); gap:.35cqw }
+#club .mapCell { aspect-ratio:1; font-size:1.5cqw; padding:0 !important; display:flex; align-items:center; justify-content:center }
+#club .wheelDisc { width:17cqw; height:17cqw; margin:1cqw auto; border-radius:50%; border:.35cqw solid #9a6428; display:flex; align-items:center; justify-content:center; text-align:center; font-size:1.5cqw; font-weight:900; color:#5d3410; background:conic-gradient(#ffd23f 0 12%,#7ed957 12% 25%,#ff8fab 25% 37%,#8ecae6 37% 50%,#ffb52e 50% 62%,#c77dff 62% 75%,#95d5b2 75% 87%,#f4a261 87% 100%) }
+#club .chatBubble { display:inline-block; max-width:78%; padding:.4cqw .8cqw; border-radius:1cqw; margin:.25cqw 0; background:#fffdf0; border:.12cqw solid #c99a55 }
+#club .chatMe { text-align:right }
+#club .chatMe .chatBubble { background:#d9f7a8 }

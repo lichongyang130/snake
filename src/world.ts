@@ -1,6 +1,7 @@
 export type Point = { x: number; z: number };
-export const size = 29,
-  tau = 2 * Math.PI;
+export let size = 29;
+export const tau = 2 * Math.PI;
+export function setSize(v: number) { size = v; }
 export const distance = (a: Point, b: Point) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 export function rng(seed: number) {
@@ -31,11 +32,12 @@ export const names = [
 ];
 export const stages = [0, 10, 24, 44, 72, 110],
   titles = ["Sprout", "Scout", "Sprite", "Bloom", "Royal", "Dragon"];
-export function forest() {
-  const rand = rng(456),
-    list: Point[] = [];
-  for (let i = -30; i <= 30; i += 2)
-    for (const s of [-30, 30]) list.push({ x: i, z: s }, { x: s, z: i });
+export function forest(seed = 456, sz: number = size, count = 145) {
+  const rand = rng(seed),
+    list: Point[] = [],
+    b = sz + 1;
+  for (let i = -b; i <= b; i += 2)
+    for (const s of [-b, b]) list.push({ x: i, z: s }, { x: s, z: i });
   for (const [x, z] of [
     [-5, -2],
     [5.6, -2.6],
@@ -47,8 +49,9 @@ export function forest() {
     [8, 0],
   ])
     list.push({ x, z });
-  for (let i = 0; i < 145; i++) {
-    const p = { x: rand() * 54 - 27, z: rand() * 54 - 27 };
+  const r = sz - 2;
+  for (let i = 0; i < count; i++) {
+    const p = { x: rand() * 2 * r - r, z: rand() * 2 * r - r };
     if (
       (Math.abs(p.x) < 8 && Math.abs(p.z) < 6) ||
       list.some((o) => distance(p, o) < 2.7)
@@ -58,7 +61,8 @@ export function forest() {
   }
   return list;
 }
-export const trees = forest();
+export let trees = forest();
+export function setForest(list: Point[]) { trees = list; }
 export class Snake {
   id: number;
   x: number;
@@ -71,6 +75,7 @@ export class Snake {
   ice = 0;
   meal = 10;
   think = 0;
+  portalCd = 0;
   radius = 0.68;
   path: Point[] = [];
   constructor(id: number, x = 0, z = 0) {

@@ -11,8 +11,8 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='turquoise'/%3E%3C/svg%3E"
     />
     <title>Snake Bloom · Forest Adventure</title>
-    <script type="module" crossorigin src="/assets/index-BqXKcWWn.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BUAIh9IK.css">
+    <script type="module" crossorigin src="/assets/index-Dxs7_2Pf.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-K0iiUpEP.css">
   </head>
   <body>
     <canvas id="scene"></canvas>
@@ -21,18 +21,25 @@
       <canvas id="splash" width="1376" height="768" role="progressbar" aria-label="Loading Snake Bloom"></canvas>
     </section>
     <dialog id="login" aria-label="Welcome Back!" tabindex="-1">
-      <form autocomplete="off">
-        <div role="group" aria-label="Account mode">
-          <button type="button" aria-pressed="true" style="--y:196;--h:66;--w:172">Login</button>
-          <button type="button" aria-pressed="false" style="--x:1074;--y:196;--h:66;--w:172">Register</button>
+      <form autocomplete="off" novalidate>
+        <input id="loginEmail" class="loginOnly iconField" name="email" type="email" autocomplete="email" inputmode="email" aria-label="Email" style="--l:27.35;--t:29.43;--w:22.03;--h:7.09">
+        <input id="loginPassword" class="loginOnly iconField" name="password" type="password" autocomplete="current-password" aria-label="Password" style="--l:27.35;--t:40.2;--w:22.03;--h:7.07">
+        <input id="regName" class="regOnly" name="name" type="text" autocomplete="name" placeholder="Player Name" aria-label="Player Name" style="--l:27.35;--t:20.57;--w:22.03;--h:5.28">
+        <input id="regEmail" class="regOnly" type="email" autocomplete="email" inputmode="email" placeholder="Email" aria-label="Email" style="--l:27.35;--t:27.86;--w:22.03;--h:5.28">
+        <input id="regPassword" class="regOnly" type="password" autocomplete="new-password" placeholder="Password" aria-label="Password" style="--l:27.35;--t:35.22;--w:22.03;--h:5.27">
+        <input id="regConfirm" class="regOnly" type="password" autocomplete="new-password" placeholder="Confirm Password" aria-label="Confirm Password" style="--l:27.35;--t:42.51;--w:22.03;--h:5.34">
+        <button id="loginSubmit" class="loginOnly" aria-label="Login" style="--l:27;--t:53.3;--w:26;--h:8.5">Login</button>
+        <button id="createAccount" class="regOnly" aria-label="Create Account" style="--l:27;--t:54;--w:26;--h:8">Create Account</button>
+        <button type="button" id="googleLogin" aria-label="Continue with Google" style="--l:28.3;--t:67.8;--w:11.7;--h:7.5">Google</button>
+        <button type="button" id="githubLogin" aria-label="Continue with GitHub" style="--l:40.8;--t:67.8;--w:11.7;--h:7.5">GitHub</button>
+        <div id="providerPanel" hidden>
+          <label id="providerLabel" for="providerEmail">Continue with Google</label>
+          <input id="providerEmail" type="email" inputmode="email" autocomplete="email" aria-label="Provider email">
+          <div class="row"><button type="button" id="providerConfirm">Continue</button><button type="button" id="providerCancel">Cancel</button></div>
         </div>
-        <input readonly type="email" aria-label="Email" style="--y:272;--h:64">
-        <input readonly type="password" aria-label="Password" style="--y:346;--h:64">
-        <button style="--y:416;--h:68">Login</button>
-        <button style="--y:488;--h:62">Create Account</button>
-        <button style="--y:580;--h:63;--w:172">Google</button>
-        <button style="--x:1074;--y:580;--h:63;--w:172">GitHub</button>
-        <button type="button" id="guest" style="--y:644;--h:33">Play as Guest</button>
+        <button type="button" id="guest" aria-label="Play as Guest" style="--l:34;--t:74;--w:13;--h:3">Play as Guest</button>
+        <button type="button" id="registerLink" class="loginOnly" aria-label="Register" style="--l:44.5;--t:78;--w:6;--h:2.6">Register</button>
+        <button type="button" id="loginLink" class="regOnly" aria-label="Login" style="--l:45.5;--t:78.5;--w:5;--h:2.6">Login</button>
         <output role="status"></output>
       </form>
     </dialog>
@@ -57,7 +64,7 @@
         <button id="wardrobe">Skins</button>
         <div id="best"></div>
         <button id="quick" aria-label="Quick Access">☷ Menu</button>
-        <button id="rewards">花园福利</button>
+        <button id="rewards">Garden Benefits</button>
         <div id="actions">
           <button id="start">PLAY</button>
           <div id="options">
@@ -77,20 +84,49 @@
     </dialog>
     <dialog id="prefs">
       <section class="settingsPage" aria-label="Settings">
+        <i class="numCover" style="left:33.4%;top:22.26%;width:6.0%;height:11.2%;background:linear-gradient(90deg,#c59c88 0%,#ac623b 7%,#a86339 13%,#db8c51 20%,#db8747 27%,#be6835 33%,#db8951 40%,#ce7b47 47%,#c78958 53%,#f8dab8 60%,#f8ddbf 67%,#f9dbbf 100%);-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 80%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 80%)"></i>
+        <i class="numCover" style="left:33.7%;top:46.46%;width:4.4%;height:12.4%;background:linear-gradient(90deg,#ae7f65 0%,#ab663d 11%,#e09051 20%,#de8e4f 30%,#b86835 39%,#d68452 48%,#c67a49 57%,#d6a074 66%,#f7d8bb 75%,#f8ddc0 84%,#f9dcbe 100%);-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 80%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 80%)"></i>
+        <i class="numCover" style="left:33.45%;top:60.63%;width:4.8%;height:12.0%;background:linear-gradient(90deg,#b98a7a 0%,#9d5726 7%,#a15a26 16%,#cc7832 24%,#e39148 32%,#a55321 41%,#d37f43 49%,#d4824a 57%,#ba6d3f 66%,#e2b691 74%,#efcead 82%,#f8dabe 91%,#f8d7b8 100%);-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 80%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 80%)"></i>
         <button id="prefsBack" aria-label="Back"></button>
         <button id="done" class="go" aria-label="Save">Save</button>
         <button id="audio" aria-label="Music toggle"></button>
         <button id="sfxToggle" aria-label="Effects toggle"></button>
         <button id="ctlJoystick" aria-label="Joystick controls" aria-pressed="true"></button>
         <button id="ctlSwipe" aria-label="Swipe controls" aria-pressed="false"></button>
-        <button id="quality" data-q="0" aria-label="Graphics low"></button>
-        <button id="quality" data-q="1" aria-label="Graphics medium"></button>
-        <button id="quality" data-q="2" aria-label="Graphics high"></button>
+        <button class="quality" data-q="0" aria-label="Graphics low"></button>
+        <button class="quality" data-q="1" aria-label="Graphics medium"></button>
+        <button class="quality" data-q="2" aria-label="Graphics high"></button>
         <button id="accountManage" aria-label="Manage account"></button>
-        <button id="gardenTheme" aria-pressed="false" hidden>Garden Home</button>
-        <button id="previewUpdate" hidden>Preview Update (04)</button>
-        <nav id="more" hidden><button data-link="quick">Menu</button> <button data-link="wardrobe">Skins</button> <button data-link="help">Help</button></nav>
-        <button id="replay" hidden>Replay Intro</button>
+                                      </section>
+    </dialog>
+    <dialog id="trail">
+      <section class="trailPage" aria-label="Bloom Trail level select">
+        <button id="trailBack" aria-label="Back">&#8249;</button>
+        <output id="trailProgress" style="left:45.2%;top:16.2%;width:10.1%;height:5.6%">0/5</output>
+        <div id="trailLevels"></div>
+      </section>
+    </dialog>
+    <dialog id="chapterBox" aria-label="Trail chapter">
+      <section class="sheetPage">
+        <button id="chapterBack" aria-label="Back">&#8592;</button>
+        <h2 id="chapterTitle">Chapter</h2>
+        <div id="chapterLevels"></div>
+      </section>
+    </dialog>
+    <dialog id="dailyBox">
+      <section class="dailyPage" aria-label="Daily Challenge">
+        <button id="dailyBack" aria-label="Back">&#8592;</button>
+        <div id="dailyChips"></div>
+        <div id="dailyStage"></div>
+      </section>
+    </dialog>
+    <dialog id="confirmBox">
+      <section class="confirmPage">
+        <h2 id="confirmTitle"></h2>
+        <div id="confirmItem"></div>
+        <p id="confirmMessage"></p>
+        <button id="confirmYes"><span class="ic">&#10003;</span><span class="lb">OK</span></button>
+        <button id="confirmNo"><span class="lb">Cancel</span><span class="ic">&#10005;</span></button>
       </section>
     </dialog>
     <section hidden id="play">
@@ -113,7 +149,7 @@
       <button id="dismiss" aria-label="Close">×</button>
       <h2 id="hubTitle"></h2>
       <div id="choices"></div>
-      <footer><button id="benefits">花园福利</button><button id="shop">花园商店</button></footer>
+      <footer><button id="benefits">Garden Benefits</button><button id="shop">Garden Shop</button></footer>
     </dialog>
     <dialog id="panel">
       <div id="banner"></div>

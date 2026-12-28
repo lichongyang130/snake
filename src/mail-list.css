@@ -19,6 +19,11 @@
 #club[data-frame='37'] #inbox > #mailPreview:not([data-mail='0']) {
   padding-left:6cqw; text-align:left; justify-items:start;
 }
+/* Portrait: same enlarge-and-pan treatment as the inbox (frame 40) instead of a thin strip. */
+@media (orientation:portrait) {
+  #club[data-frame='37'] { width:100vw; overflow:auto; height:min(100dvh,calc(195vw * 768 / 1376)) }
+  #club[data-frame='37'] #inbox { width:195vw; height:calc(195vw * 768 / 1376) }
+}
 #club #mailPreview:not([data-mail='0'])::before {
   content:''; position:absolute; left:0; width:5cqw; height:calc(5500cqw/1376);
   background:url('/mail-list-parts.png') calc(-53200cqw/1376) calc(-44300cqw/1376)/100cqw auto;

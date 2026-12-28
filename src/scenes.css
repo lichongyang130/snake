@@ -42,14 +42,14 @@ html[lang] #panel.pause[open] {
   background:url('/pause-controls.png') calc(-73300cqw/1376) calc(-62800cqw/1376)/100cqw auto;
 }
 #panel.pause #switches #buzz[aria-pressed=true]::after { background-position-y:calc(-50000cqw/1376) }
-#panel.pause #finishRun { position:absolute; left:1%; bottom:1%; opacity:0; pointer-events:auto }
+#panel.pause #finishRun { position:absolute; left:1%; bottom:1%; opacity:0; pointer-events:none }
 html[lang] #panel.pause.endless #finishRun {
-  opacity:1; box-sizing:border-box; min-height:0; margin:0; padding:0; bottom:auto;
+  opacity:1; pointer-events:auto; box-sizing:border-box; min-height:0; margin:0; padding:0; bottom:auto;
   left:calc(56000cqw/1376); top:calc(69400cqw/1376); width:calc(25600cqw/1376); height:calc(5200cqw/1376);
   font-size:calc(2600cqw/1376); line-height:1;
 }
 #panel.pause #finishRun:focus-visible { opacity:1; pointer-events:auto }
-#panel.pause[open] button:not(#finishRun):focus-visible { outline:2px solid #2477ab; outline-offset:-3px }
+#panel.pause[open] button:not(#finishRun):focus-visible { outline:2px solid rgba(150,100,55,.8); outline-offset:-3px }
 #panel.pause[open] button:not(#finishRun):active { filter:brightness(.9) }
 html[lang] #panel.pause #info {
   all:unset; position:absolute; display:flex; left:calc(74600cqw/1376); top:calc(16200cqw/1376);

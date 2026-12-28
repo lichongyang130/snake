@@ -20,6 +20,7 @@
     0 9px #a35323,
     0 20px 40px #29141166;
   max-height: 90dvh;
+  overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding: 24px;
@@ -379,6 +380,12 @@
 }
 #hub.select button:focus-visible { outline:2px solid white; outline-offset:-3px }
 #hub.select button:active { filter:brightness(.9) }
+/* Portrait: enlarge into the design window x 430..1380 (all four mode cards stay
+   visible) and move the close button into the visible corner. */
+@media (orientation:portrait) {
+  #hub.select { width:145vw; transform:translateX(-23vw) }
+  #hub.select #dismiss { left:32%; top:2% }
+}
 #hub.select #mode0::after {
   content:attr(data-goal); position:absolute; left:8%; right:8%; top:5%;
   background:#294922; color:#fff8cd; border-radius:1cqw; font:bold 1.1cqw/1.8 sans-serif;
@@ -393,4 +400,52 @@
 }
 #hub.select #mode0 b:empty {
   background:url('/modes-atlas.png') calc(var(--digit)*-100cqw/1376) calc(-44000cqw/1376)/100cqw auto;
+}
+
+/* Unified mode hall (#hub.hall) over /enrich/04-mode-hall.png: transparent
+   hotspots on the baked cards + a DOM detail panel with real best scores. */
+#hub.hall {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh * 1376 / 768); height:auto;
+  aspect-ratio:1376/768; max-width:none; max-height:none; padding:0; border:0; border-radius:0;
+  box-shadow:none; overflow:hidden; container-type:inline-size;
+  background:#101518 url('/enrich/04-mode-hall.png') center/100% 100%;
+}
+#hub.hall::backdrop { background:#101518 }
+#hub.hall :is(h2,footer) { display:none }
+#hub.hall #choices { display:contents }
+#hub .hallPage { position:absolute; inset:0; container-type:inline-size }
+#hub .hallCard {
+  position:absolute; background:transparent; border:0; padding:0; cursor:pointer; border-radius:1.4cqw;
+}
+#hub .hallCard.sel { box-shadow:inset 0 0 0 .45cqw #ffcf3f, 0 0 1.6cqw #ffcf3fcc }
+#hub .hallCard:focus-visible { outline:3px solid #fff; outline-offset:-3px }
+#hub .hallCard:active { filter:brightness(.94) }
+#hub .hallPanel {
+  position:absolute; display:flex; flex-direction:column; color:#5d3410; font-family:system-ui;
+  background:linear-gradient(#fff8e6,#ffedbe); border:.22cqw solid #9a6428; border-radius:1.2cqw;
+  box-shadow:inset 0 0 0 .35cqw #ffe9b0, 0 .4cqw 1cqw #0006; padding:1.2cqw;
+}
+#hub .hallPanel h3 { font-size:2.2cqw; margin:.2cqw 0 .6cqw; text-align:center }
+#hub .hallPanel .desc { font-size:1.35cqw; font-weight:700; line-height:1.4; margin:0 }
+#hub .hallPanel .stat {
+  background:#fffdf0; border:.15cqw solid #c99a55; border-radius:.9cqw;
+  padding:.7cqw; margin-top:.8cqw; text-align:center;
+}
+#hub .hallPanel .stat span { display:block; font-size:1.1cqw; font-weight:700; color:#784008 }
+#hub .hallPanel .stat b { display:block; font-size:1.8cqw; margin-top:.2cqw }
+#hub .hallPanel .stat b.sub { font-size:1.3cqw }
+#hub .hallPlay {
+  margin-top:auto; width:100%; padding:1cqw; border-radius:1.2cqw; cursor:pointer;
+  background:linear-gradient(#bdee55,#65c22d); border:.2cqw solid #fff7bb;
+  color:#204c13; font:900 1.7cqw system-ui; box-shadow:0 .35cqw #398621;
+}
+#hub .hallPlay:focus-visible { outline:3px solid #fff; outline-offset:2px }
+#hub.hall #dismiss {
+  position:absolute; left:1.4%; top:2.4%; width:3.6cqw; height:3.6cqw; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#c98d54,#7c4a21); color:#ffe9b0;
+  font:900 2cqw/1 system-ui; z-index:6; cursor:pointer;
+}
+@media (orientation:portrait) {
+  #hub.hall { width:100vw; height:min(100dvh,calc(205vw*768/1376)); overflow:auto }
+  #hub .hallPage { width:205vw; height:calc(205vw*768/1376) }
 }

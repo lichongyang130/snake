@@ -48,16 +48,16 @@ export const titleNames = [
   "Bloom Legend",
 ];
 export const boosts = [
-  {name:'Speed Boost', price:100, currency:'coins', effect:'加速 6 秒'},
-  {name:'Magnet', price:250, currency:'coins', effect:'磁铁 15 秒'},
-  {name:'Shield', price:300, currency:'coins', effect:'护盾 12 秒'},
-  {name:'Double Coins', price:20, currency:'gems', effect:'结算金币翻倍'},
-  {name:'Time Freeze', price:180, currency:'coins', effect:'冰冻对手 6 秒'},
-  {name:'Lucky Star', price:15, currency:'gems', effect:'结算返还 15 钻石，胜利在基础奖励之外再奖 5 钻石'},
+  {name:'Speed Boost', price:100, currency:'coins', effect:'Speed up for 6 seconds'},
+  {name:'Magnet', price:250, currency:'coins', effect:'Magnet for 15 seconds'},
+  {name:'Shield', price:300, currency:'coins', effect:'Shield for 12 seconds'},
+  {name:'Double Coins', price:20, currency:'gems', effect:'Double coins at settlement'},
+  {name:'Time Freeze', price:180, currency:'coins', effect:'Freeze opponents for 6 seconds'},
+  {name:'Lucky Star', price:15, currency:'gems', effect:'Refund 15 gems at settlement, plus 5 bonus gems on victory'},
 ] as const;
 // Boosts redeemed by settle(); they stay queued until a run pays out.
 export const settleBoosts = 1 << 3 | 1 << 5;
-export const boostPrice = (i:number) => `${boosts[i].price} ${boosts[i].currency==='coins'?'金币':'钻石'}`;
+export const boostPrice = (i:number) => `${boosts[i].price} ${boosts[i].currency==='coins'?'coins':'gems'}`;
 const key = 'bloom:player3';
 const backupKey = key + ':backup';
 const version = 1;
@@ -271,7 +271,8 @@ export class Progress {
     const snapshot = JSON.stringify(this);
     const before = this.level;
     this.longest = Math.max(this.longest, length);
-    const coins = (m.candy * 2 + m.kills * 10) * (pack & 8 ? 2 : 1),
+    const weekend = [0, 6].includes(new Date(m.at).getDay()),
+      coins = (m.candy * 2 + m.kills * 10) * (pack & 8 ? 2 : 1) * (weekend ? 2 : 1),
       gems = Math.floor(m.candy / 20) + (m.win ? 5 : 0) + (pack & 32 ? boosts[5].price + (m.win ? 5 : 0) : 0);
     const xpAmount = m.win ? 20 : 10;
     this.queued &= ~(pack & settleBoosts);
@@ -306,9 +307,9 @@ export class Progress {
     const xp = this.awardXP(xpAmount);
     const levelUp = this.level - before;
     if (!this.commit(snapshot)) {
-      return { coins: 0, gems: 0, xp: 0, levelUp: 0, note: '存档失败，奖励未到账', saved: false };
+      return { coins: 0, gems: 0, xp: 0, levelUp: 0, note: 'Save failed. Rewards not received.', saved: false };
     }
-    return { coins, gems, xp: xpAmount, levelUp, note: `+${coins} coins · +${gems} gems · ${xp}`, saved: true };
+    return { coins, gems, xp: xpAmount, levelUp, note: `+${coins} coins · +${gems} gems · ${xp}` + (weekend ? ' · Weekend ×2' : ''), saved: true };
   }
 }
 export const player = new Progress();
