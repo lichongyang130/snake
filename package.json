@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --experimental-strip-types --test test.mjs progress.test.mjs",
+    "test": "node --experimental-strip-types --test test.mjs progress.test.mjs garden.test.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "check": "node check.mjs"

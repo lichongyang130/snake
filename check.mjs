@@ -100,6 +100,7 @@ try {
     await p.click("#dismiss");
     await p.click("#start");
     await p.click("#mode0");
+    await p.click("#hallPlay");
     const force = async (action) =>
       p.evaluate((action) => {
         const g = window.testRun();
@@ -122,6 +123,7 @@ try {
     for (const i of [1, 2, 3]) {
       await p.click("#start");
       await p.click("#mode" + i);
+      await p.click("#hallPlay");
       if (i !== 3) {
         await force("time");
         await p.waitForSelector("#panel.end[open]");
