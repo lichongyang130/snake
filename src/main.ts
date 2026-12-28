@@ -1,9 +1,13 @@
 import { mountProfile, refreshBadge } from "./player.ts";
+import { alertBox, confirmBox } from './dialog.ts';
 import { player as career, settleBoosts, type Receipt } from "./progress.ts";
 import './round.css';
 import { classicTarget, openHub, key, teams, labels } from "./battle.ts";
 import { Game, day, events, powers, mods } from "./game.ts";
 import { levels, levelKey, clearLevel, trailButton } from './levels.ts';
+import { forest, trees } from './world.ts';
+import { checkAchievements } from './achievements.ts';
+import { setTrack, setMusicEnabled, setSfxEnabled, jingle, eatSound, powerSound, chestSound, evolveSound, skillSound, portalSound, koSound, hurtSound, resetEatStreak } from './music.ts';
 import { View, type Quality } from "./render.ts";
 import { names, colors, titles } from "./world.ts";
 const $ = (id: string) => document.getElementById(id)!;
@@ -51,10 +55,8 @@ let variant = 0,
   prior = 0,
   used = false,
   deadline = 0,
-  beat = 0,
-  notes = 0,
   previousLife = 3;
-let music = readPref("music") === "on",
+let music = readPref("music") !== "off",
   buzz = readPref("buzz") === "on";
 const storageKey = () => g.goal ? levelKey(g.levelIndex) : key(variant, g.seed);
 const timed = () => variant === 1 || variant === 2;
@@ -75,15 +77,25 @@ function switches() {
     localStorage.setItem("bloom:music", music ? "on" : "off");
     localStorage.setItem("bloom:buzz", buzz ? "on" : "off");
   } catch {}
+  setMusicEnabled(music);
+  setSfxEnabled(sound);
 }
 $("sfx").onclick = () => {
   sound = !sound;
   syncPrefs();
   switches();
+  if (sound) {
+    ensureAudio();
+    beep(660);
+  }
 };
 $("music").onclick = () => {
   music = !music;
   switches();
+  if (music) {
+    ensureAudio();
+    beep(523, true);
+  }
 };
 $("buzz").onclick = () => {
   buzz = !buzz;
@@ -99,6 +111,13 @@ function record() {
     } catch {}
   }
 }
+function ensureAudio() {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+  } catch {}
+}
+addEventListener("pointerdown", () => ensureAudio());
 function beep(freq: number, tune = false) {
   if ((tune ? !music : !sound) || !audio) return;
   const o = audio.createOscillator(),
@@ -123,11 +142,19 @@ function reset() {
 function setup() {
   reset();
   view.particles.length = 0;
-  g = new Game(daily ? day() : undefined);
-  if (variant >= 5) g.levelIndex = variant - 5;
+  let theme = "meadow";
+  if (variant >= 100) {
+    const lv = levels[variant - 100] ?? levels[0];
+    g = new Game(lv.seed, { size: lv.size, grove: forest(lv.seed, lv.size, lv.trees), speed: lv.speed, portals: lv.portals, movers: lv.movers, ice: lv.ice });
+    g.levelIndex = variant - 100;
+    theme = lv.theme;
+  } else if (variant === 5) g = new Game(undefined, { race: 25 });
+  else if (variant === 6) g = new Game(undefined, { boss: true });
+  else g = new Game(daily ? day() : undefined);
   g.team = variant === 2;
+  view.setWorld(trees, theme);
   used = false;
-  beat = 0;
+  resetEatStreak();
   previousLife = 3;
   best = 0;
   try {
@@ -153,6 +180,8 @@ function home() {
 
   $("desc").textContent = daily ? mods[g.mod] : "Explore the forest · 8 rivals";
   $("best").textContent = (daily ? "Daily" : "Personal") + " best  ★ " + best;
+  checkAchievements();
+  setTrack("home");
 }
 function start(next = variant) {
   leaveEndless();
@@ -162,6 +191,7 @@ function start(next = variant) {
   variant = next;
   daily = variant === 4;
   setup();
+  setTrack(variant >= 100 ? (levels[variant - 100]?.theme ?? 'meadow') : variant === 5 || variant === 1 ? 'race' : variant === 6 ? 'boss' : 'meadow');
   const pack = g.goal ? 0 : career.queued;
   if (pack) {
     career.queued = pack & settleBoosts;
@@ -173,10 +203,7 @@ function start(next = variant) {
   mode = "run";
   $("play").hidden = false;
   $("home").hidden = true;
-  try {
-    audio ??= new AudioContext();
-    void audio.resume();
-  } catch {}
+  ensureAudio();
   beep(520);
   hud();
 }
@@ -285,12 +312,13 @@ function pause() {
 const modes = openHub(start);
 import { mountClub } from './club.ts';
 mountClub(refreshBadge);
+document.addEventListener('playmode', (e) => start((e as CustomEvent<number>).detail));
 $("start").onclick = () => {
   if (daily) return start(4);
   modes();
   trailButton($('choices'), i => {
     ($('hub') as HTMLDialogElement).close();
-    start(5 + i);
+    start(100 + i);
   });
 };
 let trailSaved = true;
@@ -346,7 +374,7 @@ function settleRun(win: boolean, result: 'WIN' | 'LOSS' | 'DONE') {
 function leaveEndless() {
   if (mode !== 'pause' || !endlessEarned()) return;
   const reward = settleRun(false, 'DONE');
-  if (!reward.saved) alert(reward.note);
+  if (!reward.saved) void alertBox({message: reward.note});
 }
 function finish() {
   if (mode === "end" || mode === "home") return;
@@ -363,50 +391,60 @@ function finish() {
         kills: g.kills, combo: g.maxCombo, seconds: Math.floor(g.time),
         win: false, result: 'DONE',
       });
-      if (!career.commit(snapshot)) $('info').textContent += '\n存档失败，战绩未保存';
+      if (!career.commit(snapshot)) $('info').textContent += '\nSave failed. Record not saved.';
     }
     return;
   }
   if (g.goal) {
-    const reward = g.cleared ? clearLevel(g.levelIndex) : '';
+    const stars = g.cleared && g.goal ? Math.min(3, 1 + (g.goal.seconds - g.time >= g.goal.seconds * 0.25 ? 1 : 0) + (g.maxCombo >= 15 ? 1 : 0)) : 0;
+    const reward = g.cleared ? clearLevel(g.levelIndex, stars) : '';
     trailSaved = reward !== null;
     mode = 'end';
     modal();
-    if (reward) $('info').textContent += '\n' + reward;
+    if (reward) $('info').textContent += '\n' + reward + (stars > 1 ? ' · ' + '★'.repeat(stars) : '');
+    jingle(!g.cleared ? 'over' : stars >= 3 ? 'clear3' : 'clear');
+    setTrack(null);
     if (!trailSaved) {
-      $('info').textContent += '\n存档失败，请重新挑战';
+      $('info').textContent += '\nSave failed. Please try again.';
       $('again').textContent = 'Retry';
     }
     refreshBadge();
+    checkAchievements();
     return;
   }
   const [a, b, c] = teams(g);
-  const win = classicWon() || (timed() && g.time >= 59.999 && g.life > 0 && (!g.team || a > Math.max(b, c)));
+  const win = classicWon() || g.bossDown || (g.raceOver && g.raceWon) || (timed() && g.time >= 59.999 && g.life > 0 && (!g.team || a > Math.max(b, c)));
   mode = 'end';
-  matchResult = win ? 'WIN' : timed() || (variant === 0 && !g.life) ? 'LOSS' : 'DONE';
+  matchResult = win ? 'WIN' : timed() || (variant === 0 && !g.life) || (variant === 5 && g.raceOver && !g.raceWon) ? 'LOSS' : 'DONE';
   const reward = settleRun(win, matchResult);
+  jingle(win ? 'clear' : matchResult === 'LOSS' ? 'over' : 'reward');
+  setTrack(null);
   if (matchResult === 'WIN') openRewards(reward);
   else {
     modal();
     $("info").textContent += "\n" + reward.note;
   }
+  if (win && variant === 5) career.claims.race = '1';
+  if (win && variant === 6) career.claims.boss = '1';
+  if (win && (variant === 5 || variant === 6)) career.save();
   refreshBadge();
+  checkAchievements();
 }
 $("giveup").onclick = finish;
 $("finishRun").onclick = finish;
-$("revive").onclick = () => {
+$("revive").onclick = async () => {
   if (mode !== "revive" || used) return;
   if (performance.now() >= deadline) {
     finish();
     return;
   }
-  if (career.gems < 100) return alert('钻石不足，复活需要 100 颗钻石。');
-  if (!confirm('确认消耗 100 颗钻石复活？倒计时仍在继续。')) return;
+  if (career.gems < 100) { alertBox({message:'Not enough gems. Revive costs 100 gems.'}); return; }
+  if (!await confirmBox({message:'Spend 100 gems to revive? The countdown keeps running.', icon:'💎', price:'100 Gems', confirmLabel:'Revive'})) return;
   if (performance.now() >= deadline) return finish();
   career.gems -= 100;
   if (!career.save()) {
     career.gems += 100;
-    return alert('存档失败，未扣除钻石。');
+    alertBox({message:'Save failed. No gems were deducted.'}); return;
   }
   used = true;
   g.life = previousLife = 1;
@@ -438,7 +476,7 @@ let ctl = readPref("controls") === "swipe" ? "swipe" : "joystick";
 function syncPrefs() {
   $("audio").setAttribute("aria-pressed", String(music));
   $("sfxToggle").setAttribute("aria-pressed", String(sound));
-  document.querySelectorAll("#quality").forEach((b) => {
+  document.querySelectorAll(".quality").forEach((b) => {
     const level = qualities.indexOf(quality);
     b.setAttribute("aria-pressed", String(Number((b as HTMLElement).dataset.q) === level));
   });
@@ -452,40 +490,87 @@ function syncPrefs() {
     localStorage.setItem("bloom:controls", ctl);
   } catch {}
 }
+// Settings edits are a draft: toggles only update draft* and the dialog UI.
+// Save (done) commits them (apply + persist); Back/Esc discards them because
+// the draft is re-initialised from the committed values on every open.
+let draftSound = sound,
+  draftMusic = music,
+  draftQuality = quality,
+  draftCtl = ctl;
+function syncDraftUI() {
+  $("audio").setAttribute("aria-pressed", String(draftMusic));
+  $("sfxToggle").setAttribute("aria-pressed", String(draftSound));
+  document.querySelectorAll(".quality").forEach((b) => {
+    const level = qualities.indexOf(draftQuality);
+    b.setAttribute("aria-pressed", String(Number((b as HTMLElement).dataset.q) === level));
+  });
+  $("ctlJoystick").setAttribute("aria-pressed", String(draftCtl === "joystick"));
+  $("ctlSwipe").setAttribute("aria-pressed", String(draftCtl === "swipe"));
+}
 $("settings").onclick = () => {
-  syncPrefs();
+  draftSound = sound;
+  draftMusic = music;
+  draftQuality = quality;
+  draftCtl = ctl;
+  syncDraftUI();
   prefs.showModal();
 };
 $("audio").onclick = () => {
-  music = !music;
-  switches();
-  syncPrefs();
+  draftMusic = !draftMusic;
+  syncDraftUI();
+  if (draftMusic) {
+    ensureAudio();
+    const was = music;
+    music = true;
+    beep(523, true);
+    music = was;
+  }
 };
 $("sfxToggle").onclick = () => {
-  sound = !sound;
-  syncPrefs();
+  draftSound = !draftSound;
+  syncDraftUI();
+  if (draftSound) {
+    ensureAudio();
+    const was = sound;
+    sound = true;
+    beep(660);
+    sound = was;
+  }
 };
-document.querySelectorAll("#quality").forEach((b) => {
+document.querySelectorAll(".quality").forEach((b) => {
   (b as HTMLElement).onclick = () => {
-    quality = qualities[Number((b as HTMLElement).dataset.q)];
-    syncPrefs();
+    draftQuality = qualities[Number((b as HTMLElement).dataset.q)];
+    syncDraftUI();
   };
 });
 $("ctlJoystick").onclick = () => {
-  ctl = "joystick";
-  syncPrefs();
+  draftCtl = "joystick";
+  syncDraftUI();
 };
 $("ctlSwipe").onclick = () => {
-  ctl = "swipe";
-  syncPrefs();
+  draftCtl = "swipe";
+  syncDraftUI();
 };
-syncPrefs();
-$("prefsBack").onclick = $("done").onclick = () => prefs.close();
+$("done").onclick = () => {
+  sound = draftSound;
+  music = draftMusic;
+  quality = draftQuality;
+  ctl = draftCtl;
+  syncPrefs();
+  switches();
+  ensureAudio();
+  if (music) beep(523, true);
+  else if (sound) beep(660);
+  prefs.close();
+};
+$("prefsBack").onclick = () => prefs.close();
 $("accountManage").onclick = () => {
   prefs.close();
   $("account").click();
 };
-$("replay").onclick = () => location.reload();
+try {
+  syncPrefs();
+} catch {}
 panel.oncancel = (e) => {
   e.preventDefault();
   if (mode === "home") panel.close();
@@ -520,6 +605,11 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && mode === "run") pause();
   else if (mode === "home" && daily && g.seed !== day()) home();
 });
+// The orthographic camera (render.ts: height 42, offset 39, looking at the
+// ground plane) compresses screen Y by sin(elevation) ~= 0.73. Every
+// screen-space input (swipe, joystick, mouse, keyboard) divides Y by this
+// factor so the snake heads in the direction the player points at on screen.
+const VIEW_Y = 0.73;
 canvas.onpointerdown = canvas.onpointermove = (e) => {
   if (ctl === "swipe" && e.pointerType !== "mouse") {
     if (mode !== "run") return;
@@ -530,7 +620,7 @@ canvas.onpointerdown = canvas.onpointermove = (e) => {
       const x = e.clientX - swipe.x,
         y = e.clientY - swipe.y;
       if (Math.hypot(x, y) < 24) return;
-      g.player.goal = Math.atan2(y / 0.73, x);
+      g.player.goal = Math.atan2(y / VIEW_Y, x);
       swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
     }
     return;
@@ -558,7 +648,7 @@ function drag(e: PointerEvent) {
     k = Math.min(1, (b.width * 0.26) / (r || 1));
   (pad.firstElementChild as HTMLElement).style.transform =
     `translate(${x * k}px,${y * k}px)`;
-  if (r > 5) g.player.goal = Math.atan2(y / 0.73, x);
+  if (r > 5) g.player.goal = Math.atan2(y / VIEW_Y, x);
 }
 pad.onpointerdown = (e) => {
   if (stick !== -1) return;
@@ -578,11 +668,11 @@ function input() {
       Number(held.has(k) || held.has("arrow" + a)),
     x = press("d", "right") - press("a", "left"),
     y = press("s", "down") - press("w", "up");
-  if (x || y) p.goal = Math.atan2(y, x);
+  if (x || y) p.goal = Math.atan2(y / VIEW_Y, x);
   else if (mouse) {
     const dx = (mouse[0] - innerWidth / 2) / view.scale + view.cx - p.x,
       dz =
-        ((mouse[1] - innerHeight / 2) / view.scale + p.radius * 0.68) / 0.73 +
+        ((mouse[1] - innerHeight / 2) / view.scale + p.radius * 0.68) / VIEW_Y +
         view.cz -
         p.z;
     if (Math.hypot(dx, dz) > 0.2) p.goal = Math.atan2(dz, dx);
@@ -671,15 +761,26 @@ function frame(now: number) {
       carry -= 1 / 60;
       if (g.life < previousLife && buzz) navigator.vibrate?.(60);
       if (variant === 3) g.life = 3;
+      if (variant === 3) g.speedMul = Math.min(1.8, 1 + g.time / 240);
       previousLife = g.life;
-      if (g.trailOver || classicWon() || !g.life || (timed() && g.time >= 59.999)) break;
+      if (g.trailOver || g.raceOver || g.bossDown || classicWon() || !g.life || (timed() && g.time >= 59.999)) break;
     }
-    for (const e of g.effects) beep(e.tone);
+    for (const e of g.effects) {
+      if (e.kind === 'eat') eatSound(g.combo);
+      else if (e.kind === 'chest') chestSound();
+      else if (e.kind === 'power') { if (e.mine) powerSound(); }
+      else if (e.kind === 'evolve') evolveSound();
+      else if (e.kind === 'skill') skillSound();
+      else if (e.kind === 'portal') { if (e.mine) portalSound(); }
+      else if (e.kind === 'ko') koSound(e.mine);
+      else if (e.kind === 'hurt') hurtSound();
+      else beep(e.tone);
+    }
     if (now > ui || !g.life) {
       hud();
       ui = now + 90;
     }
-    if (g.trailOver || classicWon()) {
+    if (g.trailOver || g.raceOver || g.bossDown || classicWon()) {
       hud();
       finish();
     } else if (timed() && g.time >= 59.999) {
@@ -691,9 +792,6 @@ function frame(now: number) {
         mode = "revive";
         modal();
       }
-    } else if (music && g.time >= beat) {
-      beat = g.time + 0.38;
-      beep([262, 330, 392, 523, 440, 392, 330, 294][notes++ % 8], true);
     }
   }
   if (mode === "run") {

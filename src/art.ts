@@ -1,6 +1,6 @@
 import { player as career, paintColors } from "./progress.ts";
 import * as T from "three";
-import { Snake, colors, trees, tau, rng } from "./world.ts";
+import { Snake, colors, trees, tau, rng, type Point } from "./world.ts";
 const sphere = new T.SphereGeometry(1, 24, 16),
   plastic = new T.MeshStandardMaterial({ roughness: 0.32 });
 const obj = new T.Object3D();
@@ -56,23 +56,32 @@ export const shade = new T.MeshBasicMaterial({
   }),
 });
 export const flat = new T.PlaneGeometry().rotateX(-Math.PI / 2);
-export function landscape(scene: T.Scene) {
+export type Palette = { base: string; spots: [string, string]; paths: [string, string, string]; speck: [string, string]; shadow: string; trees: string[]; trunk: string; cap: string; capTop: string; flowers: [string, string]; flowerCore: string; bg: string; capEvery: number };
+export const THEMES: Record<string, Palette> = {
+  meadow: { base: "#91dc77", spots: ["#50bb6928", "#e0ff8f50"], paths: ["#e2f788", "#eba762", "#ffcf88"], speck: ["#ffffcc65", "#cb874320"], shadow: "#283920", trees: ["#fb5279", "#54c88c", "#ff89ac", "#fe9043", "#89cf3e"], trunk: "#bd6940", cap: "#fff6d2", capTop: "#fff6db", flowers: ["#fffef1", "#ff83ac"], flowerCore: "#ffab26", bg: "#9ddd80", capEvery: 3 },
+  honey: { base: "#d9e26a", spots: ["#b7a83e2e", "#fff3a050"], paths: ["#f7e39a", "#e8b96a", "#ffdf9e"], speck: ["#fff8cc70", "#d9a03a26"], shadow: "#4a3a14", trees: ["#ffb61e", "#ffe27a", "#ff9d2e", "#ffd94d", "#fff3b0"], trunk: "#9a6a30", cap: "#fff8dc", capTop: "#fffbe8", flowers: ["#fffef1", "#ffb3d9"], flowerCore: "#ff8f15", bg: "#f2e39a", capEvery: 2 },
+  moon: { base: "#69b08c", spots: ["#4d8a6e30", "#a8e6c850"], paths: ["#b8d8c8", "#7fae9c", "#d8e8dc"], speck: ["#e8ffe870", "#3f7a5c30"], shadow: "#14332a", trees: ["#b48ce8", "#7ad0e8", "#ff9ad5", "#8ce8b0", "#d0b8ff"], trunk: "#5a4a72", cap: "#e8f4ff", capTop: "#f4faff", flowers: ["#e8f8ff", "#ffb8e8"], flowerCore: "#ffe27a", bg: "#8fd0b0", capEvery: 4 },
+  frost: { base: "#cfe9f2", spots: ["#ffffff30", "#a8d4e830"], paths: ["#ffffff", "#e8f4fa", "#ffffff"], speck: ["#ffffff70", "#b8d8e828"], shadow: "#5a7a8a", trees: ["#8fd8f2", "#ffffff", "#b8ecff", "#6fc4e8", "#d8f4ff"], trunk: "#7a9ab0", cap: "#ffffff", capTop: "#ffffff", flowers: ["#ffffff", "#ffd8f2"], flowerCore: "#ffb8d8", bg: "#cfeaf5", capEvery: 3 },
+  dusk: { base: "#e8a86a", spots: ["#c97a4030", "#ffd8a050"], paths: ["#ffd88a", "#e88a5a", "#ffca7a"], speck: ["#ffe8b870", "#b85a3028"], shadow: "#4a2410", trees: ["#ff7a4d", "#ffb84d", "#ff5a7a", "#ffc46b", "#ff9a5a"], trunk: "#7a3a20", cap: "#ffe8c8", capTop: "#fff2dc", flowers: ["#fff0d8", "#ff9ab8"], flowerCore: "#ff7a3a", bg: "#f2b884", capEvery: 3 },
+};
+export function landscape(scene: T.Scene, list: Point[] = trees, pal: Palette = THEMES.meadow) {
+  const group = new T.Group();
   const rand = rng(77),
     map = paint(2048, (c) => {
       c.translate(1024, 1024);
       c.scale(32, 32);
-      c.fillStyle = "#91dc77";
+      c.fillStyle = pal.base;
       c.fillRect(-32, -32, 64, 64);
       for (let i = 0; i < 3000; i++) {
-        c.fillStyle = i % 2 ? "#50bb6928" : "#e0ff8f50";
+        c.fillStyle = i % 2 ? pal.spots[0] : pal.spots[1];
         c.beginPath();
         c.arc(rand() * 64 - 32, rand() * 64 - 32, rand() * 0.65, 0, tau);
         c.fill();
       }
       for (const [w, col] of [
-        [5.45, "#e2f788"],
-        [5.2, "#eba762"],
-        [5, "#ffcf88"],
+        [5.45, pal.paths[0]],
+        [5.2, pal.paths[1]],
+        [5, pal.paths[2]],
       ] as const) {
         c.lineWidth = w;
         c.strokeStyle = col;
@@ -87,28 +96,20 @@ export function landscape(scene: T.Scene) {
         c.stroke();
       }
       for (let i = 0; i < 16000; i++) {
-        c.fillStyle = i % 2 ? "#ffffcc65" : "#cb874320";
+        c.fillStyle = i % 2 ? pal.speck[0] : pal.speck[1];
         c.beginPath();
-        c.ellipse(
-          rand() * 64 - 32,
-          rand() * 64 - 32,
-          rand() * 0.13,
-          0.045,
-          0,
-          0,
-          tau,
-        );
+        c.ellipse(rand() * 64 - 32, rand() * 64 - 32, rand() * 0.13, 0.045, 0, 0, tau);
         c.fill();
       }
-      for (const { x, z } of trees) {
+      for (const { x, z } of list) {
         const g = c.createRadialGradient(x, z, 0, x, z, 1.65);
-        g.addColorStop(0, "#283920a0");
-        g.addColorStop(1, "#28392000");
+        g.addColorStop(0, pal.shadow + "a0");
+        g.addColorStop(1, pal.shadow + "00");
         c.fillStyle = g;
         c.fillRect(x - 2, z - 2, 4, 4);
       }
     });
-  scene.add(
+  group.add(
     new T.Mesh(
       new T.PlaneGeometry(64, 64).rotateX(-Math.PI / 2),
       new T.MeshBasicMaterial({ map }),
@@ -121,56 +122,42 @@ export function landscape(scene: T.Scene) {
     if (!b) {
       b = new Batch(1700, new T.SphereGeometry(1, 10, 7));
       tiles.set(key, b);
-      scene.add(b);
+      group.add(b);
     }
     return b;
   }
-  trees.forEach(({ x, z }, i) => {
+  list.forEach(({ x, z }, i) => {
     const b = tile(x, z),
       r = 0.78 + rand() * 0.47,
-      cap = i % 3 === 0,
-      col = ["#fb5279", "#54c88c", "#ff89ac", "#fe9043", "#89cf3e"][i % 5];
-    b.put(x, 0.63, z, 0.31, 0.84, 0.31, cap ? "#fff6d2" : "#bd6940");
+      cap = i % pal.capEvery === 0,
+      col = pal.trees[i % pal.trees.length];
+    b.put(x, 0.63, z, 0.31, 0.84, 0.31, cap ? pal.cap : pal.trunk);
     b.put(x, 1.35, z, r, cap ? 0.58 : r, r, col);
     for (let j = 0; j < 8; j++) {
       const a = (j * tau) / 8,
         u = x + Math.cos(a) * r * 0.69,
         v = z + Math.sin(a) * r * 0.69;
-      b.put(
-        u,
-        cap ? 1.73 : 1.48,
-        v,
-        cap ? 0.15 : 0.56,
-        cap ? 0.1 : 0.65,
-        cap ? 0.15 : 0.56,
-        cap ? "#fff6db" : col,
-      );
+      b.put(u, cap ? 1.73 : 1.48, v, cap ? 0.15 : 0.56, cap ? 0.1 : 0.65, cap ? 0.15 : 0.56, cap ? pal.capTop : col);
     }
     if (!cap) b.put(x, 2.05, z, 0.75, 0.65, 0.78, col);
   });
   for (let i = 0; i < 540; i++) {
-    const x = rand() * 58 - 29,
-      z = rand() * 58 - 29;
+    const x = rand() * 58 - 29, z = rand() * 58 - 29;
     if (Math.abs(z) < 2 || Math.abs(x) < 2) continue;
     const b = tile(x, z);
     for (let j = 0; j < 5; j++)
-      b.put(
-        x + 0.12 * Math.sin((j * tau) / 5),
-        0.09,
-        z + 0.12 * Math.cos((j * tau) / 5),
-        0.1,
-        0.06,
-        0.1,
-        i % 3 ? "#fffef1" : "#ff83ac",
-      );
-    b.put(x, 0.15, z, 0.093, 0.08, 0.093, "#ffab26");
+      b.put(x + 0.12 * Math.sin((j * tau) / 5), 0.09, z + 0.12 * Math.cos((j * tau) / 5), 0.1, 0.06, 0.1, i % 3 ? pal.flowers[0] : pal.flowers[1]);
+    b.put(x, 0.15, z, 0.093, 0.08, 0.093, pal.flowerCore);
   }
   for (const b of tiles.values()) {
     b.frustumCulled = true;
     b.computeBoundingSphere();
     b.flush();
   }
+  scene.add(group);
+  return group;
 }
+
 const faces = Array.from({ length: 4 }, (_, i) =>
   paint(256, (c) => {
     function dot(x: number, y: number, w: number, h: number, color: string) {

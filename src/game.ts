@@ -5,6 +5,9 @@ import {
   distance,
   tau,
   size,
+  forest,
+  setSize,
+  setForest,
   titles,
   type Point,
 } from "./world.ts";
@@ -61,9 +64,18 @@ export class Game {
   get trailOver() {
     return !!this.goal && (this.cleared || !this.life || this.time >= this.goal.seconds - 1e-8);
   }
+  get raceOver() { return this.race > 0 && this.snakes.some((s) => s.eaten >= this.race); }
+  get raceWon() { return this.race > 0 && this.player.eaten >= this.race; }
   player = new Snake(0);
   snakes = [this.player];
   team = false;
+  speedMul = 1;
+  race = 0;
+  boss = false;
+  bossDown = false;
+  portals: { x: number; z: number; r: number; color: string }[] = [];
+  movers: { bx: number; bz: number; x: number; z: number; ax: number; az: number; range: number; speed: number; phase: number }[] = [];
+  iceZones: { x: number; z: number; r: number }[] = [];
   frozenByBot = new Set<Snake>();
   bots = Array.from({ length: 9 }, () => ({ power: -1, left: 0, cd: 0, dash: 0, target: -1 }));
   friendly(a: Snake, b: Snake) {
@@ -100,8 +112,13 @@ export class Game {
   rand: () => number;
   mod = -1;
   seed: number;
-  effects: (Point & { color: string; tone: number })[] = [];
-  constructor(seed?: number) {
+  effects: (Point & { color: string; tone: number; kind: string; mine: boolean })[] = [];
+  constructor(seed?: number, cfg?: { size?: number; grove?: Point[]; speed?: number; race?: number; boss?: boolean; portals?: boolean; movers?: number; ice?: boolean }) {
+    setSize(cfg?.size ?? 29);
+    setForest(cfg?.grove ?? forest());
+    this.speedMul = cfg?.speed ?? 1;
+    this.race = cfg?.race ?? 0;
+    this.boss = cfg?.boss ?? false;
     this.seed = seed ?? Math.floor(Math.random() * 4294967296);
     this.rand = rng(this.seed);
     if (seed) this.mod = seed % 3;
@@ -111,6 +128,39 @@ export class Game {
       const s = new Snake(i, p.x, p.z);
       s.radius = 0.46;
       this.snakes.push(s);
+    }
+    if (this.boss) {
+      const b = this.snakes[1];
+      b.eaten = 55;
+      b.radius = 1.05;
+    }
+    const farSpot = (min: number) => {
+      let p = this.spot(min);
+      for (let tries = 0; tries < 40 && this.portals.some((o) => distance(o, p) < 11); tries++)
+        p = this.spot(min);
+      return p;
+    };
+    if (cfg?.portals) {
+      const cols = ["#22d3ee", "#f472b6"];
+      for (let pair = 0; pair < 2; pair++)
+        for (let k = 0; k < 2; k++) {
+          const s2 = farSpot(6);
+          this.portals.push({ x: s2.x, z: s2.z, r: 1.15, color: cols[pair] });
+        }
+    }
+    for (let i = 0; i < (cfg?.movers ?? 0); i++) {
+      const s2 = this.spot(7), ang = this.rand() * tau;
+      this.movers.push({
+        bx: s2.x, bz: s2.z, x: s2.x, z: s2.z,
+        ax: Math.cos(ang), az: Math.sin(ang),
+        range: 3 + this.rand() * 2.5,
+        speed: 0.7 + this.rand() * 0.6,
+        phase: this.rand() * tau,
+      });
+    }
+    if (cfg?.ice) for (let i = 0; i < 2; i++) {
+      const s2 = this.spot(7);
+      this.iceZones.push({ x: s2.x, z: s2.z, r: 4.2 });
     }
     for (let i = 0; i < (this.mod === 0 ? 570 : 420); i++)
       this.food.push({
@@ -142,7 +192,7 @@ export class Game {
   }
   spot(min: number) {
     for (let k = 0; k < 150; k++) {
-      const p = { x: this.rand() * 56 - 28, z: this.rand() * 56 - 28 };
+      const r = size - 1, p = { x: this.rand() * 2 * r - r, z: this.rand() * 2 * r - r };
       if (
         distance(p, this.player) > min &&
         !trees.some((o) => distance(o, p) < 1.2)
@@ -155,8 +205,8 @@ export class Game {
     this.msg = msg;
     this.notice = 1.6;
   }
-  fx(p: Point, color: string, tone: number) {
-    this.effects.push({ x: p.x, z: p.z, color, tone });
+  fx(p: Point, color: string, tone: number, kind = 'fx', mine = false) {
+    this.effects.push({ x: p.x, z: p.z, color, tone, kind, mine });
   }
   get magnet() {
     return Math.max(
@@ -191,7 +241,7 @@ export class Game {
           s.ice = 3;
         }
     } else return;
-    this.fx(this.player, "#fff09e", 880);
+    this.fx(this.player, "#fff09e", 880, 'skill', true);
   }
   eat(s: Snake, f: Drop) {
     const k = f.kind;
@@ -203,7 +253,7 @@ export class Game {
         bot.power = k === 12 ? Math.floor(this.rand() * 8) : k - 4;
         bot.left = 6;
         if (k === 12) s.score += this.event === 4 ? 150 : 100;
-        this.fx(s, hues[bot.power], 650);
+        this.fx(s, hues[bot.power], 650, 'power', false);
         return;
       }
       this.power = k === 12 ? Math.floor(this.rand() * 8) : k - 4;
@@ -211,7 +261,7 @@ export class Game {
       this.cd[3] = 0;
       if (k === 12) s.score += this.event === 4 ? 150 : 100;
       this.say((k === 12 ? "Chest · " : "") + powers[this.power] + " mode");
-      this.fx(s, hues[this.power], 950);
+      this.fx(s, hues[this.power], 950, k === 12 ? 'chest' : 'power', true);
       return;
     }
     const before = s.level;
@@ -229,19 +279,25 @@ export class Game {
       (this.power === 7 ? 3 : this.power === 5 ? 2 : 1) *
       (this.event === 1 ? 3 : 1) *
       Math.min(5, 1 + Math.floor(this.combo / 5));
-    this.fx(f, "#fff4a2", 490 + (this.combo % 12) * 40);
+    this.fx(f, "#fff4a2", 490 + (this.combo % 12) * 40, 'eat', true);
     if (s.level > before) {
       s.safe = Math.max(s.safe, 2);
       this.say("Evolved · " + titles[s.level]);
-      this.fx(s, "#ff76a7", 1200);
+      this.fx(s, "#ff76a7", 1200, 'evolve', true);
     }
   }
   defeat(s: Snake, winner = this.player) {
     this.frozenByBot.delete(s);
+    if (this.boss && s.id === 1 && !this.bossDown) {
+      this.bossDown = true;
+      s.eaten = 0;
+      winner.score += 300;
+      if (!winner.id) this.say("Boss down! +300");
+    }
     winner.score += winner.id ? 50 : 75;
     if (!winner.id) this.kills++;
     Object.assign(this.bots[s.id], { power: -1, left: 0, dash: 0, cd: 3, target: -1 });
-    this.fx(s, "#ff879e", 230);
+    this.fx(s, "#ff879e", 230, 'ko', !winner.id);
     Object.assign(s, this.spot(9), {
       safe: 3,
       think: 0,
@@ -322,8 +378,9 @@ export class Game {
     for (const turn of [0, 0.7, -0.7, 1.5, -1.5, Math.PI]) {
       const q = ahead(s, goal + turn, 1.25);
       if (
-        Math.max(Math.abs(q.x), Math.abs(q.z)) < 28.7 &&
-        !trees.some((o) => distance(q, o) < 1.13)
+        Math.max(Math.abs(q.x), Math.abs(q.z)) < size - 0.3 &&
+        !trees.some((o) => distance(q, o) < 1.13) &&
+        !this.movers.some((o) => distance(q, o) < 1.7)
       ) {
         s.goal = goal + turn;
         break;
@@ -334,6 +391,11 @@ export class Game {
     if (!this.life || this.trailOver) return;
     const p = this.player;
     this.time += dt;
+    for (const m of this.movers) {
+      const off = Math.sin(this.time * m.speed + m.phase) * m.range;
+      m.x = m.bx + m.ax * off;
+      m.z = m.bz + m.az * off;
+    }
     this.notice -= dt;
     this.hit -= dt;
     this.chain -= dt;
@@ -374,16 +436,17 @@ export class Game {
         s.think = 0.18;
       }
       const diff = s.goal - s.angle,
-        turn = (s.id ? 4 : 8) * dt;
+        slip = !s.id && this.iceZones.some((z) => distance(s, z) < z.r) ? 0.32 : 1,
+        turn = (s.id ? 4 : 8) * dt * slip;
       s.angle += clamp(Math.atan2(Math.sin(diff), Math.cos(diff)), -turn, turn);
       const speed = s.id
-        ? (2.1 + s.id * 0.09) *
+        ? (2.1 + s.id * 0.09) * this.speedMul * (this.boss && s.id === 1 ? 1.12 : 1) *
           (bot.dash > 0 || bot.power === 4 ? 1.35 : 1) *
           (this.event === 2 ? 1.5 : 1) *
           (this.mod === 1 ? 1.2 : 1)
-        : 3.45 * (this.active[2] ? 1.85 : 1) * (this.power === 4 ? 1.55 : 1);
+        : 3.45 * this.speedMul * (this.active[2] ? 1.85 : 1) * (this.power === 4 ? 1.55 : 1);
       s.radius +=
-        ((s.id ? 0.46 : 0.68 + s.level * 0.06) *
+        ((this.boss && s.id === 1 ? 1.05 : s.id ? 0.46 : 0.68 + s.level * 0.06) *
           (s === p && this.power === 0 ? 1.6 : 1) -
           s.radius) *
         dt *
@@ -399,6 +462,28 @@ export class Game {
       s.x = clamp(s.x, -size, size);
       s.z = clamp(s.z, -size, size);
       s.follow();
+      for (const m of this.movers) {
+        const r = 0.95 + s.radius * 0.7;
+        if (Math.abs(s.x - m.x) < 2 && distance(s, m) < r)
+          Object.assign(s, ahead(m, Math.atan2(s.z - m.z, s.x - m.x), r));
+      }
+      s.portalCd -= dt;
+      if (this.portals.length && s.portalCd <= 0) {
+        for (let pi = 0; pi < this.portals.length; pi++) {
+          const po = this.portals[pi];
+          if (Math.abs(s.x - po.x) < 2 && distance(s, po) < po.r + s.radius * 0.4) {
+            const dest = this.portals[pi ^ 1];
+            const np = ahead(dest, s.angle, 1.6);
+            s.x = clamp(np.x, -size, size);
+            s.z = clamp(np.z, -size, size);
+            s.portalCd = 1.2;
+            s.reset();
+            this.fx({ x: po.x, z: po.z }, po.color, 700, 'portal', false);
+            this.fx(s, dest.color, 700, 'portal', !s.id);
+            break;
+          }
+        }
+      }
     }
     for (const f of this.food) {
       if (f.wait > 0) {
@@ -479,6 +564,6 @@ export class Game {
     this.combo = 0;
     this.power = -1;
     this.say("Hit! Shield · 3s");
-    this.fx(this.player, "#ff5155", 145);
+    this.fx(this.player, "#ff5155", 145, 'hurt', true);
   }
 }

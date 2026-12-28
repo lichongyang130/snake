@@ -1,9 +1,10 @@
 @import './crops.css';
 .artStage {display:none}
 @media(min-width:1376px) and (min-height:768px){
-  dialog:is(#locker,#club)[open][data-frame]:not([data-frame='0']):has(.artStage) {width:1376px;height:768px;padding:0;background:#ffebc5;overflow:hidden}
+  dialog:is(#locker,#club)[open][data-frame]:not([data-frame='0']):has(.artStage) {width:min(100vw,100dvh*1376/768);height:min(100dvh,100vw*768/1376);padding:0;background:#ffebc5;overflow:hidden}
   dialog:is(#locker,#club)[open]:has(.artStage)>:not(.artStage) {display:none}
-  dialog .artStage {display:block;position:relative;width:1376px;height:768px;text-align:center;color:#59351c;font:bold 19px/1.4 system-ui}
+  /* The stage is authored at 1376x768; scale it to fill the viewport (contain) instead of staying fixed-size on large screens. */
+  dialog .artStage {display:block;position:relative;width:1376px;height:768px;text-align:center;color:#59351c;font:bold 19px/1.4 system-ui;transform:scale(min(calc(100vw/1376px),calc(100dvh/768px)));transform-origin:0 0}
   .artStage>div,.artStage>div>div {position:absolute}
   .artStage .tools {position:absolute;top:8px;right:12px;width:180px;z-index:3;text-align:right}
   .artStage .tools summary {cursor:pointer;line-height:28px;font-size:16px;outline-offset:-3px}

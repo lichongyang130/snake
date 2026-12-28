@@ -20,8 +20,8 @@ html body dialog#club .clubScene[data-scene='35']>button.rewardTile strong{font-
 html body dialog#club .gardenPage.clubScene[data-scene]>button[data-part]{border-radius:0}
 #club .clubScene button[data-part=agree][aria-checked=false]::after{content:'';position:absolute;inset:0;background:url(/club-art/42-empty.png) center/100% 100%}
 #club .clubScene[data-scene='39'] button[data-part=agree][aria-checked=false]::after{right:-4%;background-image:url(/club-art/39-empty.png)}
-html body dialog#club .clubScene>button[data-part=agree]:focus-visible{outline:3px solid #124683;outline-offset:2px}
-#club .clubScene:is([data-scene='34'],[data-scene='35'],[data-scene='39']) :is(.bakedBox,[data-part='0'],[data-part='1'],[data-part='2']) .baked{inset:0;width:auto;height:auto;clip:auto;display:grid;place-items:center;background:#684322;color:#fff5ce;border-radius:.8cqw;font:bold 1.3cqw system-ui;white-space:normal;overflow-wrap:anywhere}
+html body dialog#club .clubScene>button[data-part=agree]:focus-visible{outline:3px solid rgba(150,100,55,.8);outline-offset:2px}
+#club .clubScene:is([data-scene='34'],[data-scene='35'],[data-scene='42']) :is(.bakedBox,[data-part='0'],[data-part='1'],[data-part='2']) .baked{inset:0;width:auto;height:auto;clip:auto;display:grid;place-items:center;background:#684322;color:#fff5ce;border-radius:.8cqw;font:bold 1.3cqw system-ui;white-space:normal;overflow-wrap:anywhere}
 #club .clubScene[data-scene='35'] button:not(.bakedBox) .baked{top:auto;min-height:28%;font-size:1.1cqw}
 #club .clubScene[data-scene='34'] button.bakedBox .baked{inset:17% 21% 23%;background:linear-gradient(#91d940,#50a921);color:white;text-shadow:0 1px 2px #365519;font-size:1.7cqw}
 #club .clubScene[data-scene='34'] button[data-part=event] .baked{inset:6% 3%;background:#fffaf0;color:#704420;text-shadow:none;font-size:1.45cqw}
@@ -29,7 +29,7 @@ html body dialog#club .clubScene>button[data-part=agree]:focus-visible{outline:3
 #club .clubScene[data-scene='35'] button[data-part=balance] .baked{inset:15% 7%;background:linear-gradient(#fff4d4,#ffe7b3)}
 #club .clubScene[data-scene='35'] button[data-part=profile] .baked{inset:6% 0;white-space:pre-line}
 #club .clubScene[data-scene='35'] button:is([data-part='0'],[data-part='1'],[data-part='2']) .baked{inset:auto 4% 0;min-height:0;padding:.12cqw .22cqw;background:#ffedbe;color:#603716;font-size:1.18cqw;line-height:1.25}
-#club .clubScene[data-scene='39'] button.bakedBox .baked{font-size:1.8cqw;background:linear-gradient(#82542f,#62391f)}
+#club .clubScene[data-scene='42'] button.bakedBox .baked{font-size:1.8cqw;background:linear-gradient(#82542f,#62391f)}
 #club .clubScene[data-scene='34'] .countdown{position:absolute;left:6%;top:7.7%;height:65.4%;display:block;pointer-events:none}
 #club .clubScene[data-scene='34'] .countdown img{position:absolute;top:0;height:100%;width:auto;image-rendering:auto}
 #club .clubScene[data-scene='35'] .xpfill{position:absolute;right:80.273%;top:8.65%;height:2.595%;background:url(/club-art/35-xpfill.png) 100% 0/auto 100%;pointer-events:none;image-rendering:pixelated}

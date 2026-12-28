@@ -73,11 +73,11 @@ html body #play :is(#joy,#pause,button), html body #play #skills button:nth-chil
 html body #panel:is(.revive,.won) #switches { display:none }
 html body #panel:is(.revive,.won) :is(#giveup,#back):not([hidden]) { left:51% }
 html body #panel:is(.revive,.won) :is(#giveup,#back,#again,#revive):focus-visible { outline:2px solid white }
-#reward[open] { border:3px solid white; border-radius:22px; padding:24px 28px; width:min(420px,90vw); text-align:center; background:#fff9e6; color:#562c40; box-shadow:0 5px #d89459, 0 9px 16px #70330d33; }
+#reward[open] { border:3px solid white; border-radius:22px; padding:24px 28px; width:min(420px,90vw); max-height:92dvh; overflow:auto; text-align:center; background:#fff9e6; color:#562c40; box-shadow:0 5px #d89459, 0 9px 16px #70330d33; }
 #reward h2 { margin:0 0 6px; font-size:24px; color:#3d7a2a }
 #reward p { margin:0 0 14px; font-weight:700 }
 #rewardList { display:grid; gap:8px; margin-bottom:18px }
 #rewardList div { display:flex; justify-content:space-between; gap:16px; padding:10px 14px; border-radius:14px; background:#fff2cf; border:2px solid #f0d29a }
 #rewardList b { color:#3d7a2a }
 #claimRewards { width:100%; font-size:18px; padding:12px; background:linear-gradient(#7ed957,#4fa832); color:white; border:3px solid #d9f7c4; border-radius:16px; box-shadow:0 4px #2f7a1c }
-#claimRewards:focus-visible { outline:3px solid #2477ab; outline-offset:2px }
+#claimRewards:focus-visible { outline:3px solid rgba(150,100,55,.8); outline-offset:2px }

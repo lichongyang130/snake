@@ -1,8 +1,8 @@
 import { player as career, paintColors } from "./progress.ts";
 import * as T from "three";
-import { Batch, flat, shade, Jelly, landscape, paint, colors } from "./art.ts";
+import { Batch, flat, shade, Jelly, landscape, paint, colors, THEMES } from "./art.ts";
 import { Game, hues, powers } from "./game.ts";
-import { tau, distance } from "./world.ts";
+import { tau, distance, trees, type Point } from "./world.ts";
 const sweets = ["#ff3e83", "#ffb501", "#458aff", "#ffce00"];
 export type Quality = "Low" | "Medium" | "High";
 export class View {
@@ -12,6 +12,12 @@ export class View {
     canvas: document.querySelector("canvas")!,
   });
   scene = new T.Scene();
+  world!: T.Group;
+  worldKey = "";
+  mechSrc: Game | null = null;
+  mechGroup = new T.Group();
+  mechPortals: T.Group[] = [];
+  mechMovers: T.Mesh[] = [];
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 180);
   models: Jelly[] = [];
   drops = new Batch(3000, new T.SphereGeometry(1, 14, 10));
@@ -75,7 +81,8 @@ export class View {
       this.shield,
       this.ring,
     );
-    landscape(this.scene);
+    this.world = landscape(this.scene, trees, THEMES.meadow);
+    this.scene.add(this.mechGroup);
     for (let i = 0; i < 9; i++) this.models.push(new Jelly(this.scene));
     this.scene.background = new T.Color("#9ddd80");
     for (let i = 0; i < 32; i++) {
@@ -106,16 +113,82 @@ export class View {
     this.quality = quality;
     this.resize();
   }
+  setWorld(list: Point[], themeId: string) {
+    const key = themeId + ":" + list.length + ":" + list.slice(0, 5).map((p) => p.x.toFixed(1) + "," + p.z.toFixed(1)).join(";");
+    if (key === this.worldKey) return;
+    this.worldKey = key;
+    const pal = THEMES[themeId] ?? THEMES.meadow;
+    this.scene.remove(this.world);
+    this.world.traverse((o) => {
+      const m = o as T.Mesh;
+      m.geometry?.dispose();
+      const mat = m.material as (T.Material & { map?: T.Texture }) | undefined;
+      mat?.map?.dispose();
+      mat?.dispose();
+    });
+    this.world = landscape(this.scene, list, pal);
+    this.scene.background = new T.Color(pal.bg);
+  }
   resize() {
     const cap = { Low: 1, Medium: innerWidth < 750 ? 1.3 : 1.65, High: 2.5 };
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, cap[this.quality]));
     this.renderer.setSize(innerWidth, innerHeight);
+  }
+  syncMechanics(g: Game) {
+    if (this.mechSrc === g) return;
+    this.mechSrc = g;
+    for (const child of [...this.mechGroup.children]) {
+      this.mechGroup.remove(child);
+      child.traverse((o) => {
+        const m = o as T.Mesh;
+        m.geometry?.dispose();
+        const mat = m.material as (T.Material & { map?: T.Texture }) | undefined;
+        mat?.map?.dispose();
+        mat?.dispose();
+      });
+    }
+    this.mechPortals = [];
+    this.mechMovers = [];
+    for (const p of g.portals) {
+      const grp = new T.Group();
+      const ring = new T.Mesh(new T.TorusGeometry(p.r, 0.16, 10, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: p.color }));
+      ring.position.y = 0.3;
+      const disc = new T.Mesh(new T.CircleGeometry(p.r * 0.92, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.28, depthWrite: false }));
+      disc.position.y = 0.06;
+      grp.add(ring, disc);
+      grp.position.set(p.x, 0, p.z);
+      this.mechGroup.add(grp);
+      this.mechPortals.push(grp);
+    }
+    for (const _m of g.movers) {
+      const rock = new T.Mesh(new T.IcosahedronGeometry(0.95, 0), new T.MeshLambertMaterial({ color: "#8a7a68" }));
+      rock.position.y = 0.95;
+      this.mechGroup.add(rock);
+      this.mechMovers.push(rock);
+    }
+    for (const z of g.iceZones) {
+      const ice = new T.Mesh(new T.CircleGeometry(z.r, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: "#bfe9ff", transparent: true, opacity: 0.32, depthWrite: false }));
+      ice.position.set(z.x, 0.04, z.z);
+      this.mechGroup.add(ice);
+    }
   }
   draw(g: Game, t: number, home: boolean, dt: number) {
     const p = g.player,
       c = this.camera,
       portrait = innerWidth < innerHeight * 0.95,
       aspect = innerWidth / innerHeight;
+    this.syncMechanics(g);
+    this.mechPortals.forEach((grp, i) => {
+      const s = 1 + 0.07 * Math.sin(t * 3 + i * 1.7);
+      grp.scale.set(s, 1, s);
+    });
+    g.movers.forEach((m, i) => {
+      const rock = this.mechMovers[i];
+      if (!rock) return;
+      rock.position.set(m.x, 0.95, m.z);
+      rock.rotation.y = t * m.speed + m.phase;
+      rock.rotation.x = (Math.sin(g.time * m.speed + m.phase) * m.range) / 0.95;
+    });
     const w = home
         ? portrait
           ? 6.6

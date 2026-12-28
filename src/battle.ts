@@ -6,6 +6,8 @@ export const labels = [
   "Team Battle",
   "Endless",
   "Daily Challenge",
+  "Race",
+  "Boss Run",
 ];
 export const key = (i: number, date = day()) =>
   "forest6:" +
@@ -82,17 +84,16 @@ export function openHub(choose: (i: number) => void) {
   function quick() {
     show("Quick Access", "shortcuts");
     const actions = [
-      ...[9,0,7,8,33,12,4].map(detail => () => {
-        if(detail===33&&!confirm('好友与聊天示例，未联网。是否进入？')) return;
+      ...[9,0,7,8,-1,12,4].map(detail => () => {
         $('club').dispatchEvent(new CustomEvent('store',{detail}));
       }),
       () => $("settings").click(),
     ];
     [
-      "Shop", "Daily Rewards", "Achievements", "Leaderboard (offline sample)", "Friends", "Mail", "Quests",
-      "Settings",
-    ].forEach((name, i) =>
-      card("shortcut" + i, "quick" + i, name, "", () => {
+      ["Shop", "Boosts & skins"], ["Daily Rewards", "Check in & claim"], ["Achievements", "Titles & goals"], ["Local Rankings", "Your best & history"], ["Garden Benefits", "Rewards hub"], ["Mail", "Daily gift"], ["Quests", "Daily & weekly"],
+      ["Settings", "Sound & controls"],
+    ].forEach(([name, note], i) =>
+      card("shortcut" + i, "quick" + i, name, note, () => {
         hub.close();
         actions[i]();
       }),

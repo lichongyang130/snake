@@ -20,6 +20,7 @@
     0 9px #a35323,
     0 20px 40px #29141166;
   max-height: 90dvh;
+  overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding: 24px;
@@ -379,6 +380,12 @@
 }
 #hub.select button:focus-visible { outline:2px solid white; outline-offset:-3px }
 #hub.select button:active { filter:brightness(.9) }
+/* Portrait: enlarge into the design window x 430..1380 (all four mode cards stay
+   visible) and move the close button into the visible corner. */
+@media (orientation:portrait) {
+  #hub.select { width:145vw; transform:translateX(-23vw) }
+  #hub.select #dismiss { left:32%; top:2% }
+}
 #hub.select #mode0::after {
   content:attr(data-goal); position:absolute; left:8%; right:8%; top:5%;
   background:#294922; color:#fff8cd; border-radius:1cqw; font:bold 1.1cqw/1.8 sans-serif;

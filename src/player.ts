@@ -9,6 +9,7 @@ import {
   paintColors,
 } from "./progress.ts";
 import { labels } from "./battle.ts";
+import { alertBox } from './dialog.ts';
 import './frames.css';
 import { gardenPage } from './garden.ts';
 const el = (id: string) => document.getElementById(id)!,
@@ -109,7 +110,7 @@ export function draw(next = page) {
     p.earned,
   ]);
   if (page === 0) {
-    area.innerHTML = `<div class="split"><aside>${img("portrait")}<b>Level ${p.level} · ${titleNames[p.title]}</b><input id="nickname" aria-label="Player name" maxlength="16">${btn("name", "Save Name")}</aside><article><h3>Choose Avatar</h3><div class="avatars">${skins.map((s, i) => `<button data-action="avatar" data-i="${i}" aria-label="${s}" aria-pressed="${p.avatar === i}">${img(i)}</button>`).join("")}</div><h3>Career Stats</h3>${stats}${btn("tab", "Battle Records", 3)}</article></div>`;
+    area.innerHTML = `<div class="split"><aside>${img("portrait")}<b>Level ${p.level} · ${titleNames[p.title]}</b><input id="nickname" aria-label="Player name" placeholder="Player name" maxlength="16">${btn("name", "Save Name")}</aside><article><h3>Choose Avatar</h3><div class="avatars">${skins.map((s, i) => `<button data-action="avatar" data-i="${i}" aria-label="${s}" aria-pressed="${p.avatar === i}">${img(i)}</button>`).join("")}</div><h3>Career Stats</h3>${stats}${btn("tab", "Battle Records", 3)}</article></div>`;
     (el("nickname") as HTMLInputElement).value = p.name;
     area.querySelector('aside img')!.setAttribute('src', `/player/${p.avatar}.webp`);
   }
@@ -132,7 +133,7 @@ export function draw(next = page) {
       split.innerHTML = `<aside>${glyph(p.skin)}<strong>${skins[p.skin]}</strong>Equipped</aside>`;
       split.append(grid);
       area.append(split);
-      split.querySelector('aside')!.insertAdjacentHTML('beforeend',btn('store','道具商店',9)+btn('store','充值',10));
+      split.querySelector('aside')!.insertAdjacentHTML('beforeend',btn('store','Item Shop',9)+btn('store','Earn Coins & Gems',10));
     }
   }
   if (page === 2)
@@ -187,7 +188,6 @@ export function mountProfile(play: () => void) {
         panel.dataset.frame='0';
         return;
       case 'store':
-        if([8,31,32].includes(i)&&!confirm('排行均为示例榜，非联网排名。是否进入？')) return;
         panel.close();
         el('club').dispatchEvent(new CustomEvent('store',{detail:i}));
         return;
@@ -224,7 +224,7 @@ export function mountProfile(play: () => void) {
         return draw(5);
       case "buy":
         if (p.buy(i)) return draw(5);
-        alert('余额不足、已拥有或存档失败，未扣款。');
+        void alertBox({message:'Insufficient balance, already owned, or save failed. Nothing was charged.'});
         break;
     }
     p.save();
