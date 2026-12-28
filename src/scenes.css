@@ -1,0 +1,88 @@
+#hub:not(.shortcuts) footer { display:none }
+#hub.shortcuts footer { display:flex; justify-content:center; gap:12px; margin-top:16px }
+#hub.shortcuts footer button, #hub.shortcuts h2 {
+  color:#fff5bf; background:linear-gradient(#c98241,#87401f);
+  border:3px solid #ffcf77; border-radius:18px; padding:8px 14px;
+  text-shadow:0 2px #693015;
+}
+#hub.shortcuts { overflow:auto; max-height:94dvh }
+#hub.shortcuts h2 { width:fit-content; margin:0 auto 14px }
+#hub.shortcuts { --scene:url('/battle/scene8.webp') }
+#panel.revive { --scene:url('/battle/scene11.webp') }
+#panel.end.won { --scene:url('/battle/scene12.webp') }
+#hub.shortcuts::backdrop, #panel:is(.revive,.won)::backdrop {
+  background:linear-gradient(#10193855,#10193899),var(--scene) center/cover;
+}
+#panel.end:not(.won) #banner { display:none }
+#panel.pause[open]::backdrop { background:#101518 }
+html[lang] #panel.pause[open] {
+  position:fixed; inset:0; margin:auto; padding:0; border:0; border-radius:0; box-shadow:none;
+  width:min(100vw,100dvh * 1376 / 768); height:auto; aspect-ratio:1376/768;
+  max-width:none; max-height:none; overflow:hidden; container-type:inline-size;
+  background:url('/pause-bg.png') center/100% 100%;
+}
+#panel.pause :is(#title,#banner) { display:none }
+#panel.pause #switches { display:contents }
+#panel.pause #resume { --y:206; --h:106 }
+#panel.pause #again { --y:312; --h:88 }
+#panel.pause #back { --y:400; --h:92 }
+#panel.pause #sfx { --y:500 }
+#panel.pause #music { --y:564 }
+#panel.pause #buzz { --y:628 }
+#panel.pause[open] button:not(#finishRun) {
+  all:unset; position:absolute; cursor:pointer; font-size:0;
+  left:calc(50000cqw/1376); top:calc(var(--y)*100cqw/1376);
+  width:calc(37600cqw/1376); height:calc(var(--h,62)*100cqw/1376);
+  background:url('/pause-controls.png') calc(-50000cqw/1376) calc(var(--y)*-100cqw/1376)/100cqw auto;
+}
+#panel.pause #switches :is(#sfx,#music)[aria-pressed=false]::after,
+#panel.pause #switches #buzz[aria-pressed=true]::after {
+  content:''; position:absolute; inset:0 0 0 62%;
+  clip-path:inset(14% 9% 11% 15% round 2cqw);
+  background:url('/pause-controls.png') calc(-73300cqw/1376) calc(-62800cqw/1376)/100cqw auto;
+}
+#panel.pause #switches #buzz[aria-pressed=true]::after { background-position-y:calc(-50000cqw/1376) }
+#panel.pause #finishRun { position:absolute; left:1%; bottom:1%; opacity:0; pointer-events:auto }
+html[lang] #panel.pause.endless #finishRun {
+  opacity:1; box-sizing:border-box; min-height:0; margin:0; padding:0; bottom:auto;
+  left:calc(56000cqw/1376); top:calc(69400cqw/1376); width:calc(25600cqw/1376); height:calc(5200cqw/1376);
+  font-size:calc(2600cqw/1376); line-height:1;
+}
+#panel.pause #finishRun:focus-visible { opacity:1; pointer-events:auto }
+#panel.pause[open] button:not(#finishRun):focus-visible { outline:2px solid #2477ab; outline-offset:-3px }
+#panel.pause[open] button:not(#finishRun):active { filter:brightness(.9) }
+html[lang] #panel.pause #info {
+  all:unset; position:absolute; display:flex; left:calc(74600cqw/1376); top:calc(16200cqw/1376);
+  transform-origin:left; transform:scaleX(var(--scale));
+}
+#panel.pause #info span {
+  flex:none; width:calc(var(--w)*100cqw/1376); height:calc(3600cqw/1376);
+  font:900 1.75cqw/2.55cqw sans-serif; color:#673919;
+}
+#panel.pause #info span:empty { background:url('/pause-controls.png') calc(var(--x)*-100cqw/1376) calc(-16200cqw/1376)/100cqw auto }
+@media (orientation:portrait) {
+  html[lang] #panel.pause[open] {
+    width:min(260vw,100dvh * 1376 / 768); left:-100vw; right:-100vw;
+  }
+  #panel.pause #finishRun { left:40% }
+}
+#panel[open] { max-height:94dvh; overflow:auto }
+#play #joy {
+  background:linear-gradient(#144c3888,#12362cbb),url('/battle/scene9.webp') center/cover;
+  border:3px solid #fff9; box-shadow:inset 0 0 0 6px #fff2;
+}
+#sheet[data-page='0'] { --stage:url('/battle/scene13.webp') }
+#sheet[data-page='1'] { --stage:url('/battle/scene14.webp') }
+#sheet[data-page='2'] { --stage:url('/battle/scene15.webp') }
+#locker #sheet:is([data-page='0'],[data-page='1'],[data-page='2']) aside {
+  background:radial-gradient(ellipse at top,#fffde9cc,transparent 65%),linear-gradient(transparent,#ffefc9 72%),var(--stage) center/cover;
+  align-self:start;
+}
+#locker #sheet .catalog { min-width:0; grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr)) }
+#locker aside .sample { width:85%; height:auto; aspect-ratio:1; max-width:220px }
+#locker aside .sample img { width:100%; height:100%; object-fit:contain }
+@media(max-width:600px) {
+  #locker #sheet .split { grid-template-columns:100% }
+  #locker aside .sample { max-width:110px }
+  #hub.shortcuts h2 { font-size:19px }
+}

@@ -1,0 +1,37 @@
+#club[data-frame='40'] {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh * 1376 / 768); aspect-ratio:1376/768;
+  height:auto; max-width:none; max-height:none; border:0; padding:0; border-radius:0;
+  overflow:hidden; background:#182b26; box-shadow:none;
+}
+#club[data-frame='40']::backdrop { background:#182b26 }
+#club #inbox { position:absolute; inset:0; container-type:inline-size; background:url('/inbox-bg.png') center/100% 100% }
+#club #inbox > :is(button,div) {
+  all:unset; position:absolute; display:grid; place-items:center; box-sizing:border-box;
+  left:calc(var(--x)*100cqw/1376); top:calc(var(--y)*100cqw/1376);
+  width:calc(var(--w)*100cqw/1376); height:calc(var(--h)*100cqw/1376);
+  background:url('/inbox-controls.png') calc(var(--x)*-100cqw/1376) calc(var(--y)*-100cqw/1376)/100cqw auto;
+  color:#563619; font: bold 1.8cqw/1.4 sans-serif; white-space:pre-line; text-align:center;
+}
+#club #inbox > button { cursor:pointer }
+#club #inbox > #mailRow0.giftIdle {
+  background:#fff5d4; padding-left:7cqw;
+}
+#club #inbox > .giftIdle::before {
+  content:''; position:absolute; left:0; top:0; width:7cqw; height:100%;
+  background:url('/inbox-controls.png') calc(-23000cqw/1376) calc(-23000cqw/1376)/100cqw auto;
+}
+#club #mailBalance > span { display:grid; place-items:center; width:84%; height:100%; line-height:1 }
+#club[data-frame='37'] #inbox > #mailBalance:not(:empty), #club #mailBalance > span {
+  background:linear-gradient(#fbe5c0,#fae4b9,#fbd8a6); color:#591f00;
+  padding:0; font-weight:900; font-variant-numeric:tabular-nums;
+}
+#club #inbox > [hidden] { display:none }
+#club #inbox > :is(button,div):not(:empty):not(:where(#mailBalance)) { background:#fff5d4; padding:.2cqw }
+#club #inbox > #mailDetail:not(:empty) { padding:3cqw }
+#club #inbox > button[aria-pressed=true]:not(:empty), #club #inbox > #mailClaim:disabled { background:#568333; color:white }
+#club #inbox > button.current, #club #inbox > button:focus-visible { outline:.3cqw solid #dd8b26; outline-offset:-.4cqw }
+#club #inbox output:not(:empty) { position:absolute; top:90%; left:30%; width:40%; color:white; background:#234521; font:bold 1.6cqw sans-serif; text-align:center }
+@media (orientation:portrait) {
+  #club[data-frame='40'] { width:100vw; overflow:auto; height:min(100dvh,110vw) }
+  #club #inbox { width:195vw; height:calc(195vw * 768 / 1376) }
+}

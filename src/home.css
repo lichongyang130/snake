@@ -1,0 +1,157 @@
+body #boot, body #home:not(.challenge) { display:grid; place-items:center; background:#101518; padding:0; }
+#boot #splash { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+#home:not(.challenge)::before, #home:not(.challenge) #garden, .challenge #forest, #home[hidden] ~ #prefs #more { display:none }
+#forest {
+  position:relative; width:min(100vw, 100dvh * 1672 / 941); aspect-ratio:1672/941;
+  background:url('/home.png') center/100% 100% no-repeat;
+}
+#home #forest > button {
+  all:unset; position:absolute; cursor:pointer;
+  left:calc(var(--x)*100%/1672); top:calc(var(--y)*100%/941);
+  width:calc(var(--w)*100%/1672); height:calc(var(--h)*100%/941);
+}
+#home #forest > button:focus-visible { outline:3px solid white }
+#forest [data-link=account] { --x:24; --y:20; --w:450; --h:160 }
+#forest [data-link=rewards] { --x:1300; --y:32; --w:350; --h:108 }
+#forest [data-link=start] { --x:584; --y:536; --w:504; --h:180 }
+#forest [data-link=daily] { --x:405; --y:758; --w:420; --h:120 }
+#forest [data-link=settings] { --x:867; --y:758; --w:400; --h:120 }
+#forest { container-type:inline-size; --k:100cqw/1672 }
+#forest > button > * {
+  position:absolute; box-sizing:border-box; pointer-events:none; white-space:nowrap; overflow:hidden;
+  left:calc(var(--x)*var(--k)); top:calc(var(--y)*var(--k));
+  width:calc(var(--w)*var(--k)); height:calc(var(--h)*var(--k));
+  line-height:calc(var(--h)*var(--k)); font-family:sans-serif; font-weight:900;
+}
+#forest #homeAvatar { --x:9; --y:13; --w:140; --h:140; border-radius:50%; object-fit:cover; object-position:72% }
+#forest #homeName { --x:172; --y:34; --w:236; --h:46; padding-left:calc(6*var(--k)); background:#f5e2c1; color:#6b3617; text-overflow:ellipsis; font-size:min(34*var(--k),370*var(--k)/var(--chars)) }
+#forest #homeLevel { --x:175; --y:87; --w:85; --h:39; border-radius:9cqw; background:#7f9a27; color:#fffbe7; text-align:center; font-size:min(26*var(--k),130*var(--k)/var(--chars)) }
+#forest #homeXp { --x:268; --y:91; --w:138; --h:30; border-radius:9cqw; background:linear-gradient(#8fd935,#5fae17) 0/var(--xp) 100% no-repeat #85593b; box-shadow:inset 0 0 0 .12cqw #6b4226 }
+#forest #homeCoins { --x:124; --y:26; --w:140; --h:48; background:#f5e2c1; color:#6b3617; text-align:center; font-size:min(38*var(--k),230*var(--k)/var(--chars)) }
+#login {
+  position:fixed; inset:0; margin:auto; padding:0; border:0; border-radius:0; box-shadow:none;
+  width:min(100vw,100dvh * 1376 / 768); height:auto; aspect-ratio:1376/768;
+  max-width:none; max-height:none; overflow:hidden; background:#101518;
+}
+#login::backdrop { background:#101518 }
+#login form {
+  position:absolute; inset:0; container-type:inline-size;
+  background:url('/login-bg.png') center/100% 100%;
+}
+#login :is(button,input) {
+  all:unset; position:absolute; cursor:pointer; color:transparent; font-size:0;
+  left:calc(var(--x,902)*100cqw/1376); top:calc(var(--y)*100cqw/1376);
+  width:calc(var(--w,344)*100cqw/1376); height:calc(var(--h)*100cqw/1376);
+  background:url('/login-controls.png') calc(var(--x,902)*-100cqw/1376) calc(var(--y)*-100cqw/1376)/100cqw auto;
+}
+#login :is(button,input):focus-visible { outline:3px solid #1267ae; outline-offset:-3px }
+#login button:active { filter:brightness(.9) }
+#login .register [aria-pressed] { background:#fff4ce; color:#673413; font:bold 1.6cqw sans-serif; text-align:center }
+#login .register [aria-pressed=true] { background:#a4dc56 }
+#login output:not(:empty) { position:absolute; left:64%; top:1%; width:28%; padding:.6cqw; border-radius:1cqw; background:#342211; color:white; font: bold 1.1cqw/1.4 sans-serif; text-align:center }
+@media (max-aspect-ratio: 1/1) {
+  #login { width:min(100vw, 100dvh * 460 / 768); aspect-ratio:460/768 }
+  #login form { width:calc(100% * 1376 / 460); left:calc(-100% * 844 / 460) }
+}
+#boot #studio { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:1 }
+#forest.outdoor { width:min(100vw,100dvh * 1376 / 768); aspect-ratio:1376/768; background-image:url('/06-home-alt-garden.png') }
+#forest.outdoor [data-link=start] { --x:570; --y:503; --w:540; --h:189 }
+#forest.outdoor [data-link=daily] { --x:410; --y:756; --w:415; --h:127 }
+#forest.outdoor [data-link=settings] { --x:857; --y:756; --w:418; --h:127 }
+#forest.outdoor #homeAvatar { --x:7; --y:6; --w:144; --h:144 }
+#forest.outdoor #homeLevel { --y:84 }
+#forest.outdoor #homeXp { --y:87; --h:31 }
+#updatePrompt {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh * 1376 / 768); height:auto;
+  aspect-ratio:1376/768; max-width:none; max-height:none; padding:0; border:0; border-radius:0;
+  box-shadow:none; background:url('/04-update-prompt.png') center/100% 100%;
+}
+#updatePrompt::backdrop { background:#101518 }
+#updatePrompt button { all:unset; position:absolute; cursor:pointer; top:60%; height:15%; left:49%; width:22% }
+#updatePrompt #later { left:71%; width:15% }
+#updatePrompt button:focus-visible { outline:2px solid white }
+#updatePrompt output:not(:empty) { position:absolute; bottom:4%; right:8%; background:#263315; color:white; padding:8px; border-radius:10px }
+#prefs[open] {
+  max-height:none; overflow:visible;
+  width:min(100vw,100dvh*1363/770); height:auto; aspect-ratio:1363/770;
+  max-width:none; padding:0; border:0; border-radius:0; box-shadow:none;
+  background:url('/settings36.png') center/100% 100%;
+}
+#prefs .settingsPage { position:absolute; inset:0; container-type:inline-size }
+#prefs button {
+  all:unset; position:absolute; cursor:pointer; font-size:0;
+}
+#prefs #prefsBack { left:34.41%; top:16.23%; width:6.68%; height:12.34% }
+#prefs #done { left:62%; top:13.77%; width:16.8%; height:9.09% }
+#prefs :is(#audio,#sfxToggle) { left:49.4%; top:31.8%; width:26.1%; height:6%; background:#f6e5cd; box-shadow:0 .4cqw #f6e5cd }
+#prefs #sfxToggle { top:38% }
+#prefs :is(#audio,#sfxToggle)::before { content:''; position:absolute; inset:18% 1%; border-radius:9cqw; background:#7b4a31; box-shadow:inset 0 .2cqw .3cqw #4a2817 }
+#prefs :is(#audio,#sfxToggle)[aria-pressed=true]::before { background:linear-gradient(#a8dc3c,#6cae1c) }
+#prefs :is(#audio,#sfxToggle)::after { content:'OFF'; position:absolute; top:2%; bottom:2%; left:0; width:17%; display:grid; place-items:center; border-radius:9cqw; background:#d9cbbd; color:#673919; font:900 1.3cqw sans-serif; box-shadow:0 .1cqw .3cqw #4a281788 }
+#prefs :is(#audio,#sfxToggle)[aria-pressed=true]::after { content:'ON'; left:83%; background:#fff6e2 }
+#prefs #ctlJoystick { left:40.57%; top:52.47%; width:15.04%; height:5.97% }
+#prefs #ctlSwipe { left:58.33%; top:52.47%; width:16.21%; height:5.97% }
+#prefs #quality[data-q="0"] { left:41.09%; top:66.88%; width:10.27%; height:7.79% }
+#prefs #quality[data-q="1"] { left:52.1%; top:66.5%; width:11.9%; height:8.1% }
+#prefs #quality[data-q="2"] { left:64.56%; top:67.66%; width:9.68%; height:7.01% }
+#prefs #accountManage { left:63.46%; top:78.96%; width:10.27%; height:7.01% }
+#prefs #ctlJoystick { --label:'JOYSTICK' }
+#prefs #ctlSwipe { --label:'SWIPE' }
+#prefs #quality[data-q="0"] { --label:'LOW' }
+#prefs #quality[data-q="1"] { --label:'MEDIUM' }
+#prefs #quality[data-q="2"] { --label:'HIGH' }
+#prefs #quality[data-q="1"][aria-pressed=false] { background:#f6e5cd; box-shadow:0 .4cqw #f6e5cd }
+#prefs :is(#ctlJoystick,#ctlSwipe,#quality)[aria-pressed=true]::before, #prefs #quality[data-q="1"][aria-pressed=false]::before {
+  content:var(--label); position:absolute; inset:0; display:grid; place-items:center; border-radius:1.4cqw;
+  background:linear-gradient(#8fd03a,#4f9a1c); box-shadow:inset 0 0 0 .2cqw #3f7d17; color:white; font:900 1.7cqw sans-serif;
+}
+#prefs #quality[data-q="1"][aria-pressed=false]::before { inset:10% 4%; background:#7b4a31; box-shadow:inset 0 .2cqw .3cqw #4a2817 }
+#prefs button:focus-visible { outline:2px solid #2477ab; outline-offset:-3px }
+@media (orientation:portrait) {
+  #updatePrompt { width:100vw; aspect-ratio:610/768; background-size:auto 100%; background-position:81% center }
+  #updatePrompt #updateNow { left:9%; width:48% }
+  #updatePrompt #later { left:57%; width:34% }
+}
+/* Portrait home: the hero is cut from the landscape art (--s per 1672px-wide art pixel), the HUD and buttons come from /layers. */
+@media (orientation:portrait) {
+  #home #forest {
+    --art:url('/home.png'); --v:min(100vw,62dvh); --s:calc(var(--v)/835);
+    --top:max(10px,env(safe-area-inset-top)); --bottom:max(3dvh,env(safe-area-inset-bottom));
+    --hud:calc(var(--top) + .21*var(--v)); --menu:calc(.43*var(--v));
+    --hero:calc(var(--hud) + max(0px,(100dvh - var(--hud) - 770*var(--s) - var(--menu) - var(--bottom))/2));
+    width:100vw; height:100dvh; aspect-ratio:auto; overflow:hidden;
+    background:url('/layers/11-top-vines.webp') top/auto 14dvh repeat-x,
+      url('/layers/09-foreground-left.webp') left bottom/auto 34dvh no-repeat,
+      url('/layers/10-foreground-right.webp') right bottom/auto 36dvh no-repeat,
+      linear-gradient(#0000 calc(var(--hero) + 640*var(--s)),var(--ground) calc(var(--hero) + 750*var(--s)),var(--ground-end)),
+      var(--sky);
+    --ground:#e9c795; --ground-end:#b98a5c; --sky:url('/layers/01-background.webp') 25% 0/auto 100% no-repeat;
+  }
+  #home #forest.outdoor {
+    --art:url('/06-home-alt-garden.png'); --ground:#a9bf3c; --ground-end:#4f7f22;
+    --sky:linear-gradient(#7fd0f8,#c4ecf3 calc(var(--hero) + 160*var(--s)),#d8f2e4 calc(var(--hero) + 260*var(--s)),#c8e08a calc(var(--hero) + 400*var(--s)),#b8cc48 calc(var(--hero) + 700*var(--s)));
+  }
+  #forest::after {
+    content:''; position:absolute; left:0; top:var(--hero); width:100%; height:calc(770*var(--s)); pointer-events:none;
+    background:var(--art) calc(50vw - 817*var(--s)) 0/calc(1672*var(--s)) auto no-repeat;
+    -webkit-mask:var(--fade); mask:var(--fade);
+    --fade:radial-gradient(calc(380*var(--s)) calc(200*var(--s)) at calc(50vw + 18*var(--s)) calc(200*var(--s)),#000 82%,#0000),
+      linear-gradient(#0000 calc(200*var(--s)),#000 calc(270*var(--s)) calc(705*var(--s)),#0000 calc(757*var(--s)));
+  }
+  #home #forest > button { z-index:1; left:var(--l); top:var(--t); width:calc(var(--w)*var(--k)); height:calc(var(--h)*var(--k)); background:var(--skin) center/100% 100% no-repeat }
+  #home #forest > [data-link=account] { --skin:url('/layers/12-profile-clean.webp'); --w:490; --h:221; --k:.46*var(--v)/490; --l:8px; --t:var(--top) }
+  #home #forest > [data-link=rewards] { --skin:url('/layers/13-coin-clean.webp'); --w:641; --h:193; --k:.44*var(--v)/641; --l:calc(100% - .44*var(--v) - 8px); --t:var(--top) }
+  #home #forest > [data-link=start] { --skin:none; --w:765; --h:300; --k:var(--s); --l:calc(50vw - 397*var(--s)); --t:calc(var(--hero) + 470*var(--s)) }
+  #home #forest > [data-link=daily] { --skin:url('/layers/07-daily-button.webp'); --w:471; --h:173; --k:.56*var(--v)/471; --l:calc(50vw - .28*var(--v)); --t:calc(100% - var(--bottom) - var(--menu)) }
+  #home #forest > [data-link=settings] { --skin:url('/layers/08-settings-button.webp'); --w:588; --h:165; --k:.6*var(--v)/588; --l:calc(50vw - .3*var(--v)); --t:calc(100% - var(--bottom) - .17*var(--v)) }
+  #home #forest #homeAvatar { --x:44; --y:26; --w:114; --h:114; display:block }
+  #home #forest #homeName { --x:168; --y:42; --w:268; --h:72; background:linear-gradient(90deg,#fff5a9,#fff0a8 45%,#fce5a9 75%,#f8e2a8); font-size:min(56*var(--k),450*var(--k)/var(--chars)) }
+  #home #forest #homeLevel { --x:46; --y:142; --w:116; --h:46; font-size:min(34*var(--k),170*var(--k)/var(--chars)) }
+  #home #forest #homeXp { --x:174; --y:148; --w:268; --h:34 }
+  #home #forest #homeCoins { --x:172; --y:52; --w:340; --h:88; background:none; font-size:min(76*var(--k),540*var(--k)/var(--chars)) }
+}
+@media (min-aspect-ratio:3/5) and (orientation:portrait) {
+  #home #forest { --menu:calc(.15*var(--v)) }
+  #home #forest > [data-link=daily] { --k:.15*var(--v)/173; --l:calc(50vw - .485*var(--v)) }
+  #home #forest > [data-link=settings] { --k:.15*var(--v)/165; --l:calc(50vw - .055*var(--v)); --t:calc(100% - var(--bottom) - var(--menu)) }
+}

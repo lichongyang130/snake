@@ -1,0 +1,26 @@
+#club[data-frame='37'] {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh * 1376 / 768); aspect-ratio:1376/768;
+  height:auto; max-width:none; max-height:none; border:0; padding:0; border-radius:0;
+  overflow:hidden; background:#fff5d4; box-shadow:none;
+}
+#club[data-frame='37'] #inbox { background-image:url('/mail-list-shell.png') }
+#club[data-frame='37'] #inbox > :is(button,div):empty { background-image:url('/mail-list-parts.png') }
+#club #inbox > #mailPreview:not(:empty) {
+  background:#fff9e6; font-size:1.4cqw; padding:1cqw;
+}
+#club #inbox > #mailPreview[data-mail='0'] {
+  background:url('/mail-list-parts.png') calc(-53200cqw/1376) calc(-23800cqw/1376)/100cqw auto;
+  padding:3cqw 0 0 9cqw; justify-items:start;
+}
+#club #inbox > :is(#mailPlayer,#mailLevel):not(:empty) {
+  background:transparent; font-size:1.45cqw; padding:0; justify-items:start;
+}
+#club #inbox > #mailLevel:not(:empty) { background:#698c39; color:white; justify-items:center; border-radius:1cqw }
+#club[data-frame='37'] #inbox > #mailPreview:not([data-mail='0']) {
+  padding-left:6cqw; text-align:left; justify-items:start;
+}
+#club #mailPreview:not([data-mail='0'])::before {
+  content:''; position:absolute; left:0; width:5cqw; height:calc(5500cqw/1376);
+  background:url('/mail-list-parts.png') calc(-53200cqw/1376) calc(-44300cqw/1376)/100cqw auto;
+}
+#club #mailPreview[data-mail='2']::before { background-position-y:calc(-49800cqw/1376) }

@@ -1,0 +1,18 @@
+0 verbose cli /Users/lichongyang/dev/node-v22.11.0-darwin-arm64/bin/node /Users/lichongyang/dev/node-v22.11.0-darwin-arm64/bin/npm
+1 info using npm@10.9.0
+2 info using node@v22.11.0
+3 silly config load:file:/Users/lichongyang/dev/node-v22.11.0-darwin-arm64/lib/node_modules/npm/npmrc
+4 silly config load:file:/Users/lichongyang/Downloads/Snake-Bloom-Phase3/.npmrc
+5 silly config load:file:/Users/lichongyang/.npmrc
+6 silly config load:file:/Users/lichongyang/dev/node-v22.11.0-darwin-arm64/etc/npmrc
+7 verbose title npm run build
+8 verbose argv "run" "build"
+9 verbose logfile logs-max:10 dir:/Users/lichongyang/Downloads/Snake-Bloom-Phase3/audit/.npm-cache/_logs/2026-12-27T06_44_17_070Z-
+10 verbose logfile /Users/lichongyang/Downloads/Snake-Bloom-Phase3/audit/.npm-cache/_logs/2026-12-27T06_44_17_070Z-debug-0.log
+11 silly logfile done cleaning log files
+12 verbose cwd /Users/lichongyang/Downloads/Snake-Bloom-Phase3
+13 verbose os Darwin 25.6.0
+14 verbose node v22.11.0
+15 verbose npm  v10.9.0
+16 verbose exit 0
+17 info ok

@@ -1,0 +1,83 @@
+html body dialog:is(#locker,#club)[open]:has(.gardenPage) {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh * 1376 / 768); height:auto;
+  max-width:none; max-height:100dvh; background:#173829; border:0; border-radius:0; box-shadow:none; padding:0; overflow:auto;
+}
+html body dialog:is(#locker,#club)[open]:has(.gardenPage)>:not(.gardenPage) { display:none }
+html body dialog:is(#locker,#club) .gardenPage {
+  display:block; position:relative; width:100%; aspect-ratio:1376/768; container-type:inline-size;
+  background:var(--image) center/100% 100%; padding:0; margin:0;
+}
+html body dialog:is(#locker,#club) .gardenPage > :is(button,span) {
+  all:unset; position:absolute; display:grid; align-content:center; justify-items:center; text-align:center;
+  left:calc(var(--x)*100%/1376); top:calc(var(--y)*100%/768); width:calc(var(--w)*100%/1376); height:calc(var(--h)*100%/768);
+  background:var(--image) var(--crop,calc(var(--x)*100%/(1376 - var(--w))) calc(var(--y)*100%/(768 - var(--h))) / calc(137600%/var(--w)) calc(76800%/var(--h)));
+  font:bold 1.5cqw/1.2 system-ui; color:#603519; overflow:hidden; overflow-wrap:anywhere;
+}
+html body dialog:is(#locker,#club) .gardenPage>button { cursor:pointer }
+html body dialog:is(#locker,#club) .gardenPage>button:focus-visible { outline:3px solid #247ac0; outline-offset:-4px }
+html body dialog:is(#locker,#club) .gardenPage > :is(button,span):not(:empty):not(.matches),html body dialog#locker .gardenPage .matches.short { background:#fff1cb; border-radius:1cqw }
+html body dialog:is(#locker,#club) .gardenPage img { width:70%; max-height:13cqw; object-fit:contain }
+html body dialog#locker .gardenPage .matches { display:block; overflow:auto; scrollbar-width:none }
+html body dialog#locker .gardenPage .matches img[alt=","] { align-self:flex-start; height:calc(100% * 35 / 33) }
+.gardenPage .matches::-webkit-scrollbar { display:none }
+html body dialog#locker .gardenPage .matches > div { display:block; width:100%; height:25%; position:relative; margin:0; padding:0; box-sizing:border-box }
+.gardenPage .matches div span { position:absolute; top:9.259%; height:79.63%; display:flex; justify-content:center; align-items:center }
+.gardenPage .matches div span:first-child { left:2.581%; width:26.452% }
+.gardenPage .matches div span:nth-child(2) { top:calc(100% / 6); height:calc(100% * 33 / 54) }
+html body dialog#locker .gardenPage .matches img { height:100%; width:auto; flex:none; max-width:none }
+.gardenPage .matches div span:last-child { left:81.935%; width:12.387%; background:#72452c; border-radius:1cqw; color:white }
+html body dialog#locker .gardenPage>span.skinPreview:not(:empty) { background:radial-gradient(ellipse,#ffe2a8 25%,#cc916b 69%,#92583e); border-radius:40% 40% 24% 24% }
+html body dialog#locker .gardenPage .skinPreview img { width:100%; max-height:100%; border-radius:22%; filter:drop-shadow(0 .25cqw .25cqw #63321866) }
+html body dialog#club .gardenPage > button[aria-pressed=true]:not(:empty) { background:#467435; color:white }
+html body dialog#club .gardenPage.filtered::before { content:''; position:absolute; inset:29% 13% 5%; background:#f9ebbf; border-radius:2cqw }
+html body dialog#club .gardenPage.filtered > button[hidden] { display:none }
+@media (orientation:portrait) {
+  html body dialog:is(#locker,#club) .gardenPage { width:205vw }
+}
+.gardenPage>span { pointer-events:none }
+html body dialog#locker .gardenPage>span.profileLevel:not(:empty) { background:url(/garden-art/level.png) center/25% 100%; font:900 1.65cqw/1 system-ui; letter-spacing:-.09cqw; white-space:nowrap; border-radius:0; color:#652305 }
+html body dialog#locker .matches div span:last-child:not(:empty) { inset:14% auto auto 82.8%; width:10.6%; height:68%; background:linear-gradient(#8cbc62,#507b38); color:#fff8d7; font-size:1.34cqw; text-shadow:0 .1cqw #395528; box-shadow:inset 0 0 0 .14cqw #45672b }
+html body dialog#club .gardenPage>span.boostCost:not(:empty) { background:url(/garden-art/cost.png) center/10% 100%; border-radius:0; font:900 2.17cqw/1 system-ui; color:#74360d }
+html body dialog#club .gardenPage>span.wallet:not(:empty) { background:url(/garden-art/wallet.png) center/8% 100%; border-radius:0; font:900 2.03cqw/1 system-ui; color:#70350e; white-space:nowrap }
+html body dialog#locker .gardenPage>span.runsChart:not(:empty) { display:flex; background:url(/garden-art/chart-clean.png) center/100% 100%; border-radius:0 }
+html body dialog#locker .runsChart > div { position:absolute; top:0; width:12.5683%; height:100%; margin:0; padding:0 }
+.runsChart > div > i { position:absolute; left:var(--bar-x); width:var(--bar-width); bottom:calc(21.168% + var(--height)); height:calc(100% / 137); background-size:100% 100% }
+.runsChart div::before { content:''; position:absolute; left:var(--bar-x); bottom:21.168%; width:var(--bar-width); height:var(--height);
+  background:var(--cap,none) center top/100% min(100%,.726744cqw) no-repeat,
+    var(--column) center bottom/100% var(--art-height) no-repeat,
+    var(--stem) center top/100% max(0px,100% - var(--art-height)) no-repeat }
+.runsChart div::after { content:''; position:absolute; left:0; bottom:0; width:100%; height:18.25%; background:var(--day) center/100% 100% no-repeat }
+.gardenPage .emptySlot::before,.gardenPage .emptySlot::after { content:''; position:absolute; left:50%; transform:translateX(-50%); border:.24cqw solid #985d31; border-radius:.55cqw; background:linear-gradient(#ffde91,#dfa251) }
+.gardenPage .emptySlot::before { top:9%; width:1.8cqw; height:2cqw; border-radius:2cqw 2cqw 0 0; background:none }
+.gardenPage .emptySlot::after { top:37%; width:3cqw; height:2.4cqw; background:radial-gradient(circle,#77401f 15%,transparent 17%),linear-gradient(#ffde91,#dfa251) }
+html body dialog#locker .gardenPage>button.ownedCard:not(:empty) { background:radial-gradient(ellipse at 50% 36%,#fff9df,#f6d69b); box-shadow:inset 0 0 0 .32cqw #b47740,inset 0 0 0 .56cqw #ffeab8; border-radius:1.7cqw; gap:.7cqw; font-size:1.25cqw }
+html body dialog#locker .gardenPage>span:is(.trialClock,.trialCaption):not(:empty) { background:#87482f; color:#ffe4a9; text-shadow:0 .12cqw #532914; font-variant-numeric:tabular-nums }
+html body dialog#locker .gardenPage>span.trialClock:not(:empty) { background:url(/garden-art/clock.png) center/8% 100%; font:900 2.7cqw/1 system-ui; border-radius:0; color:#fff1cf; -webkit-text-stroke:.14cqw #692e16 }
+html body dialog#club .gardenPage>span.boostName:not(:empty) { background:url(/garden-art/item.png) center/5% 100%; border-radius:0; font:900 1.48cqw/1 system-ui; color:#74360d; white-space:nowrap }
+html body dialog#locker .gardenPage>span.profileLevel:not(:empty) { font-size:1.86cqw; letter-spacing:-.05cqw }
+html body dialog#club .gardenPage>span.balance:not(:empty) { font-size:1.85cqw; border-radius:2cqw }
+html body dialog#locker .gardenPage>span.goalMeter:not(:empty) { color:white; font:bold 1.16cqw system-ui; text-shadow:0 1px 2px #134361 }
+html body dialog#locker .gardenPage>span.duration:not(:empty) { border-radius:0 }
+@media (max-width: 1024px), (max-height: 576px) {
+  html body dialog#locker .gardenPage>span.duration:not(:empty) { min-width:2ch }
+}
+html body dialog#club[data-frame='38'] .gardenPage.filtered::before { top:34% }
+.gardenPage>span:not(:empty):not(.matches) { z-index:1 }
+html body dialog#locker .gardenPage .matches { pointer-events:auto; touch-action:pan-y; overscroll-behavior:contain }
+html body dialog#locker .gardenPage .matches div span:last-child:empty { border-radius:0 }
+html body dialog#locker .matches div span:last-child:not(:empty) { background:linear-gradient(#a4d965,#5f9d37); border-radius:2cqw; box-shadow:inset 0 0 0 .14cqw #48752a,inset 0 .28cqw #d1ee87 }
+html body dialog#locker .gardenPage>button.emptySlot,html body dialog#locker .gardenPage>span:is(.equipState,.equippedState):not(:empty) { background:linear-gradient(#ffedae,#e7b66b); border-radius:2cqw; box-shadow:inset 0 0 0 .18cqw #995b29,inset 0 .35cqw #fff2c1; font-weight:900 }
+html body dialog#locker .gardenPage>span.equippedState:not(:empty) { background:linear-gradient(#a9db67,#689832); color:white; text-shadow:0 .12cqw #435d28 }
+html body dialog#locker .gardenPage>span.trialCaption:not(:empty),html body dialog#locker .gardenPage>span.duration:not(:empty) { background:linear-gradient(#944f31,#813f26); color:#ffe7ae; text-shadow:0 .1cqw #512715; white-space:nowrap; font:bold 1.42cqw/1 system-ui }
+html body dialog#club .gardenPage>span.coinIcon { background:url(/garden-art/shop-coin.png) center/100% 100%; border-radius:0 }
+html body dialog#locker .gardenPage>span.trialArt:not(:empty) { background:url(/garden-art/trial-room.png) center/100% 100%; border-radius:0; pointer-events:none }
+html body dialog#locker .gardenPage .trialArt img { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:contain }
+html body dialog#locker .gardenPage .ownedCard:active { filter:brightness(.94) saturate(1.12) }
+html body dialog#locker .gardenPage .emptySlot::after { background:radial-gradient(circle at 50% 42%,#683418 14%,transparent 16%),linear-gradient(#ffe4a6,#df943d); box-shadow:inset 0 .14cqw #fff1be,0 .12cqw #93512366 }
+html body dialog#locker .gardenPage .matches div span:last-child:not(:empty) { color:#fffbe5; -webkit-text-stroke:.075cqw #36551e; paint-order:stroke fill; text-shadow:0 -.04cqw #fff,0 .1cqw #325824; letter-spacing:0; font-size:1.26cqw }
+html body dialog#locker .gardenPage>button.ownedCard[data-action=equip]:focus-visible { outline:.24cqw solid #ffe89b; outline-offset:-.55cqw }
+html body dialog#locker .gardenPage .matches div span:last-child:not(:empty) { inset:9.259% auto auto 81.935%; height:79.63%; width:12.387%; font-weight:900; border-radius:0; box-shadow:none }
+html body dialog#club .gardenPage>span.boostCost:not(:empty) { font-variant-numeric:tabular-nums; font-size:calc(2800cqw / 1376); line-height:1; padding:0 }
+html body dialog#club .gardenPage>span:is(.boostCost,.boostName):not(:empty) { background-size:100% 100%; color:#592609; text-shadow:none; letter-spacing:normal; font-family:system-ui }
+html body dialog#club .gardenPage>span.boostName:not(:empty) { font-family:'PingFang SC',system-ui,sans-serif; font-weight:800; letter-spacing:0 }
+html body dialog#locker .gardenPage>span.comboRequirement:not(:empty) { background:url(/garden-art/condition.png) center/100% 100%; border-radius:0; justify-items:start; font:bold 1.48cqw system-ui; color:#794729; text-indent:.25cqw }

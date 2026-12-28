@@ -1,0 +1,98 @@
+@import './crops.css';
+.artStage {display:none}
+@media(min-width:1376px) and (min-height:768px){
+  dialog:is(#locker,#club)[open][data-frame]:not([data-frame='0']):has(.artStage) {width:1376px;height:768px;padding:0;background:#ffebc5;overflow:hidden}
+  dialog:is(#locker,#club)[open]:has(.artStage)>:not(.artStage) {display:none}
+  dialog .artStage {display:block;position:relative;width:1376px;height:768px;text-align:center;color:#59351c;font:bold 19px/1.4 system-ui}
+  .artStage>div,.artStage>div>div {position:absolute}
+  .artStage .tools {position:absolute;top:8px;right:12px;width:180px;z-index:3;text-align:right}
+  .artStage .tools summary {cursor:pointer;line-height:28px;font-size:16px;outline-offset:-3px}
+  .artStage .tools[open] {background:#ffedcb;border-radius:14px;padding:8px}
+  .artStage .wallet span {position:absolute;top:48px;left:148px;width:95px;font:800 25px/32px 'Arial Rounded MT Bold',system-ui;color:#753808;font-variant-numeric:tabular-nums}
+  .artStage .wallet span+span {left:359px;width:75px}
+  dialog:is(#club,#locker) .artStage .back button {width:100%;height:100%;border:0;padding:0;margin:0;border-radius:0;box-shadow:none;background:inherit}
+  dialog:is(#club,#locker) .artStage button {box-sizing:border-box;background:none;color:white;text-shadow:0 1px 3px #264809;border:12px solid transparent;border-image:url(/frames/action.png) 15 26 fill / 12px 20px stretch;padding:0 6px;font:bold 16px system-ui;margin:4px;min-height:46px;min-width:70px;cursor:pointer}
+  dialog:is(#club,#locker) .artStage :not(.back)>button {border-image-source:var(--action,url(/frames/action.png))}
+  dialog:is(#club,#locker) .artStage button:disabled {opacity:1;cursor:default;color:#f6ffe5;filter:grayscale(.55)}
+  #club .artStage.s23 .buy button:disabled {filter:none}
+  .artStage.s19 .more {left:510px;top:170px}
+  #locker .artStage .more button {min-width:0;border:0;border-radius:18px;background:#ffefb9;color:#643818;text-shadow:none;font-size:14px;padding:0 8px;min-height:38px;box-shadow:0 2px 0 #c58a40}
+  #club .artStage.s23 .caption {top:var(--low);left:calc(var(--cx) - 108px);width:216px;padding:4px 0}
+  #club .artStage.s23 .buy {top:var(--by);left:calc(var(--cx) - 88px);width:176px;padding:0}
+  .artStage:is(.s21,.s22) .caption {top:calc(var(--by) - 43px);padding:0;font-size:16px;line-height:36px}
+  .artStage.s21 .cost {left:calc(var(--bx) - 86px);width:80px;top:calc(var(--by) + 12px);font-size:16px}
+  dialog:is(#club,#locker) .artStage:is(.s21,.s22,.s23) .buy {display:flex;top:var(--by);left:var(--bx);width:var(--bw);height:var(--bh);padding:0;background:var(--btn) no-repeat}
+  dialog:is(#club,#locker) .artStage:is(.s21,.s22,.s23) .buy button {flex:1;min-width:0;height:100%;margin:0;border:0;background:none;font-size:16px;box-shadow:none;padding:0}
+  #locker .artStage.s22 .buy button+button {box-shadow:inset 1px 0 #fff9}
+  dialog:is(#club,#locker) .artStage:not(:where(.s20)) :is(.actions,.buy,.offer) button {paint-order:stroke fill;-webkit-text-stroke:1.5px #36551e;text-shadow:0 2px 0 #29481288;font-weight:800}
+  .artStage:not(:where(.s20)) :is(.caption,.cost) {text-shadow:0 1px 0 #fff3d3;font-family:'Arial Rounded MT Bold',system-ui,sans-serif}
+  #locker .artStage.s19 .buy {top:192px;left:29px;width:200px;padding:0}
+  #locker .artStage.s19 :is(.frame1,.frame3) .buy {left:-3px}
+  #locker .artStage.s19 .buy button {width:100%;height:80px;background:none;border:0;box-shadow:none;margin:0;font-size:19px}
+  .artStage .notice {bottom:4px;right:250px}
+  .artStage .caption {top:18px;left:14px;right:14px;padding:6px}
+  .artStage .buy {top:var(--low,188px);left:8px;right:8px;padding-top:8px}
+  .artStage.s20 .buy {top:145px}
+  .artStage .numbers {display:grid;grid-template-columns:repeat(4,204px);top:54px;left:48px;font-size:23px}
+  .artStage .sum {inset:56px 60px 24px 94px;display:grid;grid-template-columns:310px 382px;gap:42px;text-align:left;line-height:46px}
+  #locker .artStage .week {width:382px;height:148px;text-align:center;font-size:15px;line-height:24px}
+  #locker .artStage .week i {width:24px;margin:3px auto;transform-origin:bottom}
+  #locker .artStage .history .goal {display:grid;grid-template-columns:390px 182px 1fr;box-sizing:border-box;height:54px;padding:0 16px;line-height:20px}
+  #locker .artStage .history small {display:block;font-size:13px;margin:0}
+  .artStage .history {inset:57px 76px 22px 68px;overflow:auto}
+  .artStage .clock {left:594px;top:48px;width:218px}
+  .artStage .choices {left:370px;width:614px;top:12px;display:grid;grid-template-columns:repeat(4,1fr)}
+  #locker .artStage .choices button {border:2px solid #c18442;border-radius:18px;background:linear-gradient(#fff9df,#ffe4a8);box-shadow:inset 0 2px 0 #fffef0,0 2px 0 #94552e;color:#63361b;text-shadow:0 1px #fff9df;height:102px;font-size:14px}
+  #locker .artStage .choices button:disabled {filter:none;border-color:#438d26;box-shadow:inset 0 0 0 3px #91cc37;color:#356422}
+  .artStage .actions {left:1056px;top:22px;width:272px;display:grid;gap:11px}
+  #locker .artStage .actions button {width:272px;height:88px;margin:0;border:none;background:url(/frames/start.png);font-size:23px}
+  #locker .artStage .actions button+button {background:url(/frames/unlock.png)}
+  #locker .artStage .portrait {position:absolute;object-fit:cover;border-radius:40%}
+  #locker .artStage .portrait:not(.skin) {border-radius:0}
+  #locker .artStage .skin {object-fit:contain;border-radius:0}
+  #locker .artStage .room .trial {left:560px;top:150px;width:264px;height:254px}
+  #locker .artStage .vault .gold {left:825px;top:37px;width:212px;height:183px}
+  #locker .artStage .choices .portrait {position:static;display:block;margin:auto;width:74px;height:61px}
+  #locker .room .portrait {left:592px;top:150px;width:194px;height:254px}
+  #locker .wardrobe .portrait {left:242px;top:154px;width:324px;height:376px}
+  #locker .vault .portrait {left:833px;top:47px;width:174px;height:171px}
+  #locker .artStage.s19 [class^=frame] .portrait {left:44px;top:58px;width:170px;height:132px}
+  #locker .artStage.s19 :is(.frame1,.frame3) .portrait {left:12px}
+  #locker .artStage.s20 [class^=frame] .portrait {left:28px;top:28px;width:172px;height:115px}
+  .artStage.s20 .caption {top:143px;font-size:16px;padding:0}
+  .artStage.s20 .buy {top:170px}
+  .artStage .equipped {top:49px;left:252px;width:254px}
+  .artStage .offer {left:782px;top:218px;width:280px;line-height:34px}
+  .artStage.s20 .more {left:708px;top:132px}
+  #locker .artStage.s20 .buy button {background:none;border:0;box-shadow:none;width:145px;height:66px;margin:0}
+}
+dialog:is(#locker,#club)[data-frame]:not([data-frame='0']) {
+  box-sizing:border-box; width:100vw; height:100dvh; max-width:none; max-height:none;
+  margin:auto; border:0; border-radius:0; padding:128px 18px 12px var(--start,512px);
+  background:var(--art),linear-gradient(#fff3cf,#f6c58c);
+  overflow:auto; color:#603422;
+}
+#club[data-frame]:not([data-frame='0']) header img {display:none}
+@media(min-width:1376px) and (min-height:768px){
+  dialog[data-frame='16'] {--start:460px}
+  dialog[data-frame='19'] {--start:716px}
+  dialog[data-frame='22'] {--start:684px}
+  dialog[data-frame='21'] {--start:524px}
+  dialog:is(#locker,#club)[data-frame]:not([data-frame='0']) header {position:absolute;top:20px;right:16px;width:440px}
+  dialog#locker[data-frame='18'][open] {padding:500px 24px 8px}
+  #locker[data-frame='18'] #sheet {min-height:230px;overflow:auto}
+  dialog#locker[data-frame='20'][open] {padding-left:780px}
+  #locker[data-frame='22'] .split {display:block}
+  #locker[data-frame='22'] aside {display:flex;align-items:center;gap:8px}
+  #locker[data-frame='22'] aside .sample {display:none}
+  #locker[data-frame='22'] .catalog,#club:is([data-frame='21'],[data-frame='23']) .stalls {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #locker[data-frame='19'] .catalog {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(width < 1376px),(height < 768px){
+  dialog:is(#locker,#club)[data-frame]:not([data-frame='0']) {padding:12px;background:#ffedcb}
+  #locker .sample img,#locker .avatars img {object-fit:contain}
+  #club:is([data-frame='21'],[data-frame='23']) header {margin-inline:-12px;top:-12px}
+  #club:is([data-frame='21'],[data-frame='23']) .stalls {background:linear-gradient(#fff9dc,#f7e4a5);grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+  #club .stalls article {min-width:0;overflow-wrap:anywhere}
+  #club .stalls article::before {max-width:100%;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+}

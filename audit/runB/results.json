@@ -1,0 +1,1218 @@
+[
+  {
+    "id": "13",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden13.png');"
+    ],
+    "reference": "13-player-profile.png",
+    "pixels": 957,
+    "bbox": [
+      315,
+      523,
+      347,
+      553
+    ],
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      "19"
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Edit avatar",
+        {
+          "action": "edit",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "Player One",
+        {
+          "action": "edit",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "Skins",
+        {
+          "action": "tab",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Titles",
+        {
+          "action": "tab",
+          "i": "2"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      "19"
+    ]
+  },
+  {
+    "id": "14",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden14.png');"
+    ],
+    "reference": "14-skins-gallery.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Owned skins",
+        {
+          "action": "tab",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Default Blue Equipped",
+        {
+          "action": "tab",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Berry Pink Try",
+        {
+          "action": "preview",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Sunny Orange Try",
+        {
+          "action": "preview",
+          "i": "2"
+        }
+      ]
+    ],
+    "end": [
+      "--image: url('/garden18.png');"
+    ],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ]
+  },
+  {
+    "id": "15",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden15.png');"
+    ],
+    "reference": "15-titles.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Apple Hunter Collect candy Equip",
+        {
+          "action": "title",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Speed Star Reach a 30× combo Equip",
+        {
+          "action": "title",
+          "i": "2"
+        }
+      ],
+      [
+        "",
+        "First Steps Complete a run Equip",
+        {
+          "action": "title",
+          "i": "3"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ]
+  },
+  {
+    "id": "16",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden16.png');"
+    ],
+    "reference": "16-battle-records.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      ""
+    ]
+  },
+  {
+    "id": "16-original",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden16.png');"
+    ],
+    "reference": "16-battle-records.png",
+    "pixels": 2040,
+    "bbox": [
+      946,
+      316,
+      1258,
+      637
+    ],
+    "before": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "DONE\nDONE"
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "DONEDONE"
+    ]
+  },
+  {
+    "id": "17",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden16.png');"
+    ],
+    "reference": "17-battle-records-duplicate.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      ""
+    ]
+  },
+  {
+    "id": "17-original",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden16.png');"
+    ],
+    "reference": "17-battle-records-duplicate.png",
+    "pixels": 2040,
+    "bbox": [
+      946,
+      316,
+      1258,
+      637
+    ],
+    "before": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "DONE\nDONE"
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "DONEDONE"
+    ]
+  },
+  {
+    "id": "18",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden18.png');"
+    ],
+    "reference": "18-skin-trial.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Berry Pink",
+        {
+          "action": "select",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Sunny Orange",
+        {
+          "action": "select",
+          "i": "2"
+        }
+      ],
+      [
+        "",
+        "Rainbow Bloom",
+        {
+          "action": "select",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Mint Green",
+        {
+          "action": "select",
+          "i": "3"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      59.61666666666669,
+      null,
+      ""
+    ]
+  },
+  {
+    "id": "19",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden19.png');"
+    ],
+    "reference": "19-equip-skin.png",
+    "pixels": 6144,
+    "bbox": [
+      1131,
+      330,
+      1259,
+      383
+    ],
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0,
+        2,
+        3
+      ],
+      0,
+      0,
+      0,
+      [
+        [
+          2,
+          true,
+          750,
+          120
+        ],
+        [
+          3,
+          true,
+          250,
+          120
+        ]
+      ],
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Owned skins",
+        {
+          "action": "tab",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Default Blue Equipped",
+        {
+          "action": "tab",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Berry Pink locked",
+        {
+          "action": "unlock",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Sunny Orange Equip",
+        {
+          "action": "equip",
+          "i": "2"
+        }
+      ]
+    ],
+    "end": [
+      "--image: url('/garden19.png');"
+    ],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0,
+        2,
+        3
+      ],
+      2,
+      0,
+      0,
+      [
+        [
+          2,
+          true,
+          750,
+          120
+        ],
+        [
+          3,
+          true,
+          250,
+          120
+        ]
+      ],
+      "Sunny Orange\nEquip\nEquipped"
+    ]
+  },
+  {
+    "id": "19-locked",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden19.png');"
+    ],
+    "reference": "19-equip-skin.png",
+    "pixels": 18432,
+    "bbox": [
+      894,
+      330,
+      1259,
+      669
+    ],
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Owned skins",
+        {
+          "action": "tab",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Default Blue Equipped",
+        {
+          "action": "tab",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Berry Pink locked",
+        {
+          "action": "unlock",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Sunny Orange locked",
+        {
+          "action": "unlock",
+          "i": "2"
+        }
+      ]
+    ],
+    "end": [
+      "--image: url('/garden20.png');"
+    ],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      "Berry Pink · 300 coins"
+    ]
+  },
+  {
+    "id": "20",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden20.png');"
+    ],
+    "reference": "20-unlock-skins.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Golden Star 100 gems",
+        {
+          "action": "buy",
+          "i": "4"
+        }
+      ],
+      [
+        "",
+        "Mint Green 500 coins",
+        {
+          "action": "select",
+          "i": "3"
+        }
+      ],
+      [
+        "",
+        "Rainbow Bloom 200 gems",
+        {
+          "action": "select",
+          "i": "5"
+        }
+      ],
+      [
+        "",
+        "Crystal Ice 300 gems",
+        {
+          "action": "select",
+          "i": "6"
+        }
+      ]
+    ],
+    "end": [
+      "--image: url('/garden19.png');"
+    ],
+    "after": [
+      "",
+      1250,
+      20,
+      [
+        0,
+        4
+      ],
+      4,
+      0,
+      0,
+      null,
+      "Golden Star\nEquip\nGolden Star · Equipped"
+    ]
+  },
+  {
+    "id": "21",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [
+      "Speed Boost：加速 6 秒。下一场普通局生效，关卡不消耗。确认花费 100 金币？",
+      "已备好，下一场普通局生效"
+    ],
+    "start": [
+      "--image: url('/garden21.png');"
+    ],
+    "reference": "21-item-shop.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "page": "-1"
+        }
+      ],
+      [
+        "",
+        "Recharge",
+        {
+          "page": "10"
+        }
+      ],
+      [
+        "",
+        "Skin Shop",
+        {
+          "action": "skins",
+          "i": "0",
+          "skins": ""
+        }
+      ],
+      [
+        "",
+        "Speed Boost · 100 coins",
+        {
+          "action": "item",
+          "i": "0",
+          "order": "0"
+        }
+      ],
+      [
+        "",
+        "Magnet · 250 coins",
+        {
+          "action": "item",
+          "i": "1",
+          "order": "1"
+        }
+      ]
+    ],
+    "end": [
+      "--image: url('/garden21.png');"
+    ],
+    "after": [
+      "",
+      1150,
+      120,
+      [
+        0
+      ],
+      0,
+      1,
+      0,
+      null,
+      "1,150\nReady"
+    ]
+  },
+  {
+    "id": "22",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden22.png');"
+    ],
+    "reference": "22-skin-shop.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "action": "exit",
+          "i": "-1"
+        }
+      ],
+      [
+        "",
+        "Recharge",
+        {
+          "action": "store",
+          "i": "10"
+        }
+      ],
+      [
+        "",
+        "Berry Pink · 300 coins",
+        {
+          "action": "unlock",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "Sunny Orange · 500 coins",
+        {
+          "action": "unlock",
+          "i": "2"
+        }
+      ],
+      [
+        "",
+        "Mint Green · 500 coins",
+        {
+          "action": "unlock",
+          "i": "3"
+        }
+      ]
+    ],
+    "end": [
+      "--image: url('/garden20.png');"
+    ],
+    "after": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      "Berry Pink · 300 coins"
+    ]
+  },
+  {
+    "id": "23",
+    "width": 1376,
+    "height": 768,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden23.png');"
+    ],
+    "reference": "23-recharge-iap.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "page": "-1"
+        }
+      ],
+      [
+        "",
+        "1,000 Coins · $0.99",
+        {
+          "action": "package",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "5,500 Coins · $4.99",
+        {
+          "action": "package",
+          "i": "1"
+        }
+      ],
+      [
+        "",
+        "12,000 Coins · $9.99",
+        {
+          "action": "package",
+          "i": "2"
+        }
+      ],
+      [
+        "",
+        "80 Gems · $0.99",
+        {
+          "action": "package",
+          "i": "3"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      null,
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      null
+    ]
+  },
+  {
+    "id": "38",
+    "width": 2752,
+    "height": 1536,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden38.png');"
+    ],
+    "reference": "38-garden-shop.png",
+    "pixels": 0,
+    "bbox": null,
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      ""
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "page": "-1"
+        }
+      ],
+      [
+        "",
+        "Recharge",
+        {
+          "page": "10"
+        }
+      ],
+      [
+        "",
+        "Watch Ad",
+        {
+          "action": "offer",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "Starter Pack",
+        {
+          "action": "offer",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "Bloom Club",
+        {
+          "action": "offer",
+          "i": "0"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      null,
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      null
+    ]
+  },
+  {
+    "id": "41",
+    "width": 1024,
+    "height": 572,
+    "dialogs": [],
+    "start": [
+      "--image: url('/garden41.png'); aspect-ratio: 1024 / 572;"
+    ],
+    "reference": "41-garden-shop-alt.webp",
+    "pixels": 2350,
+    "bbox": [
+      904,
+      84,
+      982,
+      115
+    ],
+    "before": [
+      "",
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      "120"
+    ],
+    "buttons": [
+      [
+        "",
+        "Back",
+        {
+          "page": "-1"
+        }
+      ],
+      [
+        "",
+        "Recharge",
+        {
+          "page": "10"
+        }
+      ],
+      [
+        "",
+        "Watch Ad",
+        {
+          "action": "offer",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "Starter Pack",
+        {
+          "action": "offer",
+          "i": "0"
+        }
+      ],
+      [
+        "",
+        "Bloom Club",
+        {
+          "action": "offer",
+          "i": "0"
+        }
+      ]
+    ],
+    "end": [],
+    "after": [
+      null,
+      1250,
+      120,
+      [
+        0
+      ],
+      0,
+      0,
+      0,
+      null,
+      null
+    ]
+  }
+]

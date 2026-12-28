@@ -1,0 +1,147 @@
+{
+  "setup": {
+    "queued": 0,
+    "name": "Player One",
+    "playerId": 78530051,
+    "longest": 186,
+    "avatar": 0,
+    "title": 0,
+    "skin": 0,
+    "owned": [
+      0
+    ],
+    "coins": 1250,
+    "seeds": 0,
+    "gems": 0,
+    "earned": 8420,
+    "runs": 342,
+    "wins": 128,
+    "candy": 8642,
+    "best": 12350,
+    "kills": 0,
+    "combo": 0,
+    "history": [],
+    "days": {
+      "Sun Dec 27 2026": 3
+    },
+    "claims": {
+      "sign": "Sat Dec 26 2026",
+      "online1": "Sun Dec 27 2026",
+      "keys": "3",
+      "daily": "Sun Dec 27 2026",
+      "dailyfruit": "14",
+      "dailyscore": "5000",
+      "dailyboost": "2",
+      "starDate": "Sun Dec 27 2026",
+      "stars": "6",
+      "weekly": "Mon Dec 21 2026",
+      "weeklywins": "7",
+      "weeklyfruit": "342",
+      "weeklyscore": "12350",
+      "weeklyteam": "3"
+    },
+    "stamps": 3,
+    "onlineDay": "Sun Dec 27 2026",
+    "online": 1112,
+    "trial": -1,
+    "remaining": 0
+  },
+  "report": [
+    {
+      "n": 24,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 25,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 26,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 27,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 28,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 29,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 30,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 31,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 32,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 33,
+      "width": 1376,
+      "height": 768,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 34,
+      "width": 1024,
+      "height": 575,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 35,
+      "width": 1024,
+      "height": 578,
+      "pixels": 0,
+      "bbox": null
+    },
+    {
+      "n": 42,
+      "width": 1024,
+      "height": 572,
+      "pixels": 2578,
+      "bbox": [
+        300,
+        406,
+        354,
+        455
+      ]
+    }
+  ]
+}

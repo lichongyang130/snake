@@ -1,0 +1,388 @@
+#profile #account {
+  display: flex;
+  align-items: center;
+  gap: 0.5cqw;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: none;
+  text-align: left;
+  max-width: 78%;
+  font-size: 1.5cqw;
+  color: #663315;
+}
+#account span {
+  min-width: 0;
+}
+#account b,
+#account small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#profile #badgeTitle {
+  font-size: 1.05cqw;
+}
+#avatar img {
+  width: 5cqw;
+  height: 5cqw;
+  border: 3px solid white;
+  border-radius: 50%;
+  object-fit: cover;
+}
+#profile #help {
+  width: 4cqw;
+  height: 4cqw;
+  font-size: 2.6cqw;
+}
+#garden #wardrobe {
+  position: absolute;
+  left: 3%;
+  top: 23%;
+  z-index: 2;
+  background: linear-gradient(#db98ff, #8f42cf);
+  box-shadow: 0 5px #66319d;
+  color: white;
+  font-size: clamp(14px, 1.65cqw, 26px);
+}
+#trialTag {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  background: #54216dde;
+  border: 2px solid #ffe698;
+  padding: 7px 15px;
+  border-radius: 28px;
+  white-space: nowrap;
+}
+#locker {
+  width: min(980px, 96vw);
+  max-height: 92dvh;
+  padding: 18px;
+  overflow: hidden;
+  color: #653614;
+  border: 5px solid #ffecac;
+  outline: 3px solid #994c20;
+  border-radius: 32px;
+  background: linear-gradient(#fffbdf, #ffdf95);
+  box-shadow:
+    0 9px #9f5224,
+    0 20px 45px #42161455;
+  touch-action: pan-y;
+}
+#locker[open] {
+  display: flex;
+  flex-direction: column;
+}
+#locker * {
+  touch-action: pan-y;
+}
+#locker header,
+#tabs,
+.avatars,
+.goal,
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#locker header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#locker h2 {
+  display: block;
+  font-size: clamp(22px, 3vw, 36px);
+  color: #ffb733;
+  -webkit-text-stroke: 0.11em #813e17;
+  paint-order: stroke fill;
+  text-shadow: 0 0.09em #9c4817;
+  margin: 0;
+}
+#wallet {
+  margin-left: auto;
+  color: #885123;
+  background: #fff1bd;
+  border: 2px solid #ffcf76;
+  border-radius: 22px;
+  padding: 7px 14px;
+  white-space: pre;
+}
+#locker button {
+  background: linear-gradient(#a0e552, #68b525);
+  color: white;
+  text-shadow: 0 2px #44330055;
+  box-shadow: 0 4px #448421;
+  border: 2px solid #fff9c0;
+  font-size: 14px;
+  padding: 8px 13px;
+  width: auto;
+  margin: 4px;
+  display: inline-block;
+}
+#locker button:disabled {
+  background: #e8c78b;
+  color: #63361d;
+  box-shadow: 0 3px #c8864d;
+  text-shadow: none;
+  cursor: default;
+}
+#locker #closeLocker {
+  background: #ff6c52;
+  box-shadow: 0 3px #ae3726;
+  font-size: 24px;
+  padding: 0;
+  width: 38px;
+  height: 38px;
+}
+#tabs {
+  gap: 0;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  justify-content: center;
+}
+#tabs button {
+  flex: 1;
+  background: #ffe3a3;
+  box-shadow: 0 3px #d28b44;
+  color: #663819;
+  text-shadow: none;
+}
+#tabs button:disabled,
+#locker [data-action="preview"] {
+  background: linear-gradient(#ba87ff, #8951e7);
+  color: white;
+  box-shadow: 0 4px #592da1;
+}
+#sheet {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 10px;
+  scrollbar-width: thin;
+}
+#locker .split {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  gap: 12px;
+}
+#locker article,
+#locker aside,
+.feature {
+  border-radius: 22px;
+  border: 3px solid #ffc66a;
+  background: #fff9df;
+  padding: 14px;
+  min-width: 0;
+}
+#locker aside > img {
+  width: 100%;
+  height: clamp(100px, 24vh, 225px);
+  border-radius: 16px;
+  object-fit: cover;
+}
+#locker aside > * {
+  display: block;
+  margin: 9px auto;
+}
+#locker input {
+  width: 100%;
+  border-radius: 13px;
+  border: 2px solid #edb768;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  user-select: text;
+}
+#locker h3 {
+  margin: 8px 0 12px;
+}
+#locker .avatars {
+  justify-content: center;
+  gap: 0;
+  flex-wrap: wrap;
+}
+#locker .avatars button {
+  padding: 0;
+  border-radius: 50%;
+  width: clamp(40px, 5vw, 58px);
+  aspect-ratio: 1;
+  background: white;
+  box-shadow: none;
+}
+#locker .avatars [aria-pressed="true"] {
+  outline: 4px solid #79c322;
+}
+#locker .avatars img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
+}
+.metrics,
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.metrics div {
+  border-radius: 12px;
+  background: #ffeaba;
+  padding: 12px 1px;
+  font-size: 12px;
+}
+.metrics b {
+  display: block;
+  font-size: 18px;
+}
+.sample {
+  margin: 0 auto 8px;
+  width: min(100%, 150px);
+  border: 4px solid var(--tone);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.sample img {
+  width: 100%;
+  aspect-ratio: 1;
+  display: block;
+  object-fit: cover;
+}
+#locker small {
+  display: block;
+  font-size: 13px;
+  color: #93562d;
+  margin: 4px 0;
+}
+#locker .goal {
+  justify-content: space-between;
+  text-align: left;
+  padding: 6px;
+  border-bottom: 1px solid #efd79f;
+}
+.goal progress {
+  accent-color: #6bb923;
+  max-width: 100%;
+}
+.feature {
+  margin-bottom: 10px;
+  justify-content: center;
+}
+.feature img {
+  height: 85px;
+  border-radius: 16px;
+}
+.week {
+  display: flex !important;
+  align-items: end;
+  justify-content: space-evenly;
+  font-size: 11px;
+}
+.week i {
+  display: block;
+  background: linear-gradient(#7ddcd2, #1da595);
+  border-radius: 6px;
+  margin: 4px auto;
+  width: 14px;
+}
+@media (max-width: 760px), (orientation: portrait) {
+  #garden #wardrobe {
+    top: 11%;
+    padding: 6px 10px;
+  }
+  #profile #account {
+    font-size: 3vw;
+  }
+  #profile #badgeTitle {
+    font-size: 2vw;
+  }
+  #profile #help {
+    width: 7vw;
+    height: 7vw;
+    font-size: 4vw;
+  }
+  #avatar img {
+    width: 8vw;
+    height: 8vw;
+  }
+  #locker {
+    padding: 9px;
+  }
+  #locker .split {
+    grid-template-columns: 1fr;
+  }
+  .catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #locker .catalog article,
+  #locker article {
+    padding: 7px;
+  }
+  #locker header {
+    gap: 3px;
+  }
+  #wallet {
+    order: 3;
+    width: 100%;
+    font-size: 12px;
+    padding: 3px;
+  }
+  #tabs {
+    margin: 5px 0;
+  }
+  #locker #tabs button {
+    padding: 6px;
+    font-size: 12px;
+    flex-basis: 20%;
+  }
+  .metrics b {
+    font-size: 14px;
+  }
+  .metrics div {
+    font-size: 10px;
+  }
+  #trialTag {
+    bottom: 25%;
+    font-size: 12px;
+  }
+  #locker aside > img {
+    height: 110px;
+    object-fit: contain;
+  }
+  .goal progress {
+    width: 110px;
+  }
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  #garden #wardrobe {
+    top: 23%;
+  }
+  #profile #account {
+    font-size: 1.8vw;
+  }
+  #profile #badgeTitle {
+    font-size: 1.1vw;
+  }
+  #avatar img {
+    width: 4vw;
+    height: 4vw;
+  }
+  #profile #help {
+    width: 4vw;
+    height: 4vw;
+    font-size: 2vw;
+  }
+  #locker #tabs button {
+    flex-basis: auto;
+  }
+  #wallet {
+    order: 0;
+    width: auto;
+  }
+  #locker .split {
+    grid-template-columns: 32% 1fr;
+  }
+}

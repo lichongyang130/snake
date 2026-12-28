@@ -1,0 +1,22 @@
+36 1363,770,1,prefs
+
+
+37 1376,768,1,club
+news true
+false
+39-default 2752,1536,1,club
+true
+39-manual 2752,1536,1,club
+40 1376,768,1,club
+Claimed · 3 Seeds true
+previewUpdate false
+gardenTheme false
+04 1376,768,1,updatePrompt
+当前为预览，未检测到可用更新。
+06 1376,768,1,
+true
+http://localhost:5174/43-loading-highres.png
+#guest effects=null
+[data-link=settings] effects=on
+#sfxToggle effects=off
+#sfxToggle effects=on

@@ -1,0 +1,16 @@
+01-home-main.png 0 游客首页打开设置
+02-splash-logo.png 0 Logo转加载
+03-loading-progress.png 1056328 加载至登录
+04-update-prompt.png 未测 更新预览隐藏
+05-login-register.png 0 注册提示未开放后游客进入
+06-home-alt-garden.png 未测 花园开关隐藏
+07-choose-mode.png 1056768 选择经典
+08-quick-access.png 1056768 每日挑战快捷设置
+09-battle-hud.png 947082 对局进入暂停
+10-pause-menu.png 1056768 暂停恢复
+11-revive-prompt.png 0 放弃复活失败175分
+12-victory-result.png 9443 限时胜1655重玩归零
+43-loading-highres.png 0 68%继续至登录
+07-stable.png 69999
+08-stable.png 0
+10-stable.png 6761

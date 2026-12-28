@@ -1,0 +1,83 @@
+html body :is(#panel.revive,#panel.end.won,#hub.shortcuts)[open] {
+  position:fixed; inset:0; margin:auto; width:min(100vw,100dvh * 1376 / 768); height:auto;
+  aspect-ratio:1376/768; max-width:none; max-height:none; border:none; padding:0; overflow:hidden;
+  border-radius:0; box-shadow:none; background:var(--art) center/100% 100%; container-type:inline-size;
+}
+#hub.shortcuts { --art:url('/scene08.png') }
+#panel.revive { --art:url('/scene11.png') }
+#panel.end.won { --art:url('/scene12.png') }
+html body #hub.shortcuts :is(h2,footer,img,small), html body #panel:is(.revive,.won) :is(#banner,#title,#record), #panel.revive #info { display:none }
+html body #hub.shortcuts #choices { position:absolute; inset:30% 29% 26%; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:1fr 1fr; gap:0 }
+html body #hub.shortcuts #choices button, html body #hub.shortcuts #dismiss, html body #panel:is(.revive,.won) button:not([hidden]) {
+  all:unset; font-size:0; cursor:pointer; color:transparent;
+}
+html body #hub.shortcuts #dismiss { position:absolute; left:68%; top:16%; width:7%; height:12% }
+html body #panel:is(.revive,.won) :is(#revive,#again,#giveup,#back):not([hidden]) { all:unset; position:absolute; cursor:pointer; font-size:0; left:27%; width:23%; top:81%; height:18% }
+html body :is(#panel.revive,#panel.won,#hub.shortcuts) button:focus-visible { outline:2px solid white }
+html body #panel.pause.initialFocus #resume:focus-visible,
+html body #panel.won.initialFocus #again:focus-visible,
+html body #panel.revive.initialFocus #revive:focus-visible { outline:none }
+html body #panel.revive #countdown { all:unset; position:absolute; inset:21% 47% 69%; display:grid; place-items:center; font:bold 4cqw sans-serif; color:#fff9da; border-radius:50% }
+html body #panel.revive #countdown:not(:empty) { background:#8b491c }
+html body #panel.end.won #info { display:contents }
+html body #panel.end.won :is(#again,#back):not([hidden]) { height:14% }
+#panel.won #info span:not(:empty), #panel.won.noRecord::after { position:absolute; display:grid; place-items:center; background:#fff2cf; color:#613a19; font:900 2cqw sans-serif; border-radius:1cqw; left:29%; width:11%; top:36.6%; height:6% }
+#panel.won #info span:not(:empty) {
+  left:calc(var(--x,406)*100%/1376); top:calc(var(--y,281)*100%/768);
+  width:calc(var(--w,122)*100%/1376); height:calc(var(--h,40)*100%/768);
+  border-radius:.2cqw; background:#ecd0a5; font-size:min(2.4cqw,calc(var(--w,122)*10cqw/var(--chars)/100));
+}
+#panel.won #info span:nth-child(2) { --y:336; --w:94; --h:31; background:#fbebc9; font-size:min(1.8cqw,calc(9.4cqw/var(--chars))) }
+#panel.won #info span:nth-child(3) { --x:414; --y:383; --w:31; --h:22; background:#f8e2b7; font-size:min(1.5cqw,calc(3.1cqw/var(--chars))) }
+#panel.won #info span:nth-child(4) { --x:497; --y:383; --w:45; --h:22; background:#fce4b8; font-size:min(1.5cqw,calc(4.5cqw/var(--chars))) }
+#panel.won.noRecord::after { content:'Victory'; left:40%; width:20%; top:17% }
+html body #play { position:fixed; inset:0; pointer-events:none; --unit:min(100vw/1376,100dvh/768); --left:env(safe-area-inset-left); --right:env(safe-area-inset-right); --top:max(17*var(--unit),env(safe-area-inset-top)); --bottom:max(29*var(--unit),env(safe-area-inset-bottom)) }
+html body #play :is(#rank,#map) { display:none }
+/* Each control is cut from the 1376px sheet at one uniform scale (--u per sheet pixel). */
+html body #play :is(#stats,#match,#battleCoins,#pause,#joy), html body #play #skills button:nth-child(3) {
+  all:unset; position:absolute; display:grid; place-items:center; color:#573219; font:bold 16px sans-serif; white-space:nowrap;
+  --u:var(--unit); --sheet:url('/scene09.png') calc(var(--x)*-1*var(--u)) calc(var(--y)*-1*var(--u))/calc(1376*var(--u)) auto no-repeat;
+  box-sizing:border-box; width:calc(var(--w)*var(--u)); height:calc(var(--h)*var(--u)); background:var(--sheet);
+}
+html body #play #stats { --x:28; --y:18; --w:279; --h:89; top:var(--top); left:max(28*var(--u),var(--left)); font-size:min(30*var(--u),400*var(--u)/var(--chars)) }
+html body #play #battleCoins { --x:1156; --y:20; --w:194; --h:80; top:calc(var(--top) + 3*var(--u)); right:max(26*var(--u),var(--right)); padding-left:calc(76*var(--u)); padding-right:calc(14*var(--u)); font-size:min(30*var(--u),175*var(--u)/var(--chars)) }
+html body #play #pause { --x:1048; --y:19; --w:81; --h:81; top:calc(var(--top) + 2*var(--u)); right:calc(max(26*var(--u),var(--right)) + 221*var(--u)); font-size:0 }
+html body #play #match { --x:562; --y:17; --w:253; --h:75; top:var(--top); left:50%; transform:translateX(-50%); font-size:min(26*var(--u),340*var(--u)/var(--chars)) }
+html body #play :is(#stats,#match,#battleCoins):not(:empty) { background:linear-gradient(90deg,#0000,#f5dfb9 6% 94%,#0000) var(--patch) no-repeat, var(--sheet) }
+html body #play #stats { --patch:calc(12*var(--u)) calc(22*var(--u))/calc(256*var(--u)) calc(44*var(--u)) }
+html body #play #match { --patch:calc(34*var(--u)) calc(20*var(--u))/calc(184*var(--u)) calc(36*var(--u)) }
+html body #play #battleCoins { --patch:calc(80*var(--u)) calc(22*var(--u))/calc(98*var(--u)) calc(40*var(--u)) }
+html body #play #joy { --x:39; --y:511; --w:228; --h:228; left:max(39*var(--u),var(--left)); bottom:var(--bottom); touch-action:none }
+html body #play.swipe #joy { display:none }
+html body #play #joy div { opacity:0 }
+html body #play #joy:active div { opacity:.85 }
+html body #play #skills { position:absolute; bottom:3%; right:20%; display:flex; gap:6px; transform:none }
+html body #play #skills button:nth-child(3) { --x:1166; --y:547; --w:175; --h:176; position:fixed; right:max(35*var(--u),var(--right)); bottom:calc(var(--bottom) + 16*var(--u)); font-size:0 }
+html body #play #skills button:nth-child(3):disabled { padding-top:calc(34*var(--u)); color:white; font-size:max(12px,min(16px,26*var(--u))); border-radius:50%; background:radial-gradient(circle at calc(87*var(--u)) calc(105*var(--u)),#2f5a22 calc(69*var(--u)),#14231599 calc(70*var(--u))), var(--sheet) }
+html body #play #status { top:max(60px,var(--top) + 83*var(--unit)) }
+html body #play :is(#joy,#pause,button), html body #play #skills button:nth-child(3) { pointer-events:auto; cursor:pointer }
+@media (orientation:portrait) {
+  html body #hub.shortcuts[open] { width:202vw; left:-100vw; right:-100vw }
+  html body #panel:is(.revive,.won)[open] { width:160vw; left:-100vw; right:-100vw }
+  html body #play { --unit:min(100vw/590,1px); --top:max(10*var(--unit),env(safe-area-inset-top)); --bottom:max(14*var(--unit),env(safe-area-inset-bottom)) }
+  html body #play #stats { left:calc(10*var(--u)) }
+  html body #play #battleCoins { top:calc(var(--top) + 4*var(--u)); right:calc(10*var(--u)) }
+  html body #play #pause { top:calc(var(--top) + 4*var(--u)); right:calc(212*var(--u)) }
+  html body #play #match { --u:calc(var(--unit)*1.23); top:calc(var(--top) + 98*var(--unit)) }
+  html body #play #joy { left:calc(14*var(--u)) }
+  html body #play #skills button:nth-child(3) { right:calc(18*var(--u)); bottom:var(--bottom) }
+  html body #play #skills { bottom:calc(var(--bottom) + 196*var(--unit)); right:4% }
+  html body #play #status { top:calc(var(--top) + 200*var(--unit)) }
+  html body #play #trialTag { bottom:calc(var(--bottom) + 196*var(--unit) + 70px) }
+}
+html body #panel:is(.revive,.won) #switches { display:none }
+html body #panel:is(.revive,.won) :is(#giveup,#back):not([hidden]) { left:51% }
+html body #panel:is(.revive,.won) :is(#giveup,#back,#again,#revive):focus-visible { outline:2px solid white }
+#reward[open] { border:3px solid white; border-radius:22px; padding:24px 28px; width:min(420px,90vw); text-align:center; background:#fff9e6; color:#562c40; box-shadow:0 5px #d89459, 0 9px 16px #70330d33; }
+#reward h2 { margin:0 0 6px; font-size:24px; color:#3d7a2a }
+#reward p { margin:0 0 14px; font-weight:700 }
+#rewardList { display:grid; gap:8px; margin-bottom:18px }
+#rewardList div { display:flex; justify-content:space-between; gap:16px; padding:10px 14px; border-radius:14px; background:#fff2cf; border:2px solid #f0d29a }
+#rewardList b { color:#3d7a2a }
+#claimRewards { width:100%; font-size:18px; padding:12px; background:linear-gradient(#7ed957,#4fa832); color:white; border:3px solid #d9f7c4; border-radius:16px; box-shadow:0 4px #2f7a1c }
+#claimRewards:focus-visible { outline:3px solid #2477ab; outline-offset:2px }

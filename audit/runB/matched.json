@@ -1,0 +1,58 @@
+[
+  {
+    "n": 19,
+    "path": "audit/runB/19-matched.png",
+    "state": {
+      "log": [
+        2550,
+        2250,
+        1750,
+        1250
+      ],
+      "coins": 1250,
+      "gems": 120,
+      "owned": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "skin": 0,
+      "dpr": 1
+    },
+    "diff": {
+      "ref": "19-equip-skin.png",
+      "size": [
+        1376,
+        768
+      ],
+      "pixels": 0,
+      "bbox": null
+    }
+  },
+  {
+    "n": 41,
+    "path": "audit/runB/41-matched.png",
+    "state": {
+      "log": [
+        1250
+      ],
+      "coins": 1250,
+      "gems": 550,
+      "owned": [
+        0
+      ],
+      "skin": 0,
+      "dpr": 1
+    },
+    "diff": {
+      "ref": "41-garden-shop-alt.webp",
+      "size": [
+        1024,
+        572
+      ],
+      "pixels": 0,
+      "bbox": null
+    }
+  }
+]

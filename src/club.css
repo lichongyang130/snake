@@ -1,0 +1,33 @@
+#garden #rewards, #club button {
+  border: 2px solid #fff7bb; border-radius: 22px; padding: 10px 15px;
+  background: linear-gradient(#ffec84,#ffba30 52%,#ff991b); color:#622d10;
+  box-shadow:0 4px #ab501c,0 6px 9px #72320033; font:bold 15px system-ui;
+  cursor:pointer; min-width:0; width:auto; height:auto; text-shadow:none;
+}
+#garden #rewards {position:absolute;right:3%;top:41%;font-size:clamp(13px,1.6cqw,24px)}
+#club {width:min(640px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:0 16px 24px;border:5px solid #ffe68b;border-radius:32px;background:radial-gradient(ellipse at top,#fffef1,#ffe7ab);color:#643716;box-shadow:0 7px #ae5a21,0 18px 50px #0006;font:700 16px/1.5 system-ui;text-align:center}
+#club::backdrop {background:#102630ad;backdrop-filter:blur(5px)}
+#club header,#club article {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#club header {position:sticky;top:0;background:linear-gradient(#a4ec55,#4ba635);margin:0 -16px 14px;padding:10px 14px 14px;border-bottom:4px solid #357428;z-index:1}
+#club h2 {font:1000 clamp(22px,5vw,36px) system-ui;color:white;text-shadow:0 3px #356f21;margin:0}
+#club img {width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 2px #70330933)}
+#club .hero {display:block;width:120px;height:120px;margin:auto}
+#club aside {color:#784008;background:#ffd576;padding:7px;border-radius:20px;margin-bottom:12px;font-size:14px}
+#club time,#club output {display:block;color:#356423}
+#club h3 {margin:16px 0 8px;font-size:18px}
+#club nav {display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#club nav button {padding:8px 0;font-size:clamp(12px,3.3vw,16px)}
+#club nav img {display:block;margin:auto;width:min(13vw,58px)}
+#club article {background:#fffdf0;border-radius:18px;padding:14px;margin-top:10px;box-shadow:0 3px #efc786;text-align:left;overflow-wrap:anywhere}
+#club article div {flex:1}
+#club article button {background:linear-gradient(#bdee55,#65c22d);box-shadow:0 4px #398621;color:#204c13;flex:none}
+#club button:disabled {filter:grayscale(.9);opacity:.72;cursor:default}
+#club button:active:not(:disabled){transform:translateY(3px)}
+#club progress {display:block;width:100%;height:14px;margin:5px 0;accent-color:#75bc22}
+#club progress::-webkit-progress-bar {background:#77421e;border-radius:10px;padding:2px}
+#club progress::-webkit-progress-value {border-radius:10px;background:linear-gradient(#ffe966,#86d432)}
+@media(max-width:480px){#club{padding-inline:10px;font-size:14px}#club header{margin-inline:-10px}#club nav{gap:5px}#club article{padding:10px}#club button{padding:10px;font-size:13px}}
+#club .stalls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px;background:linear-gradient(#fff9dc99,#f7e4a599),url(/player/grove.webp) center/cover;border-radius:20px;padding:12px}
+#club .stalls article{display:flex;flex-direction:column;justify-content:space-between;text-align:center;margin:0;padding:14px 6px;background:linear-gradient(#ffffec,#ffe8aa);border:3px solid #fff6d4;border-radius:18px;box-shadow:0 4px 0 #bb8046,0 7px 10px #623e2033}
+#club .stalls button{margin:auto auto 0}
+#club section.stalls{position:static;inset:auto;transform:none;width:auto;height:auto;overflow:visible;pointer-events:auto}

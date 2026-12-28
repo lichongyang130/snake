@@ -1,0 +1,1506 @@
+[
+  {
+    "id": "24",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "24",
+      "未达成\n未达成\n09:35:20 后重置\n0 / 20\n0 / 5,000\n0 / 3\n0 / 10\n0 / 5",
+      null,
+      [
+        [
+          "0",
+          "吃苹果 0/20 · 50金币 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "单局分数 0/5000 · 100金币 · 未达成",
+          true
+        ],
+        [
+          "2",
+          "完成对局 0/3 · 80金币 · 未达成",
+          true
+        ],
+        [
+          "3",
+          "收集星星 0/10 · 60金币 · 未达成",
+          true
+        ],
+        [
+          "4",
+          "使用加速道具 0/5 · 40金币 · 未达成",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "clock",
+          null,
+          true
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "title0",
+          null,
+          true
+        ],
+        [
+          "bar0",
+          "0 / 20",
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ],
+        [
+          "title1",
+          null,
+          true
+        ],
+        [
+          "bar1",
+          "0 / 5,000",
+          true
+        ],
+        [
+          "icon2",
+          null,
+          true
+        ],
+        [
+          "title2",
+          null,
+          true
+        ],
+        [
+          "bar2",
+          "0 / 3",
+          true
+        ],
+        [
+          "icon3",
+          null,
+          true
+        ],
+        [
+          "title3",
+          null,
+          true
+        ],
+        [
+          "bar3",
+          "0 / 10",
+          true
+        ],
+        [
+          "icon4",
+          null,
+          true
+        ],
+        [
+          "title4",
+          null,
+          true
+        ],
+        [
+          "bar4",
+          "0 / 5",
+          true
+        ]
+      ]
+    ],
+    "action": [
+      "back",
+      "返回"
+    ],
+    "after": [
+      null,
+      "园商店金币特惠账号与协议\n每日福利\n7日签到\n在线奖励\n宝箱\n活动\n成长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私",
+      null,
+      []
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": "back",
+    "result": [
+      null,
+      "长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私"
+    ]
+  },
+  {
+    "id": "25",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "25",
+      "未达成\n09:35:18 后重置\n0 / 10\n0 / 500\n0 / 10,000\n0 / 5\n0%",
+      null,
+      [
+        [
+          "0",
+          "获胜 0/10 · 10宝石 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "吃苹果 0/500 · 500金币 · 未达成",
+          true
+        ],
+        [
+          "2",
+          "单局分数 0/10000 · 200金币 · 未达成",
+          true
+        ],
+        [
+          "3",
+          "团战 0/5 · 8宝石 · 未达成",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "clock",
+          null,
+          true
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "title0",
+          null,
+          true
+        ],
+        [
+          "bar0",
+          "0 / 10",
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ],
+        [
+          "title1",
+          null,
+          true
+        ],
+        [
+          "bar1",
+          "0 / 500",
+          true
+        ],
+        [
+          "icon2",
+          null,
+          true
+        ],
+        [
+          "title2",
+          null,
+          true
+        ],
+        [
+          "bar2",
+          "0 / 10,000",
+          true
+        ],
+        [
+          "icon3",
+          null,
+          true
+        ],
+        [
+          "title3",
+          null,
+          true
+        ],
+        [
+          "bar3",
+          "0 / 5",
+          true
+        ],
+        [
+          "week",
+          "0%",
+          true
+        ],
+        [
+          "track",
+          null,
+          false
+        ],
+        [
+          null,
+          "20% · 钥匙",
+          true
+        ],
+        [
+          null,
+          "40% · 钥匙",
+          true
+        ],
+        [
+          null,
+          "60% · 钥匙",
+          true
+        ],
+        [
+          null,
+          "80% · 钥匙",
+          true
+        ]
+      ]
+    ],
+    "action": [
+      "back",
+      "返回"
+    ],
+    "after": [
+      null,
+      "园商店金币特惠账号与协议\n每日福利\n7日签到\n在线奖励\n宝箱\n活动\n成长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私",
+      null,
+      []
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": "track",
+    "issue": "locator.click: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator('.clubScene [dat"
+  },
+  {
+    "id": "26",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "26",
+      "nter · 0/1000 · 50金币 · 未达成\nMarathon · 0/150 · 50金币 · 未达成\n0 / 10,000\n0 / 200\n0 / 20,000\nCompletion 0%",
+      null,
+      [
+        [
+          "0",
+          "First Bite · 0/1 · 50金币 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "Apple Hunter · 0/1000 · 50金币 · 未达成",
+          true
+        ],
+        [
+          "2",
+          "Marathon · 0/150 · 50金币 · 未达成",
+          true
+        ],
+        [
+          "3",
+          "0 / 10,000",
+          true
+        ],
+        [
+          "4",
+          "0 / 200",
+          true
+        ],
+        [
+          "5",
+          "0 / 20,000",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "total",
+          "Completion 0%",
+          false
+        ],
+        [
+          "track",
+          null,
+          false
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "title0",
+          null,
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ],
+        [
+          "title1",
+          null,
+          true
+        ],
+        [
+          "icon2",
+          null,
+          true
+        ],
+        [
+          "title2",
+          null,
+          true
+        ],
+        [
+          "icon3",
+          null,
+          true
+        ],
+        [
+          "title3",
+          null,
+          true
+        ],
+        [
+          "icon4",
+          null,
+          true
+        ],
+        [
+          "title4",
+          null,
+          true
+        ],
+        [
+          "icon5",
+          null,
+          true
+        ],
+        [
+          "title5",
+          null,
+          true
+        ]
+      ]
+    ],
+    "action": [
+      "back",
+      "返回"
+    ],
+    "after": [
+      null,
+      "园商店金币特惠账号与协议\n每日福利\n7日签到\n在线奖励\n宝箱\n活动\n成长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私",
+      null,
+      []
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": "total",
+    "result": [
+      "26",
+      " · 0/150 · 50金币 · 未达成\n0 / 10,000\n0 / 200\n0 / 20,000\nCompletion 0%"
+    ]
+  },
+  {
+    "id": "27",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "27",
+      "今天\n待签到\n待签到\n待签到",
+      null,
+      [
+        [
+          "0",
+          "Day 1 · 2 苹果 · 今天",
+          true
+        ],
+        [
+          "1",
+          "Day 2 · 100 金币 · 待签到",
+          true
+        ],
+        [
+          "2",
+          "Day 3 · 3 星星 · 待签到",
+          true
+        ],
+        [
+          "3",
+          "Day 4 · 200 金币 · 待签到",
+          true
+        ],
+        [
+          "4",
+          "Day 5 · 5 宝石 · 待签到",
+          true
+        ],
+        [
+          "5",
+          "Day 6 · 500 金币 · 待签到",
+          true
+        ],
+        [
+          "6",
+          "Day 7 · 150 金币 + 钥匙 · 待签到",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ],
+        [
+          "icon2",
+          null,
+          true
+        ],
+        [
+          "icon3",
+          null,
+          true
+        ],
+        [
+          "icon4",
+          null,
+          true
+        ],
+        [
+          "icon5",
+          null,
+          true
+        ],
+        [
+          "icon6",
+          null,
+          true
+        ],
+        [
+          "sign",
+          "连续签到 · 领取",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "sign",
+      "连续签到 · 领取"
+    ],
+    "after": [
+      "27",
+      "待签到\n待签到\n待签到\n已领取\n奖励已到账",
+      "{\"queued\":0,\"name\":\"Player One\",\"playerId\":13615791,\"longest\":0,\"avatar\":0,\"title\":0,\"skin\":0,\"owned\":[0],\"coins\":0,\"seeds\":0,\"gems\":0,\"earned\":0,\"runs\":0,\"wins\":0,\"candy\":0,\"best\":0,\"kills\":0,\"combo\":0,\"history\":[],\"days\":{},\"claims\":{\"streak\":\"1\",\"apples\":\"2\",\"sign\":\"Sun Dec 27 2026\"},\"stamps\":1,\"onlineDay\":\"Sun Dec 27 2026\",\"online\":0.027,\"trial\":-1,\"remaining\":0,\"version\":1}",
+      [
+        [
+          "0",
+          "Day 1 · 2 苹果 · 已领取",
+          true
+        ],
+        [
+          "1",
+          "Day 2 · 100 金币 · 待签到",
+          true
+        ],
+        [
+          "2",
+          "Day 3 · 3 星星 · 待签到",
+          true
+        ],
+        [
+          "3",
+          "Day 4 · 200 金币 · 待签到",
+          true
+        ],
+        [
+          "4",
+          "Day 5 · 5 宝石 · 待签到",
+          true
+        ],
+        [
+          "5",
+          "Day 6 · 500 金币 · 待签到",
+          true
+        ],
+        [
+          "6",
+          "Day 7 · 150 金币 + 钥匙 · 待签到",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ],
+        [
+          "icon2",
+          null,
+          true
+        ],
+        [
+          "icon3",
+          null,
+          true
+        ],
+        [
+          "icon4",
+          null,
+          true
+        ],
+        [
+          "icon5",
+          null,
+          true
+        ],
+        [
+          "icon6",
+          null,
+          true
+        ],
+        [
+          "sign",
+          "连续签到 · 已领取",
+          true
+        ]
+      ]
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": "sign",
+    "result": [
+      "27",
+      "待签到\n待签到\n待签到\n已领取\n奖励已到账"
+    ]
+  },
+  {
+    "id": "28",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "28",
+      "未达成\n未达成\n未达成\n未达成\n0:00",
+      null,
+      [
+        [
+          "0",
+          "5 min · 苹果 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "15 min · 100金币 · 未达成",
+          true
+        ],
+        [
+          "2",
+          "30 min · 5宝石 · 未达成",
+          true
+        ],
+        [
+          "3",
+          "60 min · 宝箱钥匙 · 未达成",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "clock",
+          null,
+          true
+        ],
+        [
+          "track",
+          null,
+          false
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ],
+        [
+          "icon2",
+          null,
+          true
+        ],
+        [
+          "icon3",
+          null,
+          true
+        ]
+      ]
+    ],
+    "action": [
+      "back",
+      "返回"
+    ],
+    "after": [
+      null,
+      "园商店金币特惠账号与协议\n每日福利\n7日签到\n在线奖励\n宝箱\n活动\n成长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私",
+      null,
+      []
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": "track",
+    "result": [
+      "28",
+      "未达成\n未达成\n未达成\n未达成\n0:02"
+    ]
+  },
+  {
+    "id": "29",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "29",
+      "今日对局 0 · 钥匙 0\n免费 · 1 局 · 未达成\n使用 1 钥匙",
+      null,
+      [
+        [
+          "0",
+          "银宝箱 · 60金币",
+          false
+        ],
+        [
+          "1",
+          "金宝箱 · 100金币",
+          false
+        ],
+        [
+          "2",
+          "彩虹宝箱 · 150金币",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "clock",
+          "今日对局 0 · 钥匙 0",
+          true
+        ],
+        [
+          "open",
+          "免费 · 1 局 · 未达成",
+          true
+        ],
+        [
+          "key",
+          "使用 1 钥匙",
+          true
+        ]
+      ]
+    ],
+    "action": [
+      "0",
+      "银宝箱 · 60金币"
+    ],
+    "after": [
+      "29",
+      "今日对局 0 · 钥匙 0\n免费 · 1 局 · 未达成\n使用 1 钥匙",
+      null,
+      [
+        [
+          "0",
+          "银宝箱 · 60金币",
+          false
+        ],
+        [
+          "1",
+          "金宝箱 · 100金币",
+          false
+        ],
+        [
+          "2",
+          "彩虹宝箱 · 150金币",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "clock",
+          "今日对局 0 · 钥匙 0",
+          true
+        ],
+        [
+          "open",
+          "免费 · 1 局 · 未达成",
+          true
+        ],
+        [
+          "key",
+          "使用 1 钥匙",
+          true
+        ]
+      ]
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": 1,
+    "result": [
+      "29",
+      "今日对局 0 · 钥匙 0\n免费 · 3 局 · 未达成\n使用 2 钥匙"
+    ]
+  },
+  {
+    "id": "30",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      1056767,
+      [
+        0,
+        0,
+        1376,
+        768
+      ]
+    ],
+    "before": [
+      "30",
+      "",
+      null,
+      [
+        [
+          "0",
+          "全球",
+          false
+        ],
+        [
+          "1",
+          "好友",
+          false
+        ],
+        [
+          "2",
+          "赛季7",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "local",
+          "Player One · 0 · 本地战绩",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "0",
+      "全球"
+    ],
+    "after": [
+      "30",
+      "",
+      null,
+      [
+        [
+          "0",
+          "全球",
+          false
+        ],
+        [
+          "1",
+          "好友",
+          false
+        ],
+        [
+          "2",
+          "赛季7",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "local",
+          "Player One · 0 · 本地战绩",
+          false
+        ]
+      ]
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": 1,
+    "result": [
+      "31",
+      ""
+    ]
+  },
+  {
+    "id": "31",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      1056768,
+      [
+        0,
+        0,
+        1376,
+        768
+      ]
+    ],
+    "before": [
+      "31",
+      "",
+      null,
+      [
+        [
+          "0",
+          "全球",
+          false
+        ],
+        [
+          "1",
+          "好友",
+          false
+        ],
+        [
+          "2",
+          "赛季7",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "local",
+          "邀请好友",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "0",
+      "全球"
+    ],
+    "after": [
+      "30",
+      "",
+      null,
+      [
+        [
+          "0",
+          "全球",
+          false
+        ],
+        [
+          "1",
+          "好友",
+          false
+        ],
+        [
+          "2",
+          "赛季7",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "local",
+          "Player One · 0 · 本地战绩",
+          false
+        ]
+      ]
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": 2,
+    "result": [
+      "32",
+      ""
+    ]
+  },
+  {
+    "id": "32",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      1056768,
+      [
+        0,
+        0,
+        1376,
+        768
+      ]
+    ],
+    "before": [
+      "32",
+      "",
+      null,
+      [
+        [
+          "0",
+          "全球",
+          false
+        ],
+        [
+          "1",
+          "好友",
+          false
+        ],
+        [
+          "2",
+          "赛季7",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "local",
+          "Player One · 0 · 本地战绩",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "0",
+      "全球"
+    ],
+    "after": [
+      "30",
+      "",
+      null,
+      [
+        [
+          "0",
+          "全球",
+          false
+        ],
+        [
+          "1",
+          "好友",
+          false
+        ],
+        [
+          "2",
+          "赛季7",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "local",
+          "Player One · 0 · 本地战绩",
+          false
+        ]
+      ]
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": 0,
+    "result": [
+      "30",
+      ""
+    ]
+  },
+  {
+    "id": "33",
+    "width": 1376,
+    "height": 768,
+    "diff": [
+      0,
+      null
+    ],
+    "before": [
+      "33",
+      "返回\n0",
+      null,
+      [
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "balance",
+          "0 金币 · 商店",
+          false
+        ],
+        [
+          "invite0",
+          "邀请好友",
+          false
+        ],
+        [
+          "invite1",
+          "邀请好友",
+          false
+        ],
+        [
+          "invite2",
+          "邀请好友",
+          false
+        ],
+        [
+          "invite3",
+          "邀请好友",
+          false
+        ],
+        [
+          "chat",
+          "聊天与发送",
+          false
+        ],
+        [
+          "play",
+          "一起玩",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "back",
+      "返回"
+    ],
+    "after": [
+      null,
+      "园商店金币特惠账号与协议\n每日福利\n7日签到\n在线奖励\n宝箱\n活动\n成长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私",
+      null,
+      []
+    ],
+    "stable": [
+      0,
+      null
+    ],
+    "key": "invite0",
+    "result": [
+      "33",
+      "返回\n0"
+    ]
+  },
+  {
+    "id": "34",
+    "width": 1024,
+    "height": 575,
+    "diff": [
+      9733,
+      [
+        326,
+        223,
+        492,
+        441
+      ]
+    ],
+    "before": [
+      "34",
+      "未达成\n返回\n今日 0/5 局",
+      null,
+      [
+        [
+          "0",
+          "春日庆典 · 0/5 局 · 1500金币 + 5种子 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "新人包 · 200宝石 + 初始皮肤 · 领取",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "event",
+          "今日 0/5 局",
+          true
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ]
+      ]
+    ],
+    "action": [
+      "1",
+      "新人包 · 200宝石 + 初始皮肤 · 领取"
+    ],
+    "after": [
+      "34",
+      "未达成\n已领取\n返回\n今日 0/5 局\n奖励已到账",
+      "{\"queued\":0,\"name\":\"Player One\",\"playerId\":86369419,\"longest\":0,\"avatar\":0,\"title\":0,\"skin\":0,\"owned\":[0,1],\"coins\":0,\"seeds\":0,\"gems\":200,\"earned\":0,\"runs\":0,\"wins\":0,\"candy\":0,\"best\":0,\"kills\":0,\"combo\":0,\"history\":[],\"days\":{},\"claims\":{\"welcome\":\"once\"},\"stamps\":0,\"onlineDay\":\"Sun Dec 27 2026\",\"online\":0.025,\"trial\":-1,\"remaining\":0,\"version\":1}",
+      [
+        [
+          "0",
+          "春日庆典 · 0/5 局 · 1500金币 + 5种子 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "新人包 · 200宝石 + 初始皮肤 · 已领取",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "event",
+          "今日 0/5 局",
+          true
+        ],
+        [
+          "icon0",
+          null,
+          true
+        ],
+        [
+          "icon1",
+          null,
+          true
+        ]
+      ]
+    ],
+    "stable": [
+      9733,
+      [
+        326,
+        223,
+        492,
+        441
+      ]
+    ],
+    "key": 1,
+    "result": [
+      "34",
+      "未达成\n已领取\n返回\n今日 0/5 局\n奖励已到账"
+    ]
+  },
+  {
+    "id": "35",
+    "width": 1024,
+    "height": 578,
+    "diff": [
+      28905,
+      [
+        100,
+        15,
+        964,
+        470
+      ]
+    ],
+    "before": [
+      "35",
+      "本月 0/10 · 100金币 · 未达成\n本月 0/20 · 200金币 · 未达成\n本月 0/40 · 400金币 · 未达成\n返回\nPlayer One Lv.1\n0",
+      null,
+      [
+        [
+          "0",
+          "本月 0/10 · 100金币 · 未达成",
+          true
+        ],
+        [
+          "1",
+          "本月 0/20 · 200金币 · 未达成",
+          true
+        ],
+        [
+          "2",
+          "本月 0/40 · 400金币 · 未达成",
+          true
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "profile",
+          "Player One Lv.1",
+          true
+        ],
+        [
+          "balance",
+          "0 金币 · 商店",
+          false
+        ],
+        [
+          "pass",
+          "高级通行证",
+          false
+        ],
+        [
+          "rewards",
+          "赛季榜",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "back",
+      "返回"
+    ],
+    "after": [
+      null,
+      "园商店金币特惠账号与协议\n每日福利\n7日签到\n在线奖励\n宝箱\n活动\n成长挑战\n每日任务\n每周任务\n赛季奖励 · Gold III 预览，非实际段位\n成就\n花园服务\n本地排行\n花园商店\n充值\n账号与隐私",
+      null,
+      []
+    ],
+    "stable": [
+      28905,
+      [
+        100,
+        15,
+        964,
+        470
+      ]
+    ],
+    "key": "rewards",
+    "result": [
+      "35",
+      "\n本月 0/20 · 200金币 · 未达成\n本月 0/40 · 400金币 · 未达成\n返回\nPlayer One Lv.1\n0"
+    ]
+  },
+  {
+    "id": "42",
+    "width": 1024,
+    "height": 572,
+    "diff": [
+      585728,
+      [
+        0,
+        0,
+        1024,
+        572
+      ]
+    ],
+    "before": [
+      "42",
+      "返回",
+      null,
+      [
+        [
+          "0",
+          "用户协议",
+          false
+        ],
+        [
+          "1",
+          "隐私政策",
+          false
+        ],
+        [
+          "2",
+          "年龄验证",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "agree",
+          "协议勾选预览，不代表正式同意，不保存",
+          false
+        ],
+        [
+          "exit",
+          "返回",
+          false
+        ],
+        [
+          "continue",
+          "账号服务",
+          false
+        ]
+      ]
+    ],
+    "action": [
+      "agree",
+      "协议勾选预览，不代表正式同意，不保存"
+    ],
+    "initial": false,
+    "after": [
+      "42",
+      "返回",
+      null,
+      [
+        [
+          "0",
+          "用户协议",
+          false
+        ],
+        [
+          "1",
+          "隐私政策",
+          false
+        ],
+        [
+          "2",
+          "年龄验证",
+          false
+        ],
+        [
+          "back",
+          "返回",
+          false
+        ],
+        [
+          "agree",
+          "协议勾选预览，不代表正式同意，不保存",
+          false
+        ],
+        [
+          "exit",
+          "返回",
+          false
+        ],
+        [
+          "continue",
+          "账号服务",
+          false
+        ]
+      ]
+    ],
+    "checked": true,
+    "manual": [
+      0,
+      null
+    ],
+    "cancel": false,
+    "stable": [
+      487,
+      [
+        331,
+        412,
+        362,
+        441
+      ]
+    ],
+    "key": "agree",
+    "result": [
+      "42",
+      "返回"
+    ],
+    "manualStable": [
+      0,
+      null
+    ],
+    "cancelStable": [
+      487,
+      [
+        331,
+        412,
+        362,
+        441
+      ]
+    ]
+  }
+]

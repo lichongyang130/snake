@@ -1,0 +1,468 @@
+html[lang="en"] .modes button {
+  font-size: clamp(12px, 1.7vw, 16px);
+}
+html[lang="en"] #panel {
+  max-height: 88dvh;
+  overflow: auto;
+}
+html[lang="en"] #info {
+  line-height: 1.55;
+}
+html[lang="en"] #toast {
+  max-width: 95vw;
+  text-align: center;
+  white-space: normal;
+  width: max-content;
+}
+@media (max-width: 490px) {
+  html[lang="en"] #stats {
+    max-width: 43vw;
+    overflow-wrap: anywhere;
+  }
+  html[lang="en"] #rank {
+    width: 31vw;
+    padding: 6px;
+    font-size: 10px;
+  }
+  html[lang="en"] #rank span {
+    margin-left: 2px;
+  }
+  html[lang="en"] #skills button {
+    font-size: 12px;
+  }
+  html[lang="en"] #desc {
+    padding: 4px 7px;
+  }
+}
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #92df89;
+  color: #562c40;
+  font:
+    900 16px "Trebuchet MS",
+    "PingFang SC",
+    sans-serif;
+  touch-action: none;
+}
+button,
+.brand,
+.card,
+dialog,
+#map {
+  background: #fff9e6;
+  border: 3px solid white;
+  border-radius: 22px;
+  box-shadow:
+    0 5px #d89459,
+    0 9px 16px #70330d33;
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  padding: 10px 16px;
+  transition: 0.15s;
+  touch-action: none;
+}
+button:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+}
+button:active {
+  transform: translateY(3px);
+}
+[hidden] {
+  display: none !important;
+}
+section,
+#scene,
+#boot {
+  position: fixed;
+  inset: 0;
+}
+#boot {
+  display: grid;
+  place-items: center;
+}
+#home {
+  background:
+    linear-gradient(90deg, #fff2b4e0, transparent 58%),
+    radial-gradient(transparent 65%, #4f823439);
+}
+.brand,
+.tools,
+#stats,
+#pause,
+#rank {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 3%;
+}
+.tools,
+#pause,
+#rank {
+  left: auto;
+  right: 3%;
+}
+.tools button,
+#pause {
+  width: 50px;
+  height: 50px;
+  font-size: 24px;
+  padding: 0;
+  margin-left: 12px;
+  border-radius: 50%;
+}
+.brand {
+  padding: 10px 17px;
+}
+.brand i {
+  color: #ff734a;
+  font-size: 20px;
+}
+.brand small {
+  color: #ba6492;
+  margin-left: 5px;
+}
+.hero {
+  position: absolute;
+  top: 49%;
+  left: 27%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: min(370px, 43vw, 47vh);
+}
+h1 {
+  font:
+    1000 italic min(9.4vw, 12vh, 106px)/0.8 "Arial Rounded MT Bold",
+    "Trebuchet MS",
+    sans-serif;
+  letter-spacing: -0.075em;
+  transform: rotate(-6deg);
+  color: #ff508e;
+  -webkit-text-stroke: 0.095em white;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 6px #973456) drop-shadow(0 7px 3px #6f391644);
+  margin: 0 0 0.29em;
+}
+em {
+  color: #08bc99;
+}
+h2 {
+  font-size: clamp(20px, 3.3vh, 32px);
+  margin: 0 0 6%;
+  color: #663749;
+  text-shadow: 0 2px white;
+}
+.modes {
+  display: flex;
+  background: #fff8df;
+  border: 3px solid #fff;
+  border-radius: 30px;
+  padding: 4px;
+  box-shadow: 0 4px #bc7a47;
+}
+.modes button {
+  flex: 1;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 10px 0;
+}
+.modes .active {
+  background: #894bea;
+  color: white;
+  box-shadow: inset 0 -4px #7136bd;
+}
+p {
+  margin: 5% 0;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.go,
+#skills button {
+  background: linear-gradient(#ff94b6, #ff4685 70%);
+  color: white;
+  text-shadow: 0 2px #922c6280;
+  box-shadow:
+    0 7px #b32460,
+    0 14px 24px #95304642;
+}
+.go {
+  font-size: clamp(20px, 3vh, 28px);
+  width: 100%;
+  border-radius: 40px;
+  padding: 14px;
+}
+#best,
+footer,
+#desc {
+  display: table;
+  margin: 5% auto;
+  background: #fff9dead;
+  padding: 4px 14px;
+  border-radius: 25px;
+}
+footer {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+dialog {
+  padding: 28px;
+  width: min(360px, 90vw);
+  text-align: center;
+}
+dialog::backdrop {
+  background: #29113473;
+  backdrop-filter: blur(5px);
+}
+dialog button {
+  margin: 9px 0;
+  width: 100%;
+}
+#info {
+  white-space: pre-line;
+  line-height: 1.9;
+}
+#play {
+  pointer-events: none;
+}
+#play button,
+#joy {
+  pointer-events: auto;
+}
+.card {
+  padding: 12px 17px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.card b {
+  color: #e83770;
+  font-size: 21px;
+}
+#rank {
+  right: calc(3% + 62px);
+  min-width: 132px;
+}
+#rank span {
+  float: right;
+  margin-left: 10px;
+}
+#stats progress {
+  width: 100%;
+  accent-color: #1dc7a1;
+  display: block;
+}
+#status,
+#toast {
+  position: absolute;
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  color: white;
+  background: #55226eaf;
+  padding: 7px 15px;
+  border-radius: 20px;
+  white-space: pre-line;
+}
+#toast {
+  top: 24%;
+  background: none;
+  color: #fff;
+  font-size: 24px;
+  -webkit-text-stroke: 5px #763548;
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+#status:empty {
+  display: none;
+}
+#skills {
+  position: absolute;
+  bottom: max(30px, env(safe-area-inset-bottom));
+  right: 4%;
+  display: flex;
+  align-items: end;
+  gap: 14px;
+}
+#skills button {
+  border-radius: 50%;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  white-space: pre-line;
+}
+#skills button:first-child {
+  background: #955aff;
+  box-shadow: 0 6px #6437c9;
+}
+#skills button:nth-child(3) {
+  background: #ffb51b;
+  box-shadow: 0 6px #db791d;
+  width: 91px;
+  height: 91px;
+  font-size: 19px;
+}
+#skills button:disabled {
+  filter: grayscale(0.7);
+}
+#map,
+#joy {
+  position: absolute;
+  left: 4%;
+  bottom: 5%;
+  width: 130px;
+}
+#joy {
+  display: none;
+  border-radius: 50%;
+  height: 126px;
+  width: 126px;
+  border: 3px solid white;
+  background: #ffffff59;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+#joy div {
+  width: 55px;
+  height: 55px;
+  border-radius: 50%;
+  background: #fff9e6;
+  box-shadow: 0 4px #d89459;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  #joy {
+    display: flex;
+  }
+  #map {
+    bottom: calc(6% + 133px);
+    width: 84px;
+  }
+  #skills {
+    gap: 8px;
+  }
+  #skills button {
+    width: 56px;
+    height: 56px;
+    font-size: 13px;
+  }
+  #skills button:nth-child(3) {
+    width: 66px;
+    height: 66px;
+    font-size: 15px;
+  }
+  #skills button:last-child {
+    position: absolute;
+    right: 5px;
+    bottom: 84px;
+  }
+  .card {
+    font-size: 11px;
+    padding: 7px 9px;
+  }
+  #rank {
+    min-width: 88px;
+    right: 63px;
+  }
+  #pause {
+    width: 42px;
+    height: 42px;
+  }
+  #status {
+    top: 145px;
+    font-size: 12px;
+    min-width: 190px;
+  }
+  #toast {
+    top: 32%;
+    font-size: 18px;
+  }
+}
+@media (max-aspect-ratio: 95/100) {
+  #home {
+    background: linear-gradient(transparent 38%, #fff1b9df);
+  }
+  .hero {
+    top: auto;
+    bottom: 4%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(83vw, 36vh);
+  }
+  h1 {
+    font-size: 9vh;
+  }
+  footer {
+    display: none;
+  }
+  .brand {
+    font-size: 12px;
+  }
+  .tools button {
+    width: 42px;
+    height: 42px;
+  }
+  #best,
+  #desc {
+    margin: 4% auto;
+    font-size: 12px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .hero {
+    width: 37vw;
+  }
+  h1 {
+    font-size: 11vh;
+  }
+  h2,
+  footer,
+  .brand,
+  #map {
+    display: none;
+  }
+  #best,
+  #desc {
+    margin: 3% auto;
+    font-size: 11px;
+  }
+  .go,
+  .modes button {
+    padding: 6px;
+  }
+  #status {
+    top: 4%;
+  }
+  #toast {
+    top: 23%;
+  }
+  dialog {
+    padding: 13px;
+  }
+  dialog button {
+    margin: 6px 0;
+    padding: 6px;
+  }
+}
+@media (max-width: 365px) {
+  #joy {
+    width: 95px;
+    height: 95px;
+  }
+  #skills {
+    gap: 4px;
+  }
+}
